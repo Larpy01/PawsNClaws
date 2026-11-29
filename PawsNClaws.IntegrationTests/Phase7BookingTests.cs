@@ -323,6 +323,10 @@ public sealed class Phase7BookingTests(LocalAppFactory app) : IClassFixture<Loca
         Assert.Equal(250m, saved.VerifiedDeposit);
         Assert.Equal("Bank reference 321", saved.DepositReference);
         Assert.Equal(manager.Id, saved.ConfirmedBy);
+        var awaitingDepositList = await browser.GetStringAsync("/OffsiteBookings?status=AwaitingDeposit", token);
+        Assert.DoesNotContain("123 Booking Test Street", awaitingDepositList);
+        var confirmedList = await browser.GetStringAsync("/OffsiteBookings?status=Confirmed", token);
+        Assert.Contains("123 Booking Test Street", confirmedList);
         var cancelPath = $"/OffsiteBookings/{hold.Id}/CancelHome";
         using var missingReason = await PostAsync(browser, cancelPath, history, new()
         {

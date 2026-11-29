@@ -38,6 +38,7 @@ builder.Services
         })
     .AddEntityFrameworkStores<LocalDbContext>()
     .AddDefaultTokenProviders();
+builder.Services.AddScoped<ISecurityStampValidator, EmployeeSessionValidator>();
 
 builder.Services.AddScoped<
     IEmployeeAuthenticationService,
@@ -86,22 +87,6 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Events.OnValidatePrincipal = async context =>
     {
         await SecurityStampValidator.ValidatePrincipalAsync(context);
-
-        if (context.Principal?.Identity?.IsAuthenticated != true)
-            return;
-
-        var userManager = context.HttpContext.RequestServices
-            .GetRequiredService<UserManager<LocalApplicationUser>>();
-
-        var user = await userManager.GetUserAsync(context.Principal);
-
-        if (user is null || !user.IsActive || await userManager.IsInRoleAsync(user, LocalRoles.SuperAdmin))
-        {
-            context.RejectPrincipal();
-            await context.HttpContext.SignOutAsync(
-                IdentityConstants.ApplicationScheme);
-            return;
-        }
 
         WorkspaceAppearance.ApplySession(context);
     };
@@ -178,10 +163,8 @@ builder.Services.AddScoped<IEmployeeManagementService>(services => services.GetR
 builder.Services.Configure<SecurityStampValidatorOptions>(
     options =>
     {
-        // Revalidate on every authenticated request.
-        // This prioritizes immediate revocation over
-        // database-query performance.
-        options.ValidationInterval = TimeSpan.Zero;
+        // Revalidate on every request, even if the clock moves behind the ticket issue time.
+        options.ValidationInterval = TimeSpan.MinValue;
     });
 
 builder.Services.AddScoped<IEmployeeAuditLogService>(services => services.GetRequiredService<EmployeeAuditLogService>());
@@ -195,8 +178,10 @@ builder.Services.AddScoped<PawsNClaws.Application.Features.Payroll.IPayrollServi
     PawsNClaws.Infastructure.Features.Payroll.PayrollService>();
 builder.Services.AddScoped<PawsNClaws.Application.Features.Reports.IOperationsReports,
     PawsNClaws.Infastructure.Features.Reports.OperationsReports>();
-builder.Services.AddScoped<PawsNClaws.Application.Features.Reports.IDashboardMetrics,
-    PawsNClaws.Infastructure.Features.Reports.DashboardMetrics>();
+builder.Services.AddMemoryCache();
+builder.Services.AddScoped<PawsNClaws.Infastructure.Features.Reports.DashboardMetrics>();
+builder.Services.AddSingleton<PawsNClaws.Application.Features.Reports.IDashboardMetrics,
+    PawsNClaws.Local.Models.CachedDashboardMetrics>();
 builder.Services.AddScoped<IRetailCheckout>(services => services.GetRequiredService<InventoryService>());
 builder.Services.AddScoped<SmsDispatcher>();
 builder.Services.AddScoped<PawsNClaws.Application.Features.Notifications.ISmsQueueStatus, SmsQueueStatus>();

@@ -19,15 +19,19 @@ public sealed class EmployeeAuditLogService
     public Task<EmployeeAuditLogPageDto> GetPageAsync(
         int page,
         int pageSize,
+        string? name,
+        string? action,
+        DateTime? fromUtc,
+        DateTime? untilUtc,
         CancellationToken cancellationToken = default) =>
-        ReadPageAsync(page, pageSize, false, null, null, null, null, cancellationToken);
+        ReadPageAsync(page, pageSize, false, null, name, action, fromUtc, untilUtc, cancellationToken);
 
     public Task<EmployeeAuditLogPageDto> GetSystemPageAsync(int page, Guid? account, string? action,
         DateTime? fromUtc, DateTime? untilUtc, CancellationToken token) =>
-        ReadPageAsync(page, TablePagination.PageSize, true, account, action, fromUtc, untilUtc, token);
+        ReadPageAsync(page, TablePagination.PageSize, true, account, null, action, fromUtc, untilUtc, token);
 
     private async Task<EmployeeAuditLogPageDto> ReadPageAsync(int page, int pageSize, bool system,
-        Guid? account, string? action, DateTime? fromUtc, DateTime? untilUtc, CancellationToken cancellationToken)
+        Guid? account, string? name, string? action, DateTime? fromUtc, DateTime? untilUtc, CancellationToken cancellationToken)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -44,6 +48,12 @@ public sealed class EmployeeAuditLogService
                 !technicalUsers.Contains(log.ActorUserId) && !technicalUsers.Contains(log.TargetUserId));
         }
         if (account.HasValue) query = query.Where(log => log.ActorUserId == account || log.TargetUserId == account);
+        if (!string.IsNullOrEmpty(name))
+        {
+            var matchingUsers = _db.Users.Where(user => (user.FirstName + " " + user.LastName).Contains(name))
+                .Select(user => user.Id);
+            query = query.Where(log => matchingUsers.Contains(log.ActorUserId) || matchingUsers.Contains(log.TargetUserId));
+        }
         if (!string.IsNullOrEmpty(action)) query = query.Where(log => log.Action == action);
         if (fromUtc.HasValue) query = query.Where(log => log.CreatedAtUtc >= fromUtc);
         if (untilUtc.HasValue) query = query.Where(log => log.CreatedAtUtc < untilUtc);

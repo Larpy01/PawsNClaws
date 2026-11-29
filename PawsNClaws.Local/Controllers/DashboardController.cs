@@ -27,7 +27,7 @@ public sealed class DashboardController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken token)
     {
-        var user = await _users.GetUserAsync(User);
+        var user = HttpContext.Features.Get<LocalApplicationUser>() ?? await _users.GetUserAsync(User);
 
         if (user is null || !user.IsActive)
             return Challenge();
@@ -37,7 +37,8 @@ public sealed class DashboardController : Controller
         return View(new DashboardViewModel
         {
             EmployeeName = $"{user.FirstName} {user.LastName}".Trim(),
-            Roles = (await _users.GetRolesAsync(user)).ToArray(),
+            Roles = User.Identities.SelectMany(identity => identity.FindAll(identity.RoleClaimType))
+                .Select(claim => claim.Value).ToArray(),
             Operations = showOperations ? await _metrics.OperationsAsync(DateTime.UtcNow, token) : null
         });
     }

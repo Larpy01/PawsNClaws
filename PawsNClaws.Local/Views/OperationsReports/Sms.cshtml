@@ -3,17 +3,29 @@
 @model IReadOnlyList<SmsQueueRow>
 @{
     ViewData["Title"] = "SMS delivery queue";
+    var needsReview = ViewData["NeedsReview"] is true;
 }
 @{ ViewData["PageHeading"] = ViewData["Title"]; }
 @section PageActions {
     <a asp-action="Index" class="btn btn-outline-secondary">Back to operations report</a>
 }
 <p>Recent messages. For items marked Needs review, check the TextBee dashboard before contacting the customer again.</p>
+<nav class="module-nav" aria-label="SMS status filters">
+    <a asp-action="Sms" aria-current="@(!needsReview ? "page" : null)">All recent messages</a>
+    <a asp-action="Sms" asp-route-needsReview="true" aria-current="@(needsReview ? "page" : null)">Needs review</a>
+</nav>
 @if (Model.Count == 0)
 {
     <section class="module-panel module-empty">
-        <h2>No SMS notifications queued</h2>
-        <p class="mb-0">Appointment confirmations and pickup reminders appear here when they’re queued.</p>
+        <h2>@(needsReview ? "No messages need review" : "No SMS notifications queued")</h2>
+        @if (needsReview)
+        {
+            <a asp-action="Sms" class="btn btn-outline-primary">Show all recent messages</a>
+        }
+        else
+        {
+            <p class="mb-0">Appointment confirmations and pickup reminders appear here when they're queued.</p>
+        }
     </section>
 }
 else

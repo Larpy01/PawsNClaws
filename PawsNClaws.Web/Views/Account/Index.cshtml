@@ -1,0 +1,51 @@
+@model PortalPage
+@{ ViewData["Title"] = "My account"; }
+<div class="section-heading">
+    <h1>My account</h1>
+    <form asp-action="Logout" method="post"><button class="button secondary">Sign out</button></form>
+</div>
+<p>Welcome, @Model.FirstName.</p>
+<div class="columns">
+    <section class="panel">
+        <div class="section-heading"><h2>My pets</h2><a class="button secondary" asp-action="Pet">Add pet</a></div>
+        @if (Model.Pets.Count == 0)
+        {
+            <p>Add a pet before requesting a grooming visit.</p>
+        }
+        <ul class="records">
+        @foreach (var pet in Model.Pets)
+        {
+            <li><span><strong>@pet.Name</strong> · @pet.Species @pet.Breed</span><a asp-action="Pet" asp-route-id="@pet.Id">Edit @pet.Name</a></li>
+        }
+        </ul>
+    </section>
+    <section class="panel">
+        <div class="section-heading"><h2>Grooming requests</h2><a asp-controller="Book" asp-action="Index">New request</a></div>
+        @if (Model.Requests.Count == 0) { <p>Requests appear here after you submit them.</p> }
+        <ul class="records">
+        @foreach (var request in Model.Requests)
+        {
+            var status = request.AppointmentCancelled ? "Appointment cancelled" :
+                request.AppointmentStartsAtUtc.HasValue ? "Appointment confirmed" :
+                request.DeliveredToShop ? "Received by shop · Pending confirmation" : "Pending delivery to shop";
+            var date = request.AppointmentStartsAtUtc?.AddHours(8).ToString("MM/dd/yyyy hh:mm tt",
+                System.Globalization.CultureInfo.InvariantCulture) ?? request.PreferredDate.ToString("MM/dd/yyyy");
+            <li><span><strong>@request.Pet</strong> · @date</span><span class="badge">@status</span></li>
+        }
+        </ul>
+    </section>
+</div>
+<section class="panel account-orders">
+    <div class="section-heading"><h2>Pickup orders</h2><a asp-controller="Shop" asp-action="Index">Browse products</a></div>
+    @if (Model.Orders.Count == 0) { <p>No orders yet.</p> }
+    <ul class="records">
+    @foreach (var order in Model.Orders)
+    {
+        <li>
+            <a asp-controller="Cart" asp-action="Order" asp-route-id="@order.Id">Order #@order.Id.ToString("N")[..8]
+                · ₱@order.Total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</a>
+            <span class="badge">@PickupOrderPage.Status(order)</span>
+        </li>
+    }
+    </ul>
+</section>

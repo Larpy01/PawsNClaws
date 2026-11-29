@@ -141,6 +141,15 @@ if (checkout) {
     amount.addEventListener("input", () => {
         if (!online.checked) cashAmount = amount.value;
     });
+    reference.addEventListener("paste", event => {
+        const text = event.clipboardData?.getData("text");
+        if (!text || reference.selectionStart !== 0 || reference.selectionEnd !== reference.value.length) return;
+        const trimmed = text.replace(/^ +| +$/g, "");
+        if (trimmed === text) return;
+        event.preventDefault();
+        reference.value = trimmed;
+        reference.dispatchEvent(new Event("input", { bubbles: true }));
+    });
     presets.addEventListener("click", event => {
         const preset = event.target.closest("[data-cash-amount]")?.dataset.cashAmount;
         if (!preset || online.checked) return;

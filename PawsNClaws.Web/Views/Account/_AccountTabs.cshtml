@@ -1,0 +1,6 @@
+@model string
+@{ var returnUrl = ViewData["ReturnUrl"] as string; }
+<nav class="account-tabs" aria-label="Account access">
+    <a asp-action="Login" asp-route-returnUrl="@returnUrl" aria-current="@(Model == "Login" ? "page" : null)">Sign in</a>
+    <a asp-action="Register" asp-route-returnUrl="@returnUrl" aria-current="@(Model == "Register" ? "page" : null)">Create account</a>
+</nav>

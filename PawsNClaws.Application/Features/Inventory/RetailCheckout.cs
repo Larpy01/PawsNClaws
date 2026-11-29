@@ -42,4 +42,6 @@ public interface IRetailCheckout
     Task CheckoutAsync(ClaimsPrincipal actor, Guid operationId, IReadOnlyList<RetailLineInput> lines,
         decimal tendered, decimal? expectedTotal, RetailPaymentMethod paymentMethod, string? onlinePaymentReference,
         CancellationToken token);
+    Task CollectPickupAsync(ClaimsPrincipal actor, Guid orderId, decimal tendered, CancellationToken token);
+    Task DeclinePickupAsync(ClaimsPrincipal actor, Guid orderId, string? note, CancellationToken token);
 }

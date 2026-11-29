@@ -21,7 +21,12 @@ public sealed class OperationsReportsController(IOperationsReports reports, ISms
     }
 
     [HttpGet("Sms")]
-    public async Task<IActionResult> Sms(CancellationToken token) => View(await smsQueue.ListAsync(token));
+    public async Task<IActionResult> Sms(bool needsReview, CancellationToken token)
+    {
+        if (!ModelState.IsValid) return BadRequest();
+        ViewData["NeedsReview"] = needsReview;
+        return View(await smsQueue.ListAsync(token, needsReview));
+    }
 
     [HttpGet("Export")]
     public async Task<IActionResult> Export(DateOnly? date, bool monthly, CancellationToken token)

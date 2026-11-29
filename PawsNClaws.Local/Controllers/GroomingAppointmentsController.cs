@@ -43,14 +43,15 @@ public sealed class GroomingAppointmentsController(IGroomingAppointments appoint
 
     [HttpGet("New/{estimateId:guid}")]
     [Authorize(Policy = Permissions.GroomingCatalogManage)]
-    public Task<IActionResult> New(Guid estimateId, int version, CancellationToken token, DateOnly? date = null) =>
+    public Task<IActionResult> New(Guid estimateId, int version, CancellationToken token, DateOnly? date = null,
+        Guid? websiteRequestId = null) =>
         NewPageAsync(estimateId, version, Guid.Empty, date is { } day
-            ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T09:00" : null, null, token);
+            ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T09:00" : null, null, token, websiteRequestId);
 
     [HttpPost("New/{estimateId:guid}")]
     [Authorize(Policy = Permissions.GroomingCatalogManage)]
     public async Task<IActionResult> New(Guid estimateId, int version, Guid groomerId, string? startsAt,
-        int? durationMinutes, CancellationToken token)
+        int? durationMinutes, CancellationToken token, Guid? websiteRequestId = null)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employee)) return Forbid();
         if (!DateTime.TryParseExact(startsAt, "yyyy-MM-dd'T'HH:mm", CultureInfo.InvariantCulture,
@@ -62,15 +63,20 @@ public sealed class GroomingAppointmentsController(IGroomingAppointments appoint
         if (ModelState.IsValid && durationMinutes.HasValue)
         {
             var error = await appointments.ScheduleAsync(estimateId, version, groomerId,
-                PhilippineDateTime.ToUtc(local), durationMinutes.Value, employee, token);
+                PhilippineDateTime.ToUtc(local), durationMinutes.Value, employee, token, websiteRequestId);
             if (error is null)
             {
+                if (websiteRequestId.HasValue)
+                {
+                    TempData["WebsiteBookingNotice"] = "Appointment confirmed. The customer will see it after the next sync.";
+                    return RedirectToAction("Index", "OnlineBookings");
+                }
                 TempData["AppointmentSuccess"] = "Appointment scheduled.";
                 return RedirectToAction(nameof(Index), new { date = local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
             }
             ModelState.AddModelError(string.Empty, error);
         }
-        return await NewPageAsync(estimateId, version, groomerId, startsAt, durationMinutes, token);
+        return await NewPageAsync(estimateId, version, groomerId, startsAt, durationMinutes, token, websiteRequestId);
     }
 
     [HttpPost("{id:guid}/Cancel")]
@@ -86,10 +92,11 @@ public sealed class GroomingAppointmentsController(IGroomingAppointments appoint
     }
 
     private async Task<IActionResult> NewPageAsync(Guid estimateId, int version, Guid groomer, string? startsAt,
-        int? durationMinutes, CancellationToken token)
+        int? durationMinutes, CancellationToken token, Guid? websiteRequestId)
     {
         var estimate = (await planning.QuotesAsync(estimateId, token)).SingleOrDefault(x => x.Number == version);
         if (estimate is null) return NotFound();
+        ViewData["WebsiteRequestId"] = websiteRequestId;
         return View(nameof(New), new NewAppointmentPage(estimate, await visits.ActiveGroomersAsync(token),
             groomer, startsAt, durationMinutes));
     }

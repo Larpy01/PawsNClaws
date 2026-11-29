@@ -18,6 +18,7 @@ public static class InputFormats
 
     public static string? NormalizePaymentReference(string? value)
     {
+        value = value?.Trim(' ');
         if (!IsPaymentReference(value)) return null;
         return value!.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
     }

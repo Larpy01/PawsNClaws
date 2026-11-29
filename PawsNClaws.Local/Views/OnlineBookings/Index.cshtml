@@ -1,0 +1,57 @@
+@using PawsNClaws.Application
+@using PawsNClaws.Infastructure.Features.Inventory
+@using PawsNClaws.Infastructure.Identity.Local
+@model IReadOnlyList<PawsNClaws.Domain.Entities.WebsiteBookingInboxItem>
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Online grooming requests";
+    ViewData["PageDescription"] = "Open a request to prepare the pet profile, select an estimate, and confirm a time.";
+    var page = (int)ViewData["Page"]!;
+}
+@if (TempData["WebsiteBookingNotice"] is string notice) { <p role="status">@notice</p> }
+@section PageActions {
+    <a asp-controller="GroomingAppointments" asp-action="Index" class="btn btn-outline-primary">Open appointments</a>
+}
+@if (Model.Count == 0)
+{
+    <p>No requests on this page. New website requests appear when the shop syncs.</p>
+}
+else
+{
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Online grooming requests">
+        <table class="table" data-server-pagination>
+            <caption class="visually-hidden">Online grooming requests</caption>
+            <thead><tr><th scope="col">Customer</th><th scope="col">Pet</th><th scope="col">Mobile number</th>
+                <th scope="col">Preferred date</th><th scope="col">Care notes</th><th scope="col">Appointment</th></tr></thead>
+            <tbody>
+            @foreach (var request in Model.Take(TablePagination.PageSize))
+            {
+                <tr>
+                    <th scope="row">@request.CustomerName</th>
+                    <td>@request.PetName · @request.PetSpecies @request.PetBreed</td>
+                    <td>@request.Phone</td>
+                    <td>@PhilippineDateTime.FormatDate(request.PreferredDate)</td>
+                    <td>@(request.Notes ?? "—")</td>
+                    <td>
+                        @if (!request.AppointmentCancelled && request.AppointmentStartsAtUtc is DateTime startsAt)
+                        {
+                            @PhilippineDateTime.FormatUtc(startsAt)
+                        }
+                        else
+                        {
+                            <span>@(request.AppointmentCancelled ? "Cancelled" : "Awaiting confirmation")</span>
+                            @if (InventoryAccess.Has(User, Permissions.GroomingCatalogManage))
+                            {
+                                <a class="btn btn-outline-primary btn-sm d-block" asp-action="Confirm" asp-route-id="@request.Id">Process request</a>
+                            }
+                        }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+<nav class="d-flex gap-3" aria-label="Request pages">
+    @if (page > 1) { <a asp-route-page="@(page - 1)">Previous page</a> }
+    @if (Model.Count > TablePagination.PageSize && page < 10_000) { <a asp-route-page="@(page + 1)">Next page</a> }
+</nav>

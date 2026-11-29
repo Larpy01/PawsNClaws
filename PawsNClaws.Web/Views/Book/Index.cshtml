@@ -1,0 +1,34 @@
+@model BookingPage
+@{ ViewData["Title"] = "Request grooming"; }
+<section class="split-page" aria-labelledby="booking-title">
+    <partial name="_BookingIntro" />
+    <div class="panel form-panel split-panel">
+    <h2>Request grooming</h2>
+    @if (Model.Pets.Count == 0)
+    {
+        <p>You’ll need a pet profile to continue.</p>
+        <a class="button" asp-controller="Account" asp-action="Pet">Add your pet</a>
+    }
+    else
+    {
+        <form asp-action="Index" method="post">
+            <div asp-validation-summary="ModelOnly" role="alert"></div>
+            <input asp-for="Input.SubmissionId" type="hidden" />
+            <span asp-validation-for="Input.SubmissionId"></span>
+            <label asp-for="Input.PetId"></label>
+            <select asp-for="Input.PetId" required>
+                <option value="">Choose your pet</option>
+                @foreach (var pet in Model.Pets) { <option value="@pet.Id">@pet.Name</option> }
+            </select>
+            <span asp-validation-for="Input.PetId"></span>
+            <label asp-for="Input.PreferredDate"></label>
+            <input asp-for="Input.PreferredDate" type="date" min="@Model.FirstDate.ToString("yyyy-MM-dd")" max="@Model.LastDate.ToString("yyyy-MM-dd")" required />
+            <span asp-validation-for="Input.PreferredDate"></span>
+            <label asp-for="Input.Phone"></label><input asp-for="Input.Phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="[0-9]{11}" aria-describedby="phone-help" required />
+            <small id="phone-help">Enter 11 digits, such as 09171234567.</small><span asp-validation-for="Input.Phone"></span>
+            <label asp-for="Input.Notes">Care notes (optional)</label><textarea asp-for="Input.Notes" maxlength="500" rows="4"></textarea><span asp-validation-for="Input.Notes"></span>
+            <button class="button coral wide">Send grooming request</button>
+        </form>
+    }
+    </div>
+</section>

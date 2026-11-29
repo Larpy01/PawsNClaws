@@ -1,0 +1,93 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using PawsNClaws.Infastructure.Identity.Cloud;
+using PawsNClaws.Web.Models;
+using PawsNClaws.Web.Services;
+
+namespace PawsNClaws.Web.Controllers;
+
+[Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+public sealed class AccountController(CustomerPortal portal, SignInManager<CloudApplicationUser> signIn) : Controller
+{
+    [HttpGet, AllowAnonymous]
+    public IActionResult Login(string? returnUrl)
+    {
+        ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        return View(new LoginForm());
+    }
+
+    [HttpPost, AllowAnonymous]
+    public async Task<IActionResult> Login(LoginForm input, string? returnUrl)
+    {
+        ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        if (!ModelState.IsValid) return View(input);
+        var result = await signIn.PasswordSignInAsync(input.Email.Trim(), input.Password, false, lockoutOnFailure: true);
+        if (result.Succeeded)
+            return Url.IsLocalUrl(returnUrl) ? LocalRedirect(returnUrl!) : RedirectToAction(nameof(Index));
+        ModelState.AddModelError(string.Empty, "Sign-in failed. Check your email and password, or try again later.");
+        return View(input);
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult Register(string? returnUrl)
+    {
+        ViewData["ReturnUrl"] = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        return View(new RegisterForm());
+    }
+
+    [HttpPost, AllowAnonymous]
+    public async Task<IActionResult> Register(RegisterForm input, string? returnUrl)
+    {
+        returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
+        ViewData["ReturnUrl"] = returnUrl;
+        if (!ModelState.IsValid) return View(input);
+        var result = await portal.RegisterAsync(input);
+        if (result.Succeeded)
+        {
+            TempData["PortalMessage"] = "Your account was created. Sign in to add your pet.";
+            return RedirectToAction(nameof(Login), new { returnUrl });
+        }
+        foreach (var error in result.Errors)
+            ModelState.AddModelError(string.Empty, error.Code is "DuplicateEmail" or "DuplicateUserName"
+                ? "This email cannot be used to create an account. If you already registered, sign in."
+                : error.Description);
+        return View(input);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> Index(CancellationToken token) =>
+        await portal.CustomerIdAsync(User, token) is Guid customerId
+            ? View(await portal.GetPageAsync(customerId, token)) : Forbid();
+
+    [HttpGet]
+    public async Task<IActionResult> Pet(Guid? id, CancellationToken token)
+    {
+        if (await portal.CustomerIdAsync(User, token) is not Guid customerId) return Forbid();
+        ViewData["PetId"] = id;
+        if (!id.HasValue) return View(new PetForm());
+        var pet = await portal.FindPetAsync(customerId, id.Value, token);
+        return pet is null ? NotFound() : View(new PetForm { Name = pet.Name, Species = pet.Species, Breed = pet.Breed });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Pet([FromRoute] Guid? id, PetForm input, CancellationToken token)
+    {
+        if (await portal.CustomerIdAsync(User, token) is not Guid customerId) return Forbid();
+        var pet = id.HasValue ? await portal.FindPetAsync(customerId, id.Value, token) : null;
+        if (id.HasValue && pet is null) return NotFound();
+        ViewData["PetId"] = id;
+        if (!ModelState.IsValid) return View(input);
+        await portal.SavePetAsync(customerId, pet, input, token);
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Logout()
+    {
+        HttpContext.Session.Clear();
+        await signIn.SignOutAsync();
+        return RedirectToAction("Index", "Home");
+    }
+}

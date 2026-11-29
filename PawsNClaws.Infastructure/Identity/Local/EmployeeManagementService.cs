@@ -289,10 +289,9 @@ public sealed class EmployeeManagementService
         if (request.EmployeeId == request.ActingUserId)
             return (false, ["You cannot change your own role."]);
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
-        var actor = await _db.Users.FromSqlInterpolated(
-            $"SELECT * FROM dbo.AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Id = {request.ActingUserId}")
-            .SingleOrDefaultAsync(cancellationToken);
+        await using var transaction = _db.Database.IsRelational()
+            ? await _db.Database.BeginTransactionAsync(cancellationToken) : null;
+        var actor = await FindEmployeeForRoleChangeAsync(request.ActingUserId, cancellationToken);
 
         if (actor is null || !actor.IsActive)
             return (false, ["Administrator account is not active."]);
@@ -307,10 +306,7 @@ public sealed class EmployeeManagementService
         if (!await _roles.RoleExistsAsync(request.NewRole))
             return (false, ["The selected role does not exist."]);
 
-        var employee = await _db.Users
-            .FromSqlInterpolated(
-                $"SELECT * FROM dbo.AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Id = {request.EmployeeId}")
-            .SingleOrDefaultAsync(cancellationToken);
+        var employee = await FindEmployeeForRoleChangeAsync(request.EmployeeId, cancellationToken);
 
         if (employee is null)
             return (false, ["Employee not found."]);
@@ -367,10 +363,16 @@ public sealed class EmployeeManagementService
         });
 
         await _db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
+        if (transaction is not null) await transaction.CommitAsync(cancellationToken);
 
         return (true, Array.Empty<string>());
     }
+
+    private Task<LocalApplicationUser?> FindEmployeeForRoleChangeAsync(Guid id, CancellationToken token) =>
+        _db.Database.IsSqlServer()
+            ? _db.Users.FromSqlInterpolated($"SELECT * FROM dbo.AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Id = {id}")
+                .SingleOrDefaultAsync(token)
+            : _db.Users.SingleOrDefaultAsync(user => user.Id == id, token);
 
     public async Task<(bool Succeeded, IReadOnlyList<string> Errors)> RecoverAccountAsync(
         Guid targetId, Guid actorId, string replacementPassword, CancellationToken token)

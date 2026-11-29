@@ -5,8 +5,22 @@
     ViewData["Title"] = "Off-site requests";
     ViewData["PageDescription"] = "Review home grooming, pet pickup, and return delivery requests.";
     var history = ViewData["History"] is true;
+    var status = ViewData["Status"] as OffsiteStatus?;
+    var depositPercent = ViewData["HomeDepositPercent"] as decimal?;
     var homeGroomers = ViewData["HomeGroomers"] as IReadOnlyList<ChecklistGroomer> ?? [];
     var transportStaff = ViewData["TransportStaff"] as IReadOnlyList<ChecklistGroomer> ?? [];
+    var statusLabels = new Dictionary<OffsiteStatus, string>
+    {
+        [OffsiteStatus.Requested] = "Needs review",
+        [OffsiteStatus.AwaitingDeposit] = "Awaiting deposit",
+        [OffsiteStatus.Reviewed] = "Ready to schedule",
+        [OffsiteStatus.Scheduled] = "Scheduled",
+        [OffsiteStatus.InCustody] = "Pet in custody",
+        [OffsiteStatus.Confirmed] = "Confirmed",
+        [OffsiteStatus.Completed] = "Completed",
+        [OffsiteStatus.Cancelled] = "Cancelled",
+        [OffsiteStatus.Rejected] = "Rejected"
+    };
 }
 @{ ViewData["PageHeading"] = ViewData["Title"]; }
 @section PageActions {
@@ -14,23 +28,56 @@
 }
 <nav class="module-nav" aria-label="Off-site request views">
     <a asp-action="Index" asp-route-history="false" aria-current="@(!history ? "page" : null)">Needs review</a>
-    <a asp-action="Index" asp-route-history="true" aria-current="@(history ? "page" : null)">Reviewed requests</a>
+    <a asp-action="Index" asp-route-history="true" aria-current="@(history ? "page" : null)">Booking and transport</a>
 </nav>
+@if (history)
+{
+    <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
+        <input name="history" type="hidden" value="true" />
+        <div class="col-sm-auto">
+            <label for="offsite-status" class="form-label">Status</label>
+            <select name="status" id="offsite-status" class="form-select">
+                <option value="">All reviewed requests</option>
+                @foreach (var (value, label) in statusLabels.Where(item => item.Key != OffsiteStatus.Requested))
+                {
+                    <option value="@value" selected="@(status == value)">@label</option>
+                }
+            </select>
+        </div>
+        <div class="col-sm-auto"><button class="btn btn-outline-primary">Filter</button></div>
+    </form>
+}
 @if (TempData["OffsiteSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
 @if (TempData["OffsiteError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
 @if (Model.Count == 0)
 {
     <section class="module-panel module-empty">
-        <h2>@(history ? "No reviewed requests" : "No requests to review")</h2>
-        <p class="mb-0">To create a request, choose a pet with a price estimate.</p>
+        <h2>@(status.HasValue ? "No requests match this status" : history ? "No reviewed requests" : "No requests to review")</h2>
+        @if (status.HasValue)
+        {
+            <a asp-action="Index" asp-route-history="true" class="btn btn-outline-primary">Show all reviewed requests</a>
+        }
+        else
+        {
+            <p>To create a request, choose a pet with a price estimate.</p>
+            <a asp-controller="Customers" asp-action="Index" class="btn btn-outline-primary">Find a customer</a>
+        }
     </section>
 }
 @foreach (var row in Model)
 {
     var booking = row.Booking;
     var kind = booking.Kind switch { OffsiteKind.HomeService => "Home grooming", OffsiteKind.Pickup => "Pet pickup", _ => "Return delivery" };
+    var tone = booking.Status switch
+    {
+        OffsiteStatus.Confirmed or OffsiteStatus.Completed => "success",
+        OffsiteStatus.Requested or OffsiteStatus.AwaitingDeposit => "warning",
+        OffsiteStatus.Cancelled or OffsiteStatus.Rejected => "danger",
+        _ => "neutral"
+    };
     <section class="card card-body mb-3">
         <h2 class="h5">@row.Estimate.Pet · @kind</h2>
+        <p><partial name="_StatusBadge" model="(statusLabels[booking.Status], tone)" /></p>
         <p>@row.Estimate.Owner · @booking.Phone<br />@booking.Address<br />Requested @PhilippineDateTime.FormatUtc(booking.RequestedAtUtc)</p>
         <p><a asp-controller="GroomingPlanning" asp-action="History" asp-route-id="@booking.EstimateId">Price estimate version @booking.EstimateVersion</a></p>
         @if (booking.Status == OffsiteStatus.Requested)
@@ -54,7 +101,7 @@
         }
         else
         {
-            <p>@(booking.Status == OffsiteStatus.AwaitingDeposit ? "Awaiting deposit" : booking.Status.ToString()) · @booking.ReviewReason</p>
+            <p>@booking.ReviewReason</p>
         }
         @if (booking.Status == OffsiteStatus.AwaitingDeposit)
         {
@@ -71,6 +118,10 @@
                     </label>
                     <button class="btn btn-primary">Confirm home service</button>
                 </form>
+            }
+            else if (depositPercent is null)
+            {
+                <p class="alert alert-warning">Ask an administrator to configure the home-service deposit before reserving a slot.</p>
             }
             else
             {

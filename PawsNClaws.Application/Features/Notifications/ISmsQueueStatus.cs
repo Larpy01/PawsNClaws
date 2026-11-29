@@ -7,5 +7,5 @@ public sealed record SmsQueueRow(SmsNotificationKind Kind, DateTime CreatedAtUtc
 
 public interface ISmsQueueStatus
 {
-    Task<IReadOnlyList<SmsQueueRow>> ListAsync(CancellationToken token);
+    Task<IReadOnlyList<SmsQueueRow>> ListAsync(CancellationToken token, bool needsReview = false);
 }

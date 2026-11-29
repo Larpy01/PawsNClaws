@@ -1,0 +1,31 @@
+@model ShopPage
+@{ ViewData["Title"] = "Pet shop"; }
+<div class="storefront-heading shop-heading">
+    <div><p class="eyebrow">Paws N’ Claws shop</p><h1>Good things for very good pets.</h1></div>
+    <p>Order your pet’s essentials for pickup and pay at the shop. Availability may change before pickup.</p>
+</div>
+<form asp-action="Index" method="get" class="shop-search">
+    <label for="query">Search by product or category</label>
+    <div class="actions">
+        <input id="query" name="query" type="search" value="@Model.Query" maxlength="100" />
+        <button class="button">Search</button>
+        @if (!string.IsNullOrEmpty(Model.Query)) { <a asp-action="Index">Clear</a> }
+    </div>
+</form>
+@if (Model.Products.Count == 0)
+{
+    <p class="notice">@(string.IsNullOrEmpty(Model.Query) ? "No products are listed online yet." : "No products matched your search.")</p>
+}
+<div class="product-grid">
+    @foreach (var product in Model.Products)
+    {
+        <partial name="_ProductCard" model="product" />
+    }
+</div>
+@if (Model.Page > 1 || (Model.HasMore && Model.Page < 1000))
+{
+    <nav aria-label="Product pages" class="actions page-links">
+        @if (Model.Page > 1) { <a class="button secondary" asp-route-page="@(Model.Page - 1)" asp-route-query="@Model.Query">Previous</a> }
+        @if (Model.HasMore && Model.Page < 1000) { <a class="button secondary" asp-route-page="@(Model.Page + 1)" asp-route-query="@Model.Query">Next</a> }
+    </nav>
+}

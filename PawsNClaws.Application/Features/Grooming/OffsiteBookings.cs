@@ -7,6 +7,7 @@ public sealed record OffsiteBookingRow(OffsiteBooking Booking, QuoteSnapshot Est
 
 public interface IOffsiteBookings
 {
+    decimal? HomeDepositPercent { get; }
     Task<IReadOnlyList<ChecklistGroomer>> TransportStaffAsync(CancellationToken token);
     Task<string?> HoldHomeAsync(Guid id, Guid revision, Guid groomerId, int minutes, DateTime expiresAtUtc,
         CancellationToken token);

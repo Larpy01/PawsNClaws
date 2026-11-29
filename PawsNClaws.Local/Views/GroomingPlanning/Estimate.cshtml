@@ -12,6 +12,11 @@
     <div asp-validation-summary="All" class="text-danger" role="alert"></div>
     <input asp-for="RequestId" type="hidden" />
     <input asp-for="Revision" type="hidden" />
+    @if (ViewData["WebsiteRequestId"] is Guid websiteRequestId)
+    {
+        <input type="hidden" name="websiteRequestId" value="@websiteRequestId" />
+        <p><a asp-controller="OnlineBookings" asp-action="Confirm" asp-route-id="@websiteRequestId">Back to online request</a></p>
+    }
     <div class="mb-3">
         <label asp-for="PetId" class="form-label"></label>
         <select asp-for="PetId" class="form-select">

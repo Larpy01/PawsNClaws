@@ -1,8 +1,84 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@using PawsNClaws.Domain.Entities
+@model IReadOnlyList<WebsiteProduct>
+@{
+    ViewData["Title"] = "Pet grooming in Davao City";
+    ViewData["FullWidth"] = true;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
-</div>
+<section class="wrap hero" aria-labelledby="hero-title">
+    <div class="hero-copy">
+        <p class="eyebrow">Pet care in Davao City</p>
+        <h1 id="hero-title">Their best days start here.</h1>
+        <p class="intro">Gentle grooming and everyday essentials for every wag, purr, and happy dance.</p>
+        <div class="actions">
+            <a class="button coral" asp-controller="Book" asp-action="Index">Book a visit</a>
+            <a class="button secondary" asp-controller="Shop" asp-action="Index">Browse the shop</a>
+        </div>
+    </div>
+    <div class="hero-photo">
+        <img src="~/images/paws-hero.webp" asp-append-version="true" alt="A freshly groomed golden retriever" width="900" height="900" fetchpriority="high" />
+    </div>
+</section>
+
+<section class="wrap storefront-section" id="services" aria-labelledby="services-title">
+    <div class="storefront-heading">
+        <div><p class="eyebrow">Our care menu</p><h2 id="services-title">Tailored care for every kind of companion.</h2></div>
+        <a class="text-link" asp-controller="Book" asp-action="Index">Request a service</a>
+    </div>
+    <div class="service-grid">
+        <article class="service-card sage">
+            <p class="eyebrow">For cats</p><h3>Cat grooming</h3>
+            <p>Tell us about your cat’s coat, temperament, and any care instructions when you request a visit.</p>
+            <a asp-controller="Book" asp-action="Index" aria-label="Request cat grooming">Book a visit <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="service-card peach">
+            <p class="eyebrow">For dogs</p><h3>Dog grooming</h3>
+            <p>Share the look and routine that suit your dog. The shop will review the details with you.</p>
+            <a asp-controller="Book" asp-action="Index" aria-label="Request dog grooming">Book a visit <span aria-hidden="true">→</span></a>
+        </article>
+        <article class="service-card powder">
+            <p class="eyebrow">First visit</p><h3>A fresh start</h3>
+            <p>Let us know what your pet needs and which day works best. Staff will confirm the available time.</p>
+            <a asp-controller="Book" asp-action="Index" aria-label="Request a first grooming visit">Book a visit <span aria-hidden="true">→</span></a>
+        </article>
+    </div>
+</section>
+
+<section class="brand-story" id="story" aria-labelledby="story-title">
+    <div class="wrap story-inner">
+        <p class="eyebrow">Why Paws N’ Claws</p>
+        <div>
+            <h2 id="story-title">We notice the little things. Because they do, too.</h2>
+            <div class="story-grid">
+                <article><h3>Care at their pace</h3><p>Share what helps your pet settle and what our groomers should know.</p></article>
+                <article><h3>Clear appointment details</h3><p>See the confirmed date and time in your account after the shop reviews your request.</p></article>
+                <article><h3>Everyday essentials</h3><p>Browse what the shop has listed and pay when you collect your order.</p></article>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="wrap storefront-section" aria-labelledby="products-title">
+    <div class="storefront-heading">
+        <div><p class="eyebrow">The pet shop</p><h2 id="products-title">Picked for happy, healthy days.</h2></div>
+        <a class="text-link" asp-controller="Shop" asp-action="Index">Shop all products <span aria-hidden="true">→</span></a>
+    </div>
+    @if (Model.Count == 0)
+    {
+        <p class="notice">Featured products will appear here when the shop has items available for pickup.</p>
+    }
+    else
+    {
+        <div class="product-grid">
+            @foreach (var product in Model)
+            {
+                <partial name="_ProductCard" model="product" />
+            }
+        </div>
+    }
+</section>
+
+<section class="wrap booking-banner" aria-labelledby="banner-title">
+    <div><h2 id="banner-title">Let’s make their day.</h2><p>Choose a preferred day for your pet’s grooming visit.</p></div>
+    <a class="button" asp-controller="Book" asp-action="Index">Book a visit</a>
+</section>

@@ -6,8 +6,50 @@
     ViewData["PageHeading"] = ViewData["Title"];
     var totalPages = (int)Math.Ceiling(
         (double)Model.TotalCount / Model.PageSize);
+    var filters = (Dictionary<string, string?>)ViewData["Filters"]!;
+    var actions = new Dictionary<string, string>
+    {
+        ["Employee.Created"] = "Account created",
+        ["Employee.StatusChanged"] = "Account status changed",
+        ["Employee.RoleChanged"] = "Role changed",
+        ["Payroll.Created"] = "Payroll created and approved",
+        ["Payroll.Submitted"] = "Payroll request submitted",
+        ["Payroll.Revised"] = "Payroll request revised",
+        ["Payroll.Approved"] = "Payroll approved",
+        ["Payroll.Returned"] = "Payroll returned for correction",
+        ["Payroll.Paid"] = "Payroll payment recorded"
+    };
     string ValueLabel(string? value) => value == "InventoryStaff" ? "Inventory staff" : value ?? "—";
 }
+
+<form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
+    <div class="col-md">
+        <label class="form-label" for="audit-name">Employee or changed by</label>
+        <input class="form-control" type="search" id="audit-name" name="name" maxlength="100" value="@filters["name"]" />
+    </div>
+    <div class="col-md">
+        <label class="form-label" for="audit-action">Action</label>
+        <select class="form-select" id="audit-action" name="event">
+            <option value="">All actions</option>
+            @foreach (var (code, label) in actions)
+            {
+                <option value="@code" selected="@(code == filters["event"])">@label</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-auto">
+        <label class="form-label" for="audit-from">From</label>
+        <input class="form-control" type="date" id="audit-from" name="from" value="@filters["from"]" />
+    </div>
+    <div class="col-sm-auto">
+        <label class="form-label" for="audit-through">Through</label>
+        <input class="form-control" type="date" id="audit-through" name="through" value="@filters["through"]" />
+    </div>
+    <div class="col-sm-auto">
+        <button class="btn btn-primary">Filter</button>
+        <a asp-action="Index" class="btn btn-outline-secondary">Clear</a>
+    </div>
+</form>
 
 @section PageActions {
     <a asp-controller="Employees"
@@ -37,19 +79,7 @@
         <tbody>
             @foreach (var log in Model.Items)
             {
-                var action = log.Action switch
-                {
-                    "Employee.Created" => "Account created",
-                    "Employee.StatusChanged" => "Account status changed",
-                    "Employee.RoleChanged" => "Role changed",
-                    "Payroll.Created" => "Payroll created and approved",
-                    "Payroll.Submitted" => "Payroll request submitted",
-                    "Payroll.Revised" => "Payroll request revised",
-                    "Payroll.Approved" => "Payroll approved",
-                    "Payroll.Returned" => "Payroll returned for correction",
-                    "Payroll.Paid" => "Payroll payment recorded",
-                    _ => "Employee record updated"
-                };
+                var action = actions.GetValueOrDefault(log.Action, "Employee record updated");
                 <tr>
                     <td>
                         @PhilippineDateTime.FormatUtc(log.CreatedAtUtc)
@@ -72,7 +102,7 @@
 @if (!Model.Items.Any())
 {
     <p class="text-muted">
-        No audit records found on this page.
+        No audit records match these filters.
     </p>
 }
 
@@ -81,6 +111,7 @@
         @if (Model.Page > 1)
         {
             <a asp-action="Index"
+               asp-all-route-data="filters"
                asp-route-page="@(Model.Page - 1)"
                class="btn btn-outline-primary">
                 Previous
@@ -94,6 +125,7 @@
         @if (Model.Page < totalPages)
         {
             <a asp-action="Index"
+               asp-all-route-data="filters"
                asp-route-page="@(Model.Page + 1)"
                class="btn btn-outline-primary">
                 Next

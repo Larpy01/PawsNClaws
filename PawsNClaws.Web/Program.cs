@@ -1,7 +1,53 @@
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using PawsNClaws.Infastructure.Identity.Cloud;
+using PawsNClaws.Infastructure.Persistence.Cloud;
+using PawsNClaws.Web.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-builder.Services.AddControllersWithViews();
+if (builder.Environment.IsDevelopment() && OperatingSystem.IsWindows())
+{
+    var keys = new DirectoryInfo(Path.Combine(builder.Environment.ContentRootPath, "obj", "DevelopmentKeys"));
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(keys)
+        .ProtectKeysWithDpapi();
+}
+
+builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(options =>
+{
+    options.Cookie.Name = "PawsNClaws.Web.Cart";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+    options.IdleTimeout = TimeSpan.FromHours(2);
+});
+builder.Services.AddDbContext<CloudDbContext>(options =>
+{
+    var connectionString = builder.Configuration.GetConnectionString("CloudConnection");
+    if (string.IsNullOrWhiteSpace(connectionString))
+        throw new InvalidOperationException("Configure ConnectionStrings__CloudConnection for PawsNClaws.Web.");
+
+    options.UseSqlServer(connectionString);
+});
+builder.Services.AddIdentity<CloudApplicationUser, IdentityRole<Guid>>(options =>
+{
+    options.User.RequireUniqueEmail = true;
+    options.Password.RequiredLength = 8;
+})
+    .AddEntityFrameworkStores<CloudDbContext>()
+    .AddDefaultTokenProviders();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "PawsNClaws.Web.Customer";
+    options.LoginPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/Login";
+});
+builder.Services.AddScoped<CustomerPortal>();
+builder.Services.AddScoped<PickupOrders>();
 
 var app = builder.Build();
 
@@ -16,7 +62,9 @@ if (!app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
+app.UseSession();
 
 app.MapStaticAssets();
 

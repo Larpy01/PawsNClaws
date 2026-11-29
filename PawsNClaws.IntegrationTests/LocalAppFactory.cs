@@ -16,10 +16,11 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Infastructure.Persistence.Local;
+using PawsNClaws.Local.Controllers;
 
 namespace PawsNClaws.IntegrationTests;
 
-public sealed class LocalAppFactory : WebApplicationFactory<Program>
+public sealed class LocalAppFactory : WebApplicationFactory<DashboardController>
 {
     private readonly string _environment;
     private readonly bool _vatRegistered;

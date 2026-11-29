@@ -11,7 +11,7 @@
     var action = ViewContext.RouteData.Values["action"]?.ToString();
     var navigationAction = controller == "RetailCheckout" && action is "Details" or "Void" ? "Sales" :
         controller == "OperationsReports" && action == "Export" ? "Index" : action;
-    var user = await Users.GetUserAsync(User);
+    var user = Context.Features.Get<LocalApplicationUser>() ?? await Users.GetUserAsync(User);
     var email = user?.Email ?? User.FindFirstValue(ClaimTypes.Email) ?? "";
     var name = user is null ? "" : $"{user.FirstName} {user.LastName}".Trim();
     if (string.IsNullOrWhiteSpace(name)) name = technical ? "SuperAdmin" : "Employee";

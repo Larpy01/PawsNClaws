@@ -1,0 +1,19 @@
+@model LoginForm
+@{ ViewData["Title"] = "Sign in"; }
+<section class="split-page" aria-labelledby="account-title">
+    <partial name="_AccountIntro" />
+    <div class="panel form-panel split-panel">
+        <partial name="_AccountTabs" model="@("Login")" />
+        <form asp-action="Login" method="post">
+            <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+            <div asp-validation-summary="ModelOnly" role="alert"></div>
+            <label asp-for="Email">Email address</label>
+            <input asp-for="Email" type="email" autocomplete="username" required />
+            <span asp-validation-for="Email"></span>
+            <label asp-for="Password"></label>
+            <input asp-for="Password" autocomplete="current-password" required />
+            <span asp-validation-for="Password"></span>
+            <button class="button coral wide">Sign in</button>
+        </form>
+    </div>
+</section>

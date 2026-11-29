@@ -20,10 +20,51 @@ public class CloudDbContext
     }
 
     public DbSet<Customer> Customers => Set<Customer>();
+    public DbSet<WebsitePet> WebsitePets => Set<WebsitePet>();
+    public DbSet<WebsiteGroomingRequest> WebsiteGroomingRequests => Set<WebsiteGroomingRequest>();
+    public DbSet<WebsiteProduct> WebsiteProducts => Set<WebsiteProduct>();
+    public DbSet<WebsiteOrder> WebsiteOrders => Set<WebsiteOrder>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<WebsitePet>(entity =>
+        {
+            entity.Property(pet => pet.Name).HasMaxLength(100);
+            entity.Property(pet => pet.Species).HasMaxLength(10);
+            entity.Property(pet => pet.Breed).HasMaxLength(100);
+            entity.HasAlternateKey(pet => new { pet.CustomerId, pet.Id });
+            entity.HasOne<Customer>().WithMany().HasForeignKey(pet => pet.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<WebsiteGroomingRequest>(entity =>
+        {
+            entity.Property(request => request.Phone).HasMaxLength(11);
+            entity.Property(request => request.Notes).HasMaxLength(500);
+            entity.HasIndex(request => new { request.CustomerId, request.SubmittedAtUtc });
+            entity.HasIndex(request => new { request.DeliveredToShopAtUtc, request.SubmittedAtUtc, request.Id });
+            entity.HasOne<WebsitePet>().WithMany().HasForeignKey(request => new { request.CustomerId, request.PetId })
+                .HasPrincipalKey(pet => new { pet.CustomerId, pet.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<WebsiteProduct>(entity =>
+        {
+            entity.Property(product => product.Id).ValueGeneratedNever();
+            entity.Property(product => product.Name).HasMaxLength(200);
+            entity.Property(product => product.Price).HasPrecision(18, 2);
+            entity.Property(product => product.Category).HasMaxLength(100);
+            entity.Property(product => product.Description).HasMaxLength(500);
+            entity.HasIndex(product => new { product.Name, product.Id });
+        });
+        builder.Entity<WebsiteOrder>(entity =>
+        {
+            entity.Property(order => order.Id).ValueGeneratedNever();
+            entity.Property(order => order.Phone).HasMaxLength(11);
+            entity.Property(order => order.Total).HasPrecision(18, 2);
+            entity.Property(order => order.DecisionNote).HasMaxLength(300);
+            entity.HasIndex(order => new { order.CustomerId, order.SubmittedAtUtc, order.Id });
+            entity.HasIndex(order => new { order.DeliveredToShopAtUtc, order.SubmittedAtUtc, order.Id });
+            entity.HasOne<Customer>().WithMany().HasForeignKey(order => order.CustomerId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         builder.Entity<Customer>(entity =>
         {

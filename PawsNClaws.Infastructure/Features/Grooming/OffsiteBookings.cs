@@ -13,6 +13,10 @@ namespace PawsNClaws.Infastructure.Features.Grooming;
 
 public sealed class OffsiteBookings(LocalDbContext db, IGroomingVisits visits, IConfiguration configuration) : IOffsiteBookings
 {
+    public decimal? HomeDepositPercent =>
+        decimal.TryParse(configuration["Grooming:HomeService:DepositPercent"], System.Globalization.NumberStyles.AllowDecimalPoint,
+            System.Globalization.CultureInfo.InvariantCulture, out var rate) && rate is > 0 and <= 100 ? rate : null;
+
     public async Task<IReadOnlyList<ChecklistGroomer>> TransportStaffAsync(CancellationToken token)
     {
         string[] roles = [LocalRoles.Admin, LocalRoles.Manager, LocalRoles.Groomer, LocalRoles.Cashier, LocalRoles.InventoryStaff];
@@ -37,9 +41,7 @@ public sealed class OffsiteBookings(LocalDbContext db, IGroomingVisits visits, I
             return "Only a request awaiting deposit without an active hold can reserve time.";
         if (minutes is < 1 or > 720 || expiresAtUtc <= now || expiresAtUtc > booking.RequestedAtUtc)
             return "Enter service and travel time and an expiry before the requested start.";
-        var rateText = configuration["Grooming:HomeService:DepositPercent"];
-        if (!decimal.TryParse(rateText, System.Globalization.NumberStyles.AllowDecimalPoint,
-                System.Globalization.CultureInfo.InvariantCulture, out var rate) || rate is <= 0 or > 100)
+        if (HomeDepositPercent is not decimal rate)
             return "An administrator must configure the approved home-service deposit before reserving a slot.";
         if (!(await visits.ActiveGroomersAsync(token)).Any(x => x.Id == groomerId))
             return "Choose an active groomer.";

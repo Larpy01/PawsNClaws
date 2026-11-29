@@ -129,10 +129,13 @@ public sealed class GroomingPlanningController(IGroomingPlanning planning, IGroo
     }
 
     [HttpGet("{id:guid?}")]
-    public async Task<IActionResult> Quote(Guid? id, Guid? petId, CancellationToken token)
+    public async Task<IActionResult> Quote(Guid? id, Guid? petId, CancellationToken token, Guid? websiteRequestId = null)
     {
         if (!id.HasValue)
+        {
+            ViewData["WebsiteRequestId"] = websiteRequestId;
             return await QuoteEditor(new GroomingQuoteForm { PetId = petId }, token);
+        }
         var latest = (await planning.QuotesAsync(id, token)).FirstOrDefault();
         if (latest is null)
             return NotFound();
@@ -145,15 +148,21 @@ public sealed class GroomingPlanningController(IGroomingPlanning planning, IGroo
     }
 
     [HttpPost("{id:guid?}")]
-    public async Task<IActionResult> Quote([FromRoute] Guid? id, GroomingQuoteForm form, CancellationToken token)
+    public async Task<IActionResult> Quote([FromRoute] Guid? id, GroomingQuoteForm form, CancellationToken token,
+        [FromForm] Guid? websiteRequestId = null)
     {
+        ViewData["WebsiteRequestId"] = id.HasValue ? null : websiteRequestId;
         if (ModelState.IsValid)
         {
             if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employee))
                 return Forbid();
             var result = await planning.SaveQuoteAsync(id, form, employee, token);
             if (result.Id.HasValue)
+            {
+                if (!id.HasValue && websiteRequestId.HasValue)
+                    return RedirectToAction("Confirm", "OnlineBookings", new { id = websiteRequestId.Value });
                 return RedirectToAction(nameof(History), new { id = result.Id });
+            }
             if (result.Error is null)
                 return Complete(result, "estimates");
             ModelState.AddModelError(string.Empty, result.Error);

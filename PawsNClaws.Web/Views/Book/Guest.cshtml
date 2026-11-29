@@ -1,0 +1,9 @@
+@{ ViewData["Title"] = "Book a grooming visit"; }
+<section class="split-page" aria-labelledby="booking-title">
+    <partial name="_BookingIntro" />
+    <div class="panel split-panel">
+        <h2>Sign in to request a visit</h2>
+        <p>Your account keeps your pet’s details and upcoming appointments together.</p>
+        <a class="button" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Index", "Book")">Sign in or create an account</a>
+    </div>
+</section>

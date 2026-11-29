@@ -1,0 +1,15 @@
+@model PetForm
+@{ ViewData["Title"] = ViewData["PetId"] is null ? "Add pet" : "Edit pet"; }
+<section class="panel form-panel">
+    <a asp-action="Index">Back to my account</a>
+    <h1>@ViewData["Title"]</h1>
+    <form asp-action="Pet" asp-route-id="@ViewData["PetId"]" method="post">
+        <div asp-validation-summary="ModelOnly" role="alert"></div>
+        <label asp-for="Name"></label><input asp-for="Name" required /><span asp-validation-for="Name"></span>
+        <label asp-for="Species"></label>
+        <select asp-for="Species" required><option value="">Select species</option><option>Cat</option><option>Dog</option></select>
+        <span asp-validation-for="Species"></span>
+        <label asp-for="Breed">Breed (optional)</label><input asp-for="Breed" /><span asp-validation-for="Breed"></span>
+        <button class="button">Save pet</button>
+    </form>
+</section>

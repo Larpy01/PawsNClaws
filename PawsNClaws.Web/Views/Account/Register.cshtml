@@ -1,0 +1,18 @@
+@model RegisterForm
+@{ ViewData["Title"] = "Create an account"; }
+<section class="split-page" aria-labelledby="account-title">
+    <partial name="_AccountIntro" />
+    <div class="panel form-panel split-panel">
+        <partial name="_AccountTabs" model="@("Register")" />
+        <form asp-action="Register" method="post">
+            <input type="hidden" name="returnUrl" value="@ViewData["ReturnUrl"]" />
+            <div asp-validation-summary="ModelOnly" role="alert"></div>
+            <label asp-for="FirstName"></label><input asp-for="FirstName" autocomplete="given-name" required /><span asp-validation-for="FirstName"></span>
+            <label asp-for="LastName"></label><input asp-for="LastName" autocomplete="family-name" required /><span asp-validation-for="LastName"></span>
+            <label asp-for="Email">Email address</label><input asp-for="Email" type="email" autocomplete="email" required /><span asp-validation-for="Email"></span>
+            <label asp-for="Password"></label><input asp-for="Password" autocomplete="new-password" aria-describedby="password-help" minlength="8" required /><span asp-validation-for="Password"></span>
+            <small id="password-help">Use at least 8 characters, including uppercase and lowercase letters, a number, and a symbol.</small>
+            <button class="button coral wide">Create my account</button>
+        </form>
+    </div>
+</section>

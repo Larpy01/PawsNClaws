@@ -134,3 +134,9 @@ sqllocaldb stop PawsNClawsPhase2RTests
 ```
 
 Use these after the tests finish. The first command disables SQL tests for future runs in this terminal. The second stops the dedicated instance so you can start it again next time.
+
+## 9. Apply the internal QA configuration
+
+On the IIS site connected to `PawsNClaws_QA`, publish `PawsNClaws.Local` and set both `DOTNET_ENVIRONMENT` and `ASPNETCORE_ENVIRONMENT` to `QA` in the site's `web.config`. Keep the existing QA connection string and `TextBee__Enabled=false`. The `appsettings.QA.json` overlay enables the 50% test deposit. If the site must retain its `Production` environment label, set `Grooming__HomeService__DepositPercent=50` on that QA site only.
+
+To update the existing synthetic employee display names, select `PawsNClaws_QA` in SSMS and run [Rename-QaStaff.sql](../scripts/Rename-QaStaff.sql). The script checks the database and matches the original name, test email domain, and exact account ID before changing a record. A complete run reports 21 accounts with their expected names. Rerunning the script leaves completed renames intact.

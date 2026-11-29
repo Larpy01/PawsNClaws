@@ -16,15 +16,24 @@ namespace PawsNClaws.Local.Controllers;
 public sealed class OffsiteBookingsController(IOffsiteBookings bookings, IGroomingPlanning planning, IGroomingVisits visits) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(bool history, CancellationToken token)
+    public async Task<IActionResult> Index(bool history, OffsiteStatus? status, CancellationToken token)
     {
+        if (!ModelState.IsValid || (status.HasValue && !Enum.IsDefined(status.Value))) return BadRequest();
+        history |= status.HasValue && status != OffsiteStatus.Requested;
         ViewData["History"] = history;
+        ViewData["Status"] = status;
+        ViewData["HomeDepositPercent"] = bookings.HomeDepositPercent;
+        var rows = await bookings.BoardAsync(history, token);
+        if (status.HasValue)
+            rows = rows.Where(row => row.Booking.Status == status.Value).ToArray();
         if (history)
         {
-            ViewData["TransportStaff"] = await bookings.TransportStaffAsync(token);
-            ViewData["HomeGroomers"] = await visits.ActiveGroomersAsync(token);
+            if (rows.Any(row => row.Booking.Status == OffsiteStatus.Reviewed))
+                ViewData["TransportStaff"] = await bookings.TransportStaffAsync(token);
+            if (rows.Any(row => row.Booking.Status == OffsiteStatus.AwaitingDeposit) && bookings.HomeDepositPercent.HasValue)
+                ViewData["HomeGroomers"] = await visits.ActiveGroomersAsync(token);
         }
-        return View(await bookings.BoardAsync(history, token));
+        return View(rows);
     }
 
     [HttpGet("New/{estimateId:guid}")]

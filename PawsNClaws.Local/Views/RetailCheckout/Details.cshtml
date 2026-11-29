@@ -39,8 +39,8 @@
 <dl>
     @if (Model.VatRate > 0m && Model.VatAmount is decimal vat)
     {
-        <dt>Sales excluding VAT</dt><dd>PHP @((Model.Total - vat).ToString("N2"))</dd>
-        <dt>VAT (@Model.VatRate.Value.ToString("0%"))</dt><dd>PHP @vat.ToString("N2")</dd>
+        <dt>Sales excluding VAT</dt><dd>@PhilippineMoney.Format(Model.Total - vat)</dd>
+        <dt>VAT (@Model.VatRate.Value.ToString("0%"))</dt><dd>@PhilippineMoney.Format(vat)</dd>
     }
     else if (Model.VatRate == 0m)
     {

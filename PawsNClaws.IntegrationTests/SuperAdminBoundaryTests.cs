@@ -2,7 +2,6 @@ using System.Net;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
-using PawsNClaws.Application.Features.Employees.Interfaces;
 using PawsNClaws.Infastructure.Identity.Local;
 
 namespace PawsNClaws.IntegrationTests;
@@ -85,13 +84,20 @@ public sealed class SuperAdminBoundaryTests(LocalAppFactory app) : IClassFixture
             AssertRedirect(denied, "/Account/Login");
         }
 
-        await using var serviceScope = app.Services.CreateAsyncScope();
-        var employees = serviceScope.ServiceProvider.GetRequiredService<IEmployeeManagementService>();
         var target = await app.CreateEmployeeAsync(LocalRoles.Cashier);
-        var change = await employees.ChangeRoleAsync(
-            new(target.Id, employee.Id, LocalRoles.Manager), cancellationToken);
-        Assert.False(change.Succeeded);
-        Assert.Equal("You are not authorized to change roles.", Assert.Single(change.Errors));
+        var technicalEmployeePath = $"/system-admin/employees/{target.Id}";
+        using var roleForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await LocalAppFactory.GetAntiforgeryTokenAsync(client, technicalEmployeePath),
+            ["newRole"] = LocalRoles.Manager
+        });
+        using var change = await client.PostAsync(technicalEmployeePath + "/role", roleForm, cancellationToken);
+        AssertRedirect(change, technicalEmployeePath);
+        await using var serviceScope = app.Services.CreateAsyncScope();
+        var employeeUsers = serviceScope.ServiceProvider.GetRequiredService<UserManager<LocalApplicationUser>>();
+        var updated = await employeeUsers.FindByIdAsync(target.Id.ToString());
+        Assert.NotNull(updated);
+        Assert.Equal(LocalRoles.Manager, Assert.Single(await employeeUsers.GetRolesAsync(updated)));
     }
 
     [Fact]

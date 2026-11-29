@@ -78,7 +78,7 @@ public sealed class DatabaseRecovery(LocalDbContext db)
             if (!await reader.ReadAsync(token))
                 throw new DatabaseRecoveryException("Choose an available full backup from Maintenance.");
             path = reader.GetString(0);
-            position = reader.GetInt16(1);
+            position = reader.GetInt32(1);
         }
 
         connection.ChangeDatabase("master");

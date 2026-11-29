@@ -98,8 +98,14 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
         }
         catch (SqlException exception)
         {
-            logger.LogWarning("SQL Server could not complete restore for backup {BackupId}. Error {SqlError}.", backupId, exception.Number);
-            TempData["TechnicalError"] = "SQL Server could not verify or restore that backup. Check the backup file, restore permissions, and available space.";
+            var errorNumbers = exception.Errors.Cast<SqlError>().Select(error => error.Number).Distinct().ToArray();
+            var errorCodes = string.Join(", ", errorNumbers);
+            logger.LogWarning(exception, "SQL Server could not complete restore for backup {BackupId}. Errors {SqlErrors}.",
+                backupId, errorCodes);
+            var detail = errorNumbers.Contains(262)
+                ? "The site's SQL login needs permission to create the recovery database. Ask the SQL Server administrator to review restore access."
+                : "Check the SQL Server log for the failed step, then verify that the backup is readable and the recovery directories have space.";
+            TempData["TechnicalError"] = $"SQL Server could not restore the recovery copy (error {errorCodes}). {detail}";
         }
         return RedirectToAction(nameof(Backups));
     }

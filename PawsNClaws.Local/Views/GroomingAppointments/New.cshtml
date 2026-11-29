@@ -18,6 +18,10 @@ else
 {
     <form asp-action="New" asp-route-estimateId="@Model.Estimate.Id" method="post" class="mb-3">
         <input type="hidden" name="version" value="@Model.Estimate.Number" />
+        @if (ViewData["WebsiteRequestId"] is Guid requestId)
+        {
+            <input type="hidden" name="websiteRequestId" value="@requestId" />
+        }
         <label for="groomerId" class="form-label">Groomer</label>
         <select id="groomerId" name="groomerId" class="form-select mb-3" required>
             <option value="">Choose a groomer</option>
@@ -32,7 +36,14 @@ else
         <input type="number" id="durationMinutes" name="durationMinutes" value="@Model.DurationMinutes" min="1" max="1440"
                aria-describedby="durationHelp" class="form-control" required />
         <div class="form-text mb-3" id="durationHelp">Allow time for all services on this estimate. The scheduler checks shop hours and groomer availability.</div>
-        <button type="submit" class="btn btn-primary">Schedule appointment</button>
+        <button type="submit" class="btn btn-primary">@(ViewData["WebsiteRequestId"] is Guid ? "Schedule and confirm request" : "Schedule appointment")</button>
     </form>
 }
-<p><a asp-controller="GroomingPlanning" asp-action="History" asp-route-id="@Model.Estimate.Id">Back to price estimate</a></p>
+@if (ViewData["WebsiteRequestId"] is Guid websiteRequestId)
+{
+    <p><a asp-controller="OnlineBookings" asp-action="Confirm" asp-route-id="@websiteRequestId">Back to online request</a></p>
+}
+else
+{
+    <p><a asp-controller="GroomingPlanning" asp-action="History" asp-route-id="@Model.Estimate.Id">Back to price estimate</a></p>
+}

@@ -21,7 +21,7 @@
             <li class="mb-2">
                 <button type="button" class="btn btn-sm btn-outline-secondary"
                         data-product-name="@item.Name" data-price="@item.Price.ToString("0.00", CultureInfo.InvariantCulture)">
-                    Use PHP @item.Price.ToString("N2")
+                    Use @PhilippineMoney.Format(item.Price)
                 </button>
                 @item.Name
                 <a href="@item.Source" target="_blank" rel="noopener noreferrer">@item.Retailer</a>

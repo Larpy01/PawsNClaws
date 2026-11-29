@@ -1,0 +1,39 @@
+@using PawsNClaws.Domain.Entities
+@using PawsNClaws.Infastructure.Features.Inventory
+@using PawsNClaws.Infastructure.Identity.Local
+@model WebsitePickupPage
+@{ ViewData["Title"] = ViewData["PageHeading"] = "Pickup order #" + Model.Order.Id.ToString("N")[..8]; }
+@section PageActions { <a asp-action="Index" class="btn btn-outline-primary">Back to pickup orders</a> }
+<p>@Model.Order.CustomerName · @Model.Order.Phone · @Model.Order.Status</p>
+@if (Model.Order.DecisionNote is { Length: > 0 } note) { <p>@note</p> }
+<ul>
+    @foreach (var item in Model.Items)
+    {
+        <li>@item.Name × @item.Quantity · @PhilippineMoney.Format(item.Quantity * item.UnitPrice)</li>
+    }
+</ul>
+<p><strong>Total @PhilippineMoney.Format(Model.Order.Total)</strong></p>
+@if (Model.Order.Status is WebsiteOrderStatus.Completed or WebsiteOrderStatus.Refunded)
+{
+    <a asp-controller="RetailCheckout" asp-action="Details" asp-route-id="@Model.Order.Id">View POS receipt</a>
+}
+@if (Model.Order.Status == WebsiteOrderStatus.Pending && InventoryAccess.Has(User, Permissions.PosCreateSale))
+{
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+    <section class="module-panel mb-3">
+        <h2>Collect at the cash drawer</h2>
+        <form asp-action="Collect" asp-route-id="@Model.Order.Id" method="post" data-confirm="Confirm the cash received and record the pickup sale?">
+            <label for="tendered" class="form-label">Cash received (₱)</label>
+            <input id="tendered" name="tendered" type="number" min="0" step="0.01" required class="form-control mb-3" />
+            <button class="btn btn-primary">Record cash and complete pickup</button>
+        </form>
+    </section>
+    <section class="module-panel">
+        <h2>Decline order</h2>
+        <form asp-action="Decline" asp-route-id="@Model.Order.Id" method="post" data-confirm="Decline the pickup order and send the reason to the customer?">
+            <label for="note" class="form-label">Reason shown to the customer</label>
+            <textarea id="note" name="note" maxlength="300" required class="form-control mb-3"></textarea>
+            <button class="btn btn-outline-danger">Decline order</button>
+        </form>
+    </section>
+}

@@ -25,7 +25,7 @@ public sealed class GroomingAppointments(LocalDbContext db, IGroomingVisits visi
             .ToListAsync(token);
 
     public Task<string?> ScheduleAsync(Guid estimateId, int version, Guid groomerId, DateTime startsAtUtc,
-        int durationMinutes, Guid employeeId, CancellationToken token) => WriteAsync(async () =>
+        int durationMinutes, Guid employeeId, CancellationToken token, Guid? websiteRequestId = null) => WriteAsync(async () =>
     {
         var now = DateTime.UtcNow;
         if (startsAtUtc <= now || startsAtUtc > DateTime.MaxValue.AddDays(-1))
@@ -38,6 +38,23 @@ public sealed class GroomingAppointments(LocalDbContext db, IGroomingVisits visi
                            select (Guid?)estimate.PetId).SingleOrDefaultAsync(token);
         if (!petId.HasValue)
             return "Choose a saved price estimate version.";
+
+        WebsiteBookingInboxItem? websiteRequest = null;
+        if (websiteRequestId.HasValue)
+        {
+            websiteRequest = await db.WebsiteBookingInbox.SingleOrDefaultAsync(item => item.Id == websiteRequestId, token);
+            if (websiteRequest is null)
+                return "The online request is no longer available.";
+            if (websiteRequest.AppointmentId.HasValue && !websiteRequest.AppointmentCancelled)
+                return "This online request already has a confirmed appointment.";
+            var matches = await (from pet in db.Set<PetRecord>()
+                                 join owner in db.Set<CustomerRecord>() on pet.CustomerId equals owner.Id
+                                 where pet.Id == petId && owner.Phone == websiteRequest.Phone &&
+                                       pet.Name == websiteRequest.PetName && pet.Species == websiteRequest.PetSpecies
+                                 select pet.Id).AnyAsync(token);
+            if (!matches)
+                return "Choose an estimate for the pet and mobile number on this online request.";
+        }
         if (!(await visits.ActiveGroomersAsync(token)).Any(x => x.Id == groomerId))
             return "Choose an active groomer.";
 
@@ -96,6 +113,13 @@ public sealed class GroomingAppointments(LocalDbContext db, IGroomingVisits visi
             StartsAtUtc = startsAtUtc, EndsAtUtc = endsAtUtc, ScheduledAtUtc = now, ScheduledBy = employeeId
         };
         db.Add(appointment);
+        if (websiteRequest is not null)
+        {
+            websiteRequest.AppointmentId = appointment.Id;
+            websiteRequest.AppointmentStartsAtUtc = appointment.StartsAtUtc;
+            websiteRequest.AppointmentCancelled = false;
+            websiteRequest.DecisionRevision = Guid.NewGuid();
+        }
         SmsOutbox.Enqueue(db, SmsNotificationKind.AppointmentConfirmed, appointment.Id);
         return null;
     }, token);
@@ -115,6 +139,12 @@ public sealed class GroomingAppointments(LocalDbContext db, IGroomingVisits visi
             appointment.CancelledBy = employeeId;
             appointment.CancellationReason = reason.Trim();
             appointment.Revision = Guid.NewGuid();
+            var websiteRequest = await db.WebsiteBookingInbox.SingleOrDefaultAsync(item => item.AppointmentId == id, token);
+            if (websiteRequest is not null)
+            {
+                websiteRequest.AppointmentCancelled = true;
+                websiteRequest.DecisionRevision = Guid.NewGuid();
+            }
             return null;
         }, token);
 

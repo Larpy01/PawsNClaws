@@ -1,0 +1,15 @@
+@model PickupOrderPage
+@{ ViewData["Title"] = "Pickup order"; }
+<section class="panel form-panel">
+    <h1>Pickup order #@Model.Order.Id.ToString("N")[..8]</h1>
+    <p class="badge">@PickupOrderPage.Status(Model.Order)</p>
+    @if (Model.Order.DecisionNote is { Length: > 0 } note) { <p>@note</p> }
+    <ul class="records">
+    @foreach (var item in Model.Items)
+    {
+        <li><span>@item.Name × @item.Quantity</span><span>₱@((item.Quantity * item.UnitPrice).ToString("N2", System.Globalization.CultureInfo.InvariantCulture))</span></li>
+    }
+    </ul>
+    <p><strong>Total ₱@Model.Order.Total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</strong></p>
+    <a asp-controller="Account" asp-action="Index">Back to my account</a>
+</section>

@@ -1,0 +1,86 @@
+@model WebsiteBookingConfirmation
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Process online grooming request";
+    var preferred = Model.Request.PreferredDate;
+    var proposed = preferred < PhilippineDateTime.Today ? PhilippineDateTime.Today : preferred;
+    var proposal = proposed.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+}
+<p><strong>@Model.Request.CustomerName</strong> · @Model.Request.Phone</p>
+<p>@Model.Request.PetName · @Model.Request.PetSpecies @Model.Request.PetBreed · Preferred date @PhilippineDateTime.FormatDate(preferred)</p>
+@if (Model.Request.Notes is { Length: > 0 } notes) { <p>Care notes · @notes</p> }
+@if (TempData["WebsiteBookingNotice"] is string notice) { <p role="status">@notice</p> }
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+@if (Model.Request.AppointmentId.HasValue && !Model.Request.AppointmentCancelled)
+{
+    <p>This request already has a confirmed appointment.</p>
+}
+else if (Model.Pets.Count == 0)
+{
+    <section class="module-panel">
+        <h2>Prepare the local pet profile</h2>
+        <form asp-action="PrepareProfile" asp-route-id="@Model.Request.Id" method="post">
+            @if (Model.Owners.Count > 0)
+            {
+                <label class="form-label" for="ownerId">Verified local customer</label>
+                <select class="form-select mb-3" name="ownerId" id="ownerId" required>
+                    <option value="">Select the customer you verified</option>
+                    @foreach (var owner in Model.Owners)
+                    {
+                        <option value="@owner.Id">@owner.Name</option>
+                    }
+                </select>
+                <p>The pet will be added to this customer’s local record.</p>
+            }
+            else
+            {
+                <p>No local customer has this mobile number. Confirm the customer’s name before creating the record.</p>
+                <label class="form-label" for="firstName">First name</label>
+                <input class="form-control mb-3" name="firstName" id="firstName" maxlength="100" required />
+                <label class="form-label" for="lastName">Last name</label>
+                <input class="form-control mb-3" name="lastName" id="lastName" maxlength="100" required />
+            }
+            <label class="form-check mb-3">
+                <input class="form-check-input" type="checkbox" name="consent" value="true" required />
+                I verified the customer and confirmed their consent to save the local profile.
+            </label>
+            <button class="btn btn-primary">Save local pet profile</button>
+        </form>
+    </section>
+}
+else
+{
+    <section class="module-panel">
+        <h2>Choose a price estimate</h2>
+        @foreach (var pet in Model.Pets)
+        {
+            <h3 class="h6">@Model.Request.PetName · @pet.Owner</h3>
+            @foreach (var estimate in Model.Estimates.Where(item => item.PetId == pet.Id))
+            {
+                <p><a class="btn btn-primary" asp-controller="GroomingAppointments" asp-action="New"
+                      asp-route-estimateId="@estimate.EstimateId" asp-route-version="@estimate.Version" asp-route-date="@proposal"
+                      asp-route-websiteRequestId="@Model.Request.Id">Schedule @estimate.Services · @PhilippineMoney.Format(estimate.Total)</a></p>
+            }
+            <p><a asp-controller="GroomingPlanning" asp-action="Quote" asp-route-petId="@pet.Id"
+                  asp-route-websiteRequestId="@Model.Request.Id">Create price estimate</a></p>
+        }
+    </section>
+    @if (Model.Appointments.Count > 0)
+    {
+        <details class="module-panel">
+            <summary>Link an appointment already on the schedule</summary>
+            <form asp-action="Confirm" asp-route-id="@Model.Request.Id" method="post" class="mt-3"
+                  data-confirm="Send this appointment confirmation to the customer's website account?">
+                <label for="appointmentId" class="form-label">Scheduled appointment</label>
+                <select name="appointmentId" id="appointmentId" class="form-select mb-3" required>
+                    <option value="">Select a date and time</option>
+                    @foreach (var appointment in Model.Appointments)
+                    {
+                        <option value="@appointment.Id">@PhilippineDateTime.FormatUtc(appointment.StartsAtUtc)</option>
+                    }
+                </select>
+                <button class="btn btn-primary">Confirm existing appointment</button>
+            </form>
+        </details>
+    }
+}
+<p class="mt-3"><a asp-action="Index">Back to online requests</a></p>

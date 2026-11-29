@@ -60,6 +60,8 @@ public sealed class AuthenticationAndAuthorizationTests(LocalAppFactory app)
         AssertRedirectTo(login, "/");
         using var before = await client.GetAsync("/Dashboard", TestContext.Current.CancellationToken);
         Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        if (before.Headers.TryGetValues("Set-Cookie", out var cookies))
+            Assert.DoesNotContain(cookies, cookie => cookie.StartsWith("PawsNClaws.Local.Auth=", StringComparison.Ordinal));
 
         await using (var scope = app.Services.CreateAsyncScope())
         {

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Inventory;
@@ -95,6 +96,12 @@ public sealed partial class InventoryService : IRetailCheckout
             sale.VoidedByEmployeeId = employee;
             sale.VoidReason = note;
             sale.ReturnsQuarantined = quarantineReturned;
+            var pickup = await db.WebsiteOrderInbox.SingleOrDefaultAsync(order => order.Id == id, token);
+            if (pickup is { Status: WebsiteOrderStatus.Completed })
+            {
+                pickup.Status = WebsiteOrderStatus.Refunded;
+                pickup.DecisionRevision = Guid.NewGuid();
+            }
         }, token);
     }
 
@@ -119,7 +126,40 @@ public sealed partial class InventoryService : IRetailCheckout
 
     public Task CheckoutAsync(ClaimsPrincipal actor, Guid operationId, IReadOnlyList<RetailLineInput> lines,
         decimal tendered, decimal? expectedTotal, RetailPaymentMethod paymentMethod, string? onlinePaymentReference,
-        CancellationToken token)
+        CancellationToken token) =>
+        CheckoutCoreAsync(actor, operationId, lines, tendered, expectedTotal, paymentMethod, onlinePaymentReference, false, token);
+
+    public async Task CollectPickupAsync(ClaimsPrincipal actor, Guid orderId, decimal tendered, CancellationToken token)
+    {
+        InventoryAccess.Demand(actor, Permissions.PosCreateSale);
+        var order = await db.WebsiteOrderInbox.AsNoTracking().SingleOrDefaultAsync(item => item.Id == orderId, token)
+            ?? throw new InventoryRuleException("The pickup order was not found.");
+        var lines = JsonSerializer.Deserialize<WebsiteOrderLine[]>(order.ItemsJson)!;
+        await CheckoutCoreAsync(actor, orderId, lines.Select(line => new RetailLineInput
+        {
+            ProductId = line.ProductId, Quantity = line.Quantity
+        }).ToArray(), tendered, order.Total, RetailPaymentMethod.Cash, null, true, token, lines);
+    }
+
+    public Task DeclinePickupAsync(ClaimsPrincipal actor, Guid orderId, string? note, CancellationToken token)
+    {
+        InventoryAccess.Demand(actor, Permissions.PosCreateSale);
+        var reason = Required(note, 300, "Enter a reason the customer can see.");
+        return WriteAsync(async _ =>
+        {
+            var order = await db.WebsiteOrderInbox.SingleOrDefaultAsync(item => item.Id == orderId, token)
+                ?? throw new InventoryRuleException("The pickup order was not found.");
+            if (order.Status == WebsiteOrderStatus.Declined && order.DecisionNote == reason) return;
+            Require(order.Status == WebsiteOrderStatus.Pending, "This pickup order has already been processed.");
+            order.Status = WebsiteOrderStatus.Declined;
+            order.DecisionNote = reason;
+            order.DecisionRevision = Guid.NewGuid();
+        }, token);
+    }
+
+    private Task CheckoutCoreAsync(ClaimsPrincipal actor, Guid operationId, IReadOnlyList<RetailLineInput> lines,
+        decimal tendered, decimal? expectedTotal, RetailPaymentMethod paymentMethod, string? onlinePaymentReference,
+        bool isPickup, CancellationToken token, IReadOnlyList<WebsiteOrderLine>? pickupLines = null)
     {
         var employee = InventoryAccess.Demand(actor, Permissions.PosCreateSale);
         Require(operationId != Guid.Empty, "Reload checkout before recording a sale.");
@@ -141,9 +181,12 @@ public sealed partial class InventoryService : IRetailCheckout
 
         return WriteAsync(async _ =>
         {
+            var pickup = await db.WebsiteOrderInbox.SingleOrDefaultAsync(order => order.Id == operationId, token);
+            Require(isPickup == (pickup is not null), "Use the pickup order screen to collect an online order.");
             var existing = await db.Set<RetailSale>().Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == operationId, token);
             if (existing is not null)
             {
+                Require(!isPickup || pickup?.Status == WebsiteOrderStatus.Completed, "This pickup order has already been processed.");
                 Require(existing.Tendered == tendered && existing.RecordedByEmployeeId == employee &&
                     existing.PaymentMethod == paymentMethod && existing.OnlinePaymentReference == reference &&
                     existing.Lines.Count == quantities.Count &&
@@ -151,11 +194,15 @@ public sealed partial class InventoryService : IRetailCheckout
                     "This checkout reference already belongs to another sale.");
                 return;
             }
+            Require(pickup is null || pickup.Status == WebsiteOrderStatus.Pending, "This pickup order has already been processed.");
 
             var ids = quantities.Keys.ToArray();
             var products = await db.Products.Where(x => ids.Contains(x.Id) && x.IsActive && x.IsSellable && x.Unit == "Each")
                 .OrderBy(x => x.Id).ToListAsync(token);
             Require(products.Count == quantities.Count, "Choose active products that are available for retail sale.");
+            if (pickupLines is not null)
+                Require(products.All(product => pickupLines.Any(line => line.ProductId == product.Id && line.UnitPrice == product.Price)),
+                    "An item price changed. Contact the customer and ask them to place a new order.");
             var total = products.Sum(x => Money(x.Price)!.Value * quantities[x.Id]);
             Money(total);
             Require(expectedTotal is null || expectedTotal == total,
@@ -189,6 +236,11 @@ public sealed partial class InventoryService : IRetailCheckout
                     Name = product.Name, Sku = product.SKU, Quantity = quantity, UnitPrice = product.Price });
             }
             db.Add(sale);
+            if (pickup is not null)
+            {
+                pickup.Status = WebsiteOrderStatus.Completed;
+                pickup.DecisionRevision = Guid.NewGuid();
+            }
         }, token);
     }
 }

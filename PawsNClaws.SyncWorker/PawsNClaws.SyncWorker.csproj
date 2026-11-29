@@ -12,6 +12,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="PawsNClaws.IntegrationTests" />
     <ProjectReference Include="..\PawsNClaws.Application\PawsNClaws.Application.csproj" />
     <ProjectReference Include="..\PawsNClaws.Infastructure\PawsNClaws.Infastructure.csproj" />
   </ItemGroup>

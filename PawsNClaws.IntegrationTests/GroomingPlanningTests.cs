@@ -55,7 +55,7 @@ public sealed class GroomingPlanningTests(LocalAppFactory app) : IClassFixture<L
         Assert.Equal(HttpStatusCode.Redirect, recipe.StatusCode);
         var workspace = await client.GetStringAsync("/GroomingPlanning/Index", token);
         Assert.Contains("Basic Grooming", workspace);
-        Assert.Contains("Shampoo", workspace);
+        Assert.Contains("Shampoo", await client.GetStringAsync("/GroomingPlanning/Index?section=supplies", token));
 
         var quoteId = Guid.NewGuid();
         var formHtml = await client.GetStringAsync("/GroomingPlanning/Quote", token);
@@ -88,8 +88,9 @@ public sealed class GroomingPlanningTests(LocalAppFactory app) : IClassFixture<L
         using var quote = await PostAsync(client, "Quote", input);
         Assert.Equal(HttpStatusCode.Redirect, quote.StatusCode);
         Assert.Equal($"/GroomingPlanning/History/{quoteId}", quote.Headers.Location!.OriginalString);
-        var quoteList = await client.GetStringAsync("/GroomingPlanning/Index", token);
-        Assert.Contains("Version 1", quoteList);
+        var quoteList = await client.GetStringAsync("/GroomingPlanning/Index?section=estimates", token);
+        Assert.Contains($"/GroomingPlanning/History/{quoteId}", quoteList);
+        Assert.Contains(">1</td>", quoteList);
         Assert.Contains("Create price estimate", quoteList);
         Assert.DoesNotContain("v@quote.Number", quoteList);
         using var duplicate = await PostAsync(client, "Quote", input);

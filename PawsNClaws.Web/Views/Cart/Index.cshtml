@@ -1,0 +1,59 @@
+@using PawsNClaws.Web.Services
+@model CartPage
+@{ ViewData["Title"] = "Cart"; }
+<div class="section-heading"><h1>Cart</h1><a asp-controller="Shop" asp-action="Index">Continue shopping</a></div>
+@if (Model.Items.Count == 0)
+{
+    <p class="notice">Your cart is empty.</p>
+}
+else
+{
+    <div class="columns">
+        <section class="panel">
+            <h2>Items</h2>
+            <ul class="records">
+            @foreach (var item in Model.Items)
+            {
+                <li>
+                    <div><strong>@item.Name</strong><br />₱@item.UnitPrice.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)
+                        @if (item.Available < item.Quantity) { <br /><span class="field-validation-error">Quantity unavailable</span> }
+                    </div>
+                    <form asp-action="Set" method="post" class="actions">
+                        <input type="hidden" name="productId" value="@item.ProductId" />
+                        <label class="cart-quantity">Qty
+                            <input name="quantity" type="number" min="1" max="@PickupOrders.MaxQuantity" value="@item.Quantity" required />
+                        </label>
+                        <button class="button secondary">Update</button>
+                        <button class="button secondary" formaction="@Url.Action("Remove")" formnovalidate>Remove</button>
+                    </form>
+                </li>
+            }
+            </ul>
+        </section>
+        <section class="panel form-panel">
+            <h2>Pay at pickup</h2>
+            <p><strong>Total ₱@Model.Total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</strong></p>
+            <p>The shop will contact you about availability. Payment and stock deduction happen when you collect the order.</p>
+            <div asp-validation-summary="ModelOnly" role="alert"></div>
+            @if (Model.CanOrder && User.Identity?.IsAuthenticated == true)
+            {
+                <form asp-action="Checkout" method="post">
+                    <input asp-for="Input.SubmissionId" type="hidden" />
+                    <input asp-for="Input.ExpectedTotal" type="hidden" />
+                    <label asp-for="Input.Phone"></label>
+                    <input asp-for="Input.Phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="[0-9]{11}" required />
+                    <span asp-validation-for="Input.Phone"></span>
+                    <button class="button">Place pickup order</button>
+                </form>
+            }
+            else if (!Model.CanOrder)
+            {
+                <p>Update or remove unavailable items before ordering.</p>
+            }
+            else
+            {
+                <a class="button" asp-controller="Account" asp-action="Login" asp-route-returnUrl="@Url.Action("Index", "Cart")">Sign in to order</a>
+            }
+        </section>
+    </div>
+}

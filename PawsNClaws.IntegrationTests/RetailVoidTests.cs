@@ -52,7 +52,7 @@ public sealed class RetailVoidTests
         await db.SaveChangesAsync(token);
         var stock = await managerBrowser.GetStringAsync("/Inventory", token);
         Assert.Contains("VAT-inclusive selling price", stock);
-        Assert.Contains(">319.00</td>", stock);
+        Assert.Contains(">₱319.00</td>", WebUtility.HtmlDecode(stock));
 
         using var cashierBrowser = app.CreateBrowser();
         using var cashierSession = await LocalAppFactory.SignInAsync(cashierBrowser, cashier);
@@ -72,8 +72,8 @@ public sealed class RetailVoidTests
         var voidPath = $"{salePath}/Void";
         var managerPage = await managerBrowser.GetStringAsync(salePath, token);
         Assert.Contains("VAT (12%)", managerPage);
-        Assert.Contains("PHP 136.71", managerPage);
-        Assert.Contains("PHP 1,139.29", managerPage);
+        Assert.Contains("₱136.71", WebUtility.HtmlDecode(managerPage));
+        Assert.Contains("₱1,139.29", WebUtility.HtmlDecode(managerPage));
         Assert.Contains(voidPath, managerPage);
         Assert.Contains(early.Lot!, managerPage);
         Assert.Contains(later.Lot!, managerPage);

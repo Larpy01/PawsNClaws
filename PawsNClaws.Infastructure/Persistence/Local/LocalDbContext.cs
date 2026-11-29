@@ -22,6 +22,8 @@ public class LocalDbContext
     => Set<EmployeeAuditLog>();
 
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<WebsiteBookingInboxItem> WebsiteBookingInbox => Set<WebsiteBookingInboxItem>();
+    public DbSet<WebsiteOrderInboxItem> WebsiteOrderInbox => Set<WebsiteOrderInboxItem>();
     public DbSet<GroomingService> GroomingServices => Set<GroomingService>();
 
     public DbSet<InventoryStock> InventoryStocks
@@ -39,6 +41,29 @@ public class LocalDbContext
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<WebsiteBookingInboxItem>(item =>
+        {
+            item.Property(request => request.Id).ValueGeneratedNever();
+            item.Property(request => request.CustomerName).HasMaxLength(201);
+            item.Property(request => request.PetName).HasMaxLength(100);
+            item.Property(request => request.PetSpecies).HasMaxLength(10);
+            item.Property(request => request.PetBreed).HasMaxLength(100);
+            item.Property(request => request.Phone).HasMaxLength(11);
+            item.Property(request => request.Notes).HasMaxLength(500);
+            item.Property(request => request.DecisionRevision).IsConcurrencyToken();
+            item.HasIndex(request => new { request.SubmittedAtUtc, request.Id });
+            item.HasIndex(request => request.AppointmentId).IsUnique();
+        });
+        builder.Entity<WebsiteOrderInboxItem>(item =>
+        {
+            item.Property(order => order.Id).ValueGeneratedNever();
+            item.Property(order => order.CustomerName).HasMaxLength(201);
+            item.Property(order => order.Phone).HasMaxLength(11);
+            item.Property(order => order.Total).HasPrecision(18, 2);
+            item.Property(order => order.DecisionNote).HasMaxLength(300);
+            item.Property(order => order.DecisionRevision).IsConcurrencyToken();
+            item.HasIndex(order => new { order.SubmittedAtUtc, order.Id });
+        });
         builder.Entity<PayrollEntry>(entry =>
         {
             entry.ToTable("PayrollEntries", table =>
