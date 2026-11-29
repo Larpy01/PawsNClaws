@@ -11,20 +11,27 @@ namespace PawsNClaws.Infastructure.Features.Inventory;
 
 public sealed class CashDrawer(LocalDbContext db) : ICashDrawer
 {
+    public static bool CanViewClosedShifts(ClaimsPrincipal actor) =>
+        actor.IsInRole(LocalRoles.Admin) || actor.IsInRole(LocalRoles.Manager);
+
     public async Task<CashDrawerBoard> BoardAsync(ClaimsPrincipal actor, CancellationToken token)
     {
         InventoryAccess.Demand(actor, Permissions.PosAccess);
         var shifts = db.Set<CashDrawerShift>().AsNoTracking();
         var active = await shifts.SingleOrDefaultAsync(x => x.ClosedAtUtc == null, token);
-        var recent = await shifts.Where(x => x.ClosedAtUtc != null).OrderByDescending(x => x.ClosedAtUtc)
-            .ThenBy(x => x.Id).Take(25).ToListAsync(token);
+        IReadOnlyList<CashDrawerShift> recent = CanViewClosedShifts(actor)
+            ? await shifts.Where(x => x.ClosedAtUtc != null).OrderByDescending(x => x.ClosedAtUtc)
+                .ThenBy(x => x.Id).Take(25).ToListAsync(token)
+            : [];
         return new(active, active is null ? 0 : await ExpectedAsync(db, active, token), recent);
     }
 
     public async Task<CashShiftDetails?> FindAsync(ClaimsPrincipal actor, Guid id, CancellationToken token)
     {
         InventoryAccess.Demand(actor, Permissions.PosAccess);
-        var shift = await db.Set<CashDrawerShift>().AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, token);
+        var includeClosed = CanViewClosedShifts(actor);
+        var shift = await db.Set<CashDrawerShift>().AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id && (includeClosed || x.ClosedAtUtc == null), token);
         if (shift is null) return null;
         var entries = await db.Set<CashDrawerEntry>().AsNoTracking().Where(x => x.ShiftId == id)
             .OrderBy(x => x.RecordedAtUtc).ThenBy(x => x.Id).ToListAsync(token);

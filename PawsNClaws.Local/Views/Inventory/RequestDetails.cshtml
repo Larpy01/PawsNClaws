@@ -2,12 +2,12 @@
 @{
     ViewData["Title"] = "Stock Out request";
 }
-<h1>Stock Out request</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
 <dl class="row">
     <dt class="col-sm-3">Product</dt><dd class="col-sm-9">@Model.Product</dd>
     <dt class="col-sm-3">Quantity</dt><dd class="col-sm-9">@Model.Quantity.ToString("0.###")</dd>
     <dt class="col-sm-3">Reason</dt><dd class="col-sm-9">@Model.ReasonCategory · @Model.Reason</dd>
-    <dt class="col-sm-3">Submitted</dt><dd class="col-sm-9">@Model.SubmittedAtUtc.ToLocalTime().ToString("g")</dd>
+    <dt class="col-sm-3">Submitted</dt><dd class="col-sm-9">@PhilippineDateTime.FormatUtc(Model.SubmittedAtUtc)</dd>
     <dt class="col-sm-3">Decision</dt><dd class="col-sm-9">@Model.Status @Model.Decision</dd>
 </dl>
 @foreach (var photo in Model.Evidence)

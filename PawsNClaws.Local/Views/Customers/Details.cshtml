@@ -6,8 +6,10 @@
     ViewData["Title"] = "Customer profile";
     var canManageGrooming = (await AuthorizationService.AuthorizeAsync(User, Permissions.GroomingCatalogManage)).Succeeded;
 }
-<a asp-action="Index">Customers &amp; Pets</a>
-<h1>@Model.Details.FirstName @Model.Details.LastName</h1>
+@{ ViewData["PageHeading"] = $"{Model.Details.FirstName} {Model.Details.LastName}"; }
+@section PageActions {
+    <a asp-action="Index">Customers &amp; Pets</a>
+}
 <dl>
     <dt>Contact number</dt><dd>@(Model.Details.Phone ?? "Unknown")</dd>
     <dt>Email</dt><dd>@(Model.Details.Email ?? "Unknown")</dd>
@@ -23,7 +25,7 @@
 }
 @foreach (var pet in Model.Pets)
 {
-    <section class="card card-body mt-3">
+    <section class="card card-body mt-3" id="pet-@pet.Id">
         <h3>@pet.Details.Name</h3>
         <dl>
             <dt>Species</dt><dd>@(pet.Details.Species ?? "Unknown")</dd>

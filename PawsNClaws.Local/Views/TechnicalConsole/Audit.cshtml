@@ -1,0 +1,79 @@
+@model TechnicalAudit
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Security & audit";
+    var filter = Model.Filter;
+    var page = Model.Log.Page;
+    var events = new Dictionary<string, string>
+    {
+        ["Employee.Created"] = "Account created",
+        ["Employee.StatusChanged"] = "Account status changed",
+        ["Employee.RoleChanged"] = "Role changed",
+        ["Employee.PasswordReset"] = "Password reset by SuperAdmin",
+        ["Security.TechnicalSignIn"] = "SuperAdmin sign-in",
+        ["Security.TechnicalSignInFailed"] = "SuperAdmin sign-in failed",
+        ["Security.TechnicalLockout"] = "SuperAdmin sign-in locked",
+        ["Security.AdminSignIn"] = "Business Admin sign-in",
+        ["Security.AdminSignInFailed"] = "Business Admin sign-in failed",
+        ["Security.AdminLockout"] = "Business Admin sign-in locked",
+        ["Security.SmsRetryScheduled"] = "SMS retry scheduled"
+    };
+}
+<form asp-action="Audit" method="get" class="module-panel row g-2 align-items-end">
+    <div class="col-md">
+        <label class="form-label" for="audit-account">Account</label>
+        <select class="form-select" id="audit-account" name="account">
+            <option value="">All accounts</option>
+            @foreach (var account in Model.Accounts)
+            {
+                <option value="@account.Id" selected="@(filter.Account == account.Id)">@account.FirstName @account.LastName (@account.Email)</option>
+            }
+        </select>
+    </div>
+    <div class="col-md">
+        <label class="form-label" for="audit-event">Event</label>
+        <select class="form-select" id="audit-event" name="event">
+            <option value="">All events</option>
+            @foreach (var entry in events) { <option value="@entry.Key" selected="@(filter.Event == entry.Key)">@entry.Value</option> }
+        </select>
+    </div>
+    <div class="col-md-auto"><label class="form-label" for="audit-from">From</label>
+        <input class="form-control" id="audit-from" type="date" name="from" value="@filter.From?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-md-auto"><label class="form-label" for="audit-through">Through</label>
+        <input class="form-control" id="audit-through" type="date" name="through" value="@filter.Through?.ToString("yyyy-MM-dd")" /></div>
+    <div class="col-md-auto"><button class="btn btn-primary" type="submit">Filter</button> <a asp-action="Audit" class="btn btn-link">Clear</a></div>
+</form>
+<p>@Model.Log.TotalCount matching events · Philippine time</p>
+@if (Model.Log.Items.Count == 0)
+{
+    <p>No events on this page.</p>
+}
+else
+{
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Security and audit events">
+        <table class="table" data-server-pagination>
+            <caption class="visually-hidden">Security and audit events</caption>
+            <thead><tr><th scope="col">When</th><th scope="col">Event</th><th scope="col">Actor</th><th scope="col">Account</th><th scope="col">Previous value</th><th scope="col">New value</th></tr></thead>
+            <tbody>
+            @foreach (var item in Model.Log.Items)
+            {
+                <tr><td>@PhilippineDateTime.FormatUtc(item.CreatedAtUtc)</td>
+                    <th scope="row">@events.GetValueOrDefault(item.Action, item.Action)</th>
+                    <td>@(item.ActorName ?? "Unavailable")</td><td>@(item.TargetName ?? "Unavailable")</td>
+                    <td>@(item.OldValue ?? "—")</td><td>@(item.NewValue ?? "—")</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+<nav class="module-nav mt-3" aria-label="Audit pages">
+    @if (page > 1)
+    {
+        <a asp-action="Audit" asp-route-page="@(page - 1)" asp-route-account="@filter.Account" asp-route-event="@filter.Event"
+           asp-route-from="@filter.From?.ToString("yyyy-MM-dd")" asp-route-through="@filter.Through?.ToString("yyyy-MM-dd")">Previous</a>
+    }
+    @if ((long)page * Model.Log.PageSize < Model.Log.TotalCount)
+    {
+        <a asp-action="Audit" asp-route-page="@(page + 1)" asp-route-account="@filter.Account" asp-route-event="@filter.Event"
+           asp-route-from="@filter.From?.ToString("yyyy-MM-dd")" asp-route-through="@filter.Through?.ToString("yyyy-MM-dd")">Next</a>
+    }
+</nav>

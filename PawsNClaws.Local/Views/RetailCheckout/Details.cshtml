@@ -8,7 +8,7 @@
     ViewData["Title"] = "Retail sale";
     var isOnline = Model.PaymentMethod == RetailPaymentMethod.Online;
 }
-<h1>Retail sale</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
 @if (Model.VoidedAtUtc is DateTime refundedAt)
 {
     <div class="alert alert-info">
@@ -19,9 +19,14 @@
 }
 <div asp-validation-summary="All" class="text-danger" role="alert"></div>
 <p>Recorded @PhilippineDateTime.FormatUtc(Model.RecordedAtUtc)</p>
-<p>Sale reference <span class="text-break">@Model.Id</span></p>
-<div class="table-responsive">
+<p>Sale reference <strong>@RetailSaleReference.Format(Model.Id)</strong></p>
+<details class="mb-3">
+    <summary>Full sale reference</summary>
+    <p class="text-break">@Model.Id</p>
+</details>
+<div class="table-responsive" tabindex="0" role="region" aria-label="Items in this sale">
     <table class="table">
+        <caption class="visually-hidden">Items in this sale</caption>
         <thead><tr><th scope="col">Product</th><th scope="col">Quantity</th><th scope="col">Unit price</th><th scope="col">Amount</th></tr></thead>
         <tbody>
         @foreach (var line in Model.Lines)
@@ -91,7 +96,7 @@
                     ? "I sent the full refund online to the customer."
                     : "I returned the full cash amount to the customer.")</span>
             </label>
-            <button class="btn btn-outline-danger">Record refund and restore stock</button>
+            <button class="btn btn-outline-danger" data-confirm="Record this refund and return the items to inventory as specified?">Record refund and restore stock</button>
         </form>
     </details>
 }

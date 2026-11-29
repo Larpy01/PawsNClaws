@@ -2,10 +2,10 @@
     const frame = document.querySelector(".shell-frame");
     const mobile = matchMedia("(max-width: 767px)");
     const overlayViewport = matchMedia("(max-width: 1023px)");
-    const themeButtons = document.querySelectorAll("[data-theme-toggle]");
-    const settings = document.querySelector("#shell-settings");
+    const sidebarPreferences = [...document.querySelectorAll('input[name="shell-sidebar-style"]')];
     const headerToggle = frame?.querySelector(".shell-header [data-sidebar-toggle]");
     const sidebar = frame?.querySelector(".shell-sidebar");
+    const overlayClose = sidebar?.querySelector(".shell-overlay-close");
     const nav = sidebar?.querySelector(".shell-navigation");
     const backdrop = frame?.querySelector(".shell-backdrop");
     const main = frame?.querySelector(".workspace-content");
@@ -15,26 +15,17 @@
     const command = document.querySelector("#shell-command");
     const query = command?.querySelector("[data-command-input]");
     const results = [...(command?.querySelectorAll("[data-command-results] li") ?? [])];
+    const recordResults = command?.querySelector("[data-record-results]");
+    const searchStatus = command?.querySelector("[data-command-empty]");
+    let recordTimer;
+    let pendingSearch;
     let preferredExpanded = frame?.dataset.sidebarExpanded === "true";
     let overlayOpen = false;
     let flyout;
-    let tooltip;
-    let tooltipAnchor;
 
     function saveCookie(name, value) {
         const secure = location.protocol === "https:" ? "; Secure" : "";
         document.cookie = `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
-    }
-
-    function applyTheme(theme, persist = false) {
-        frame.dataset.shellTheme = theme;
-        if (persist) saveCookie("workspace_theme", theme);
-        themeButtons.forEach(button => {
-            button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
-        });
-        settings?.querySelectorAll('input[name="shell-theme"]').forEach(input => {
-            input.checked = input.value === theme;
-        });
     }
 
     function closeFlyout() {
@@ -61,12 +52,11 @@
         }
         header.inert = overlay;
         main.inert = overlay;
-        frame.querySelectorAll("[data-sidebar-toggle]").forEach(button => button.setAttribute("aria-expanded", String(expanded)));
-        settings?.querySelectorAll('input[name="shell-sidebar-style"]').forEach(input => {
+        headerToggle.setAttribute("aria-expanded", String(expanded));
+        sidebarPreferences.forEach(input => {
             input.checked = input.value === String(preferredExpanded);
         });
         closeFlyout();
-        hideTooltip();
         if (expanded) {
             const active = submenus.find(item => item.classList.contains("has-current"));
             if (active && !submenus.some(item => item.open)) active.open = true;
@@ -84,7 +74,7 @@
             saveCookie("sidebar_state", preferredExpanded);
         }
         renderSidebar();
-        if (!backdrop.hidden) sidebar.querySelector(".shell-collapse")?.focus();
+        if (!backdrop.hidden) overlayClose.focus();
         else if (!headerToggle.matches(":focus")) headerToggle.focus();
     }
 
@@ -97,30 +87,14 @@
         if (frame.dataset.sidebarExpanded === "true" || flyout === item) return;
         closeFlyout();
         const row = item.querySelector("summary");
-        item.style.setProperty("--flyout-top", `${Math.max(8, Math.min(row.getBoundingClientRect().top, innerHeight - 160))}px`);
+        const bounds = row.getBoundingClientRect();
+        const links = item.querySelector(".shell-submenu-links");
+        item.style.setProperty("--flyout-left", `${bounds.right - 1}px`);
         item.setAttribute("data-flyout", "");
         item.open = true;
+        const height = links.getBoundingClientRect().height;
+        item.style.setProperty("--flyout-top", `${Math.max(8, Math.min(bounds.top, innerHeight - height - 8))}px`);
         flyout = item;
-    }
-
-    function hideTooltip() {
-        tooltip?.remove();
-        tooltip = null;
-        tooltipAnchor = null;
-    }
-
-    function showTooltip(anchor) {
-        if (frame.dataset.sidebarExpanded === "true" || tooltipAnchor === anchor) return;
-        hideTooltip();
-        const bounds = anchor.getBoundingClientRect();
-        tooltip = document.createElement("div");
-        tooltip.className = "shell-tooltip";
-        tooltip.setAttribute("aria-hidden", "true");
-        tooltip.textContent = anchor.dataset.tip;
-        tooltip.style.left = `${bounds.right + 11}px`;
-        tooltip.style.top = `${anchor.closest(".shell-submenu") ? Math.max(4, bounds.top - 28) : bounds.top + 5}px`;
-        frame.append(tooltip);
-        tooltipAnchor = anchor;
     }
 
     function closeAccounts() {
@@ -140,16 +114,48 @@
             dialog.addEventListener("close", () => {
                 const account = trigger.closest(".shell-account");
                 const returnTarget = account?.querySelector("summary") ?? trigger;
-                if (returnTarget.closest("[inert]") && !backdrop.hidden) sidebar.querySelector(".shell-collapse")?.focus();
+                if (returnTarget.closest("[inert]") && !backdrop.hidden) overlayClose.focus();
                 else returnTarget.focus();
             }, { once: true });
         }
     }
 
     function filterResults() {
-        const term = query.value.trim().toLocaleLowerCase();
-        results.forEach(item => { item.hidden = !item.textContent.toLocaleLowerCase().includes(term); });
-        command.querySelector("[data-command-empty]").hidden = results.some(item => !item.hidden);
+        clearTimeout(recordTimer);
+        pendingSearch?.abort();
+        recordResults.replaceChildren();
+        recordResults.hidden = true;
+        const term = query.value.trim();
+        results.forEach(item => { item.hidden = !item.textContent.toLocaleLowerCase().includes(term.toLocaleLowerCase()); });
+        searchStatus.textContent = term.length < 2 ? "Enter at least two characters to search records." : "Searching records…";
+        if (term.length < 2) return;
+        recordTimer = setTimeout(async () => {
+            const request = new AbortController();
+            pendingSearch = request;
+            try {
+                const url = new URL(command.dataset.recordSearch, location.href);
+                url.searchParams.set("query", term);
+                const response = await fetch(url, { signal: request.signal });
+                if (!response.ok) throw new Error();
+                const matches = await response.json();
+                if (request.signal.aborted || !command.open) return;
+                for (const match of matches) {
+                    if (!match.href) continue;
+                    const item = document.createElement("li");
+                    const link = document.createElement("a");
+                    link.href = match.href;
+                    link.textContent = match.kind + " · " + match.label;
+                    item.append(link);
+                    recordResults.append(item);
+                }
+                recordResults.hidden = recordResults.childElementCount === 0;
+                searchStatus.textContent = recordResults.hidden
+                    ? (results.some(item => !item.hidden) ? "No matching records." : "No matching pages or records.")
+                    : recordResults.childElementCount + " matching records.";
+            } catch {
+                if (!request.signal.aborted) searchStatus.textContent = "Record search unavailable. Try again.";
+            }
+        }, 250);
     }
 
     function moveFocus(event, elements) {
@@ -159,25 +165,24 @@
     }
 
     if (!frame) return;
-    applyTheme(frame.dataset.shellTheme);
-    themeButtons.forEach(button => button.addEventListener("click", () => applyTheme(frame.dataset.shellTheme === "dark" ? "light" : "dark", true)));
     renderSidebar();
-    if (!backdrop.hidden) sidebar.querySelector(".shell-collapse")?.focus();
     mobile.addEventListener("change", renderSidebar);
     overlayViewport.addEventListener("change", () => { overlayOpen = false; renderSidebar(); });
-    frame.querySelectorAll("[data-sidebar-toggle]").forEach(button => button.addEventListener("click", toggleSidebar));
+    headerToggle.addEventListener("click", toggleSidebar);
+    overlayClose.addEventListener("click", closeOverlay);
     backdrop.addEventListener("click", closeOverlay);
-    nav.addEventListener("scroll", () => { hideTooltip(); if (flyout && !flyout.contains(document.activeElement)) closeFlyout(); });
+    nav.addEventListener("scroll", () => { if (flyout && !flyout.contains(document.activeElement)) closeFlyout(); });
     nav.querySelectorAll("a[href]").forEach(link => link.addEventListener("click", closeOverlay));
-    settings.addEventListener("change", event => {
-        if (event.target.name === "shell-theme") applyTheme(event.target.value, true);
-        if (event.target.name === "shell-sidebar-style") {
-            preferredExpanded = event.target.value === "true";
+    nav.querySelectorAll("a.shell-nav-row").forEach(link => link.addEventListener("pointerenter", event => {
+        if (event.pointerType === "mouse" && flyout && !flyout.contains(document.activeElement)) closeFlyout();
+    }));
+    for (const input of sidebarPreferences) {
+        input.addEventListener("change", () => {
+            preferredExpanded = input.value === "true";
             saveCookie("sidebar_state", preferredExpanded);
-            if (overlayViewport.matches) overlayOpen = preferredExpanded;
             renderSidebar();
-        }
-    });
+        });
+    }
 
     submenus.forEach(item => {
         const summary = item.querySelector("summary");
@@ -195,13 +200,6 @@
             item.querySelector(".shell-submenu-links a")?.focus();
         });
     });
-    frame.querySelectorAll("[data-tip]").forEach(anchor => {
-        anchor.addEventListener("pointerenter", event => { if (event.pointerType === "mouse") showTooltip(anchor); });
-        anchor.addEventListener("pointerleave", hideTooltip);
-        anchor.addEventListener("focus", () => showTooltip(anchor));
-        anchor.addEventListener("blur", hideTooltip);
-    });
-
     document.querySelectorAll("[data-open-dialog]").forEach(button => button.addEventListener("click", () => openDialog(document.getElementById(button.dataset.openDialog), button)));
     document.querySelectorAll(".shell-dialog").forEach(dialog => {
         dialog.querySelector("[data-close-dialog]").addEventListener("click", () => dialog.close());
@@ -212,11 +210,13 @@
         });
     });
     document.addEventListener("pointerdown", event => {
+        if (document.getElementById("action-confirmation")?.open) return;
         accountMenus.filter(menu => !menu.contains(event.target)).forEach(menu => { menu.open = false; });
     });
     query.addEventListener("input", filterResults);
     command.addEventListener("keydown", event => {
-        const links = results.filter(item => !item.hidden).map(item => item.querySelector("a"));
+        const links = [...results.filter(item => !item.hidden).map(item => item.querySelector("a")),
+            ...recordResults.querySelectorAll("a")];
         if (["ArrowUp", "ArrowDown"].includes(event.key)) {
             event.preventDefault();
             moveFocus(event, links);

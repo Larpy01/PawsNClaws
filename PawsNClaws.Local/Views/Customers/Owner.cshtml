@@ -3,7 +3,7 @@
     var heading = Model.Version == Guid.Empty ? "Add customer" : "Edit customer";
     ViewData["Title"] = heading;
 }
-<h1>@heading</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
 
 <form method="post" class="col-lg-7">
     @Html.AntiForgeryToken()
@@ -19,7 +19,8 @@
     </div>
     <div class="mb-3">
         <label asp-for="Phone" class="form-label"></label>
-        <input asp-for="Phone" class="form-control" maxlength="40" />
+        <input asp-for="Phone" class="form-control" inputmode="numeric" maxlength="@InputFormats.PhoneMaxLength"
+               pattern="@InputFormats.PhonePattern" data-validation-pattern-message="@InputFormats.PhoneError" autocomplete="tel" />
     </div>
     <div class="mb-3">
         <label asp-for="Email" class="form-label"></label>

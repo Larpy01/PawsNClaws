@@ -39,6 +39,17 @@ public class LocalDbContext
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<PayrollEntry>(entry =>
+        {
+            entry.ToTable("PayrollEntries", table =>
+                table.HasCheckConstraint("CK_PayrollEntries_Cutoff", "[Cutoff] IN (1, 2)"));
+            entry.HasIndex(item => new { item.EmployeeId, item.Month, item.Cutoff }).IsUnique();
+            entry.HasIndex(item => new { item.PreparedBy, item.Month });
+            entry.Property(item => item.EmployeeName).HasMaxLength(201);
+            entry.Property(item => item.ReviewNote).HasMaxLength(500);
+            entry.Property(item => item.PaymentReference).HasMaxLength(80);
+            entry.Property(item => item.Revision).IsConcurrencyToken();
+        });
         builder.ApplyConfiguration(new StockOutRequestConfiguration());
         builder.ApplyConfiguration(new StockOutRequestEvidenceConfiguration());
         InventoryModelConfiguration.Configure(builder);

@@ -4,7 +4,7 @@ body {
     min-height: 100vh;
     display: grid;
     place-items: center;
-    padding: clamp(1rem, 4vw, 3rem);
+    padding: max(4rem, calc(env(safe-area-inset-top) + 3.25rem)) clamp(1rem, 4vw, 3rem) clamp(1rem, 4vw, 3rem);
     background: #f2f4ed;
     color: #22392f;
     font-size: 1rem;
@@ -30,8 +30,8 @@ input:not([type=hidden]) {
     border-radius: .45rem;
     margin: .25rem 0 1rem;
 }
-button { width: 100%; border: 0; border-radius: .5rem; background: #24563f; color: white; padding: .8rem; font: inherit; font-weight: 700; cursor: pointer; }
-button:hover { background: #193e2d; }
+button[type="submit"] { width: 100%; border: 0; border-radius: .5rem; background: #24563f; color: white; padding: .8rem; font: inherit; font-weight: 700; cursor: pointer; }
+button[type="submit"]:hover { background: #193e2d; }
 :focus-visible { outline: 3px solid #99610a; outline-offset: 2px; }
 footer { margin-top: 1rem; text-align: center; }
 a { color: #24563f; }

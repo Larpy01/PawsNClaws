@@ -31,6 +31,15 @@ public sealed class WalkInQueueTests(LocalAppFactory app) : IClassFixture<LocalA
         using var managerBrowser = app.CreateBrowser();
         using var managerLogin = await LocalAppFactory.SignInAsync(managerBrowser, manager);
         const string path = "/WalkInQueue";
+        var queuePage = await cashierBrowser.GetStringAsync($"{path}?query=Poppy", token);
+        Assert.Contains("Add to queue", queuePage);
+        Assert.Contains(first.Id.ToString(), queuePage);
+        var fragment = await cashierBrowser.GetStringAsync($"{path}/Board", token);
+        Assert.Contains("data-wait-since=", fragment);
+        Assert.DoesNotContain("walk-in-search", fragment);
+        var petMatches = await cashierBrowser.GetStringAsync("/Workspace/Pets?query=Reyes", token);
+        Assert.Contains(first.Id.ToString(), petMatches);
+        Assert.Contains(second.Id.ToString(), petMatches);
         async Task<string> CallAsync(HttpClient browser, WalkInEntry entry, string reason)
         {
             using var body = new FormUrlEncodedContent(new Dictionary<string, string>

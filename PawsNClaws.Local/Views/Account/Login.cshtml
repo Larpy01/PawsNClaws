@@ -3,14 +3,20 @@
 @{
     ViewData["Title"] = "Employee Login";
     ViewData["HideHeader"] = true;
+    ViewData["IsSignInPage"] = true;
 }
 
-<div class="container py-5">
+<partial name="_SignInThemeToggle" />
+<div class="container employee-sign-in">
     <div class="row justify-content-center">
         <div class="col-md-5">
             <div class="card shadow-sm">
                 <div class="card-body p-4">
                     <h1 class="h3 text-center mb-4">Employee sign-in</h1>
+                    @if (TempData["ProfileSignInMessage"] is string profileMessage)
+                    {
+                        <p class="alert alert-success" role="status">@profileMessage</p>
+                    }
 
                     <form asp-controller="Account"
                           asp-action="Login"
@@ -27,7 +33,7 @@
 
                             <input asp-for="Email"
                                    class="form-control"
-                                   autocomplete="username" />
+                                   autocomplete="username" maxlength="256" required />
 
                             <span asp-validation-for="Email"
                                   class="text-danger"></span>
@@ -39,7 +45,7 @@
 
                             <input asp-for="Password"
                                    class="form-control"
-                                   autocomplete="current-password" />
+                                   autocomplete="current-password" maxlength="256" required />
 
                             <span asp-validation-for="Password"
                                   class="text-danger"></span>

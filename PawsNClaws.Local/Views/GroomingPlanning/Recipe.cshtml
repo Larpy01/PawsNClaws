@@ -5,7 +5,7 @@
     var options = (IReadOnlyList<PlanningOption>)ViewData["Options"]!;
     var products = (IReadOnlyList<PlanningOption>)ViewData["Products"]!;
 }
-<h1>Service supply estimate</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
 <form method="post" class="col-lg-7">
     @Html.AntiForgeryToken()
     <input asp-for="Version" type="hidden" />
@@ -40,5 +40,5 @@
         <label asp-for="IsActive" class="form-check-label">Active</label>
     </div>
     <button type="submit" class="btn btn-primary">Save</button>
-    <a asp-action="Index" class="btn btn-link">Cancel</a>
+    <a asp-action="Index" asp-route-section="supplies" class="btn btn-link">Cancel</a>
 </form>

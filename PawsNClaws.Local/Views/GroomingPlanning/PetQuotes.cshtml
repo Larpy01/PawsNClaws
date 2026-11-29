@@ -4,7 +4,7 @@
     ViewData["Title"] = "Pet price estimates";
     var pet = (PlanningOption)ViewData["Pet"]!;
 }
-<h1>Grooming price estimates</h1>
+@{ ViewData["PageHeading"] = "Grooming price estimates"; }
 <p>@pet.Label</p>
 <a asp-action="Quote" asp-route-petId="@pet.Id" class="btn btn-primary">Create price estimate</a>
 @if (Model.Count == 0)

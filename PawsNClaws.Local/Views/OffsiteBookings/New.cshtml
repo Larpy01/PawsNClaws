@@ -1,7 +1,7 @@
 @using PawsNClaws.Domain.Entities
 @model OffsiteBookingPage
 @{ ViewData["Title"] = "Record off-site request"; }
-<h1>Record an off-site request</h1>
+@{ ViewData["PageHeading"] = "Record an off-site request"; }
 <p>@Model.Estimate.Snapshot.Pet · @Model.Estimate.Snapshot.Owner · Price estimate version @Model.Estimate.Number</p>
 <p>Home grooming and pet transport serve downtown Davao City. Staff review the address and availability.</p>
 <div asp-validation-summary="All" class="text-danger" role="alert"></div>
@@ -22,7 +22,8 @@
         <input name="address" class="form-control" value="@Model.Address" maxlength="300" required />
     </label>
     <label class="d-block mb-3">Contact number
-        <input name="phone" type="tel" class="form-control" value="@Model.Phone" maxlength="40" required />
+        <input name="phone" type="tel" inputmode="numeric" class="form-control" value="@Model.Phone" maxlength="@InputFormats.PhoneMaxLength"
+               pattern="@InputFormats.PhonePattern" data-validation-pattern-message="@InputFormats.PhoneError" autocomplete="tel" required />
     </label>
     <button class="btn btn-primary">Save request for review</button>
     <a asp-controller="GroomingPlanning" asp-action="History" asp-route-id="@Model.Estimate.Id" class="btn btn-link">Back to price estimate</a>

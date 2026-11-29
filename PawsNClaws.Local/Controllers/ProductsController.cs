@@ -20,14 +20,24 @@ public sealed class ProductsController : Controller
     [HttpGet]
     [Authorize(Policy = Permissions.ProductsView)]
     public async Task<IActionResult> Index(
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? query = null, string? status = null)
     {
         var products = await _products.GetAllAsync(
             cancellationToken);
 
+        query = query?.Trim();
+        var visibleProducts = products.AsEnumerable();
+        if (!string.IsNullOrEmpty(query))
+            visibleProducts = visibleProducts.Where(product => product.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                product.SKU.Contains(query, StringComparison.OrdinalIgnoreCase));
+        if (status is "active" or "inactive")
+            visibleProducts = visibleProducts.Where(product => product.IsActive == (status == "active"));
+
         return View(new ProductListModel
         {
-            Products = products
+            Products = visibleProducts.ToArray(),
+            Query = query,
+            Status = status
         });
     }
 

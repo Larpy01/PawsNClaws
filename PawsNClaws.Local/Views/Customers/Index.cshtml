@@ -4,30 +4,39 @@
     var pageNumber = (int)ViewData["Page"]!;
     var query = ViewData["Query"] as string;
 }
-<div class="workspace-page-heading">
-    <h1>Customers &amp; Pets</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
+@section PageActions {
     <a href="@Url.Content("~/Customers/New")" class="btn btn-primary">Add customer</a>
-</div>
-<form method="get" class="my-3">
+}
+<form method="get" class="module-form my-3">
     <label for="query" class="form-label">Search by customer, contact number, email, or pet name</label>
     <div class="input-group">
-        <input id="query" name="query" value="@query" class="form-control" />
-        <button class="btn btn-outline-primary">Search</button>
+        <input id="query" type="search" name="query" value="@query" class="form-control" />
+        <button class="btn btn-primary">Search</button>
     </div>
 </form>
 @if (Model.Count == 0)
 {
-    <p class="my-3">No customers found.</p>
+    <section class="module-panel module-empty">
+        <h2>No customers found</h2>
+        <p>Try another search or add a customer.</p>
+        <a href="@Url.Content("~/Customers/New")" class="btn btn-outline-primary">Add customer</a>
+    </section>
 }
 else
 {
     <div class="table-responsive mt-3" tabindex="0" role="region" aria-label="Customer search results">
-        <table class="table">
-            <thead><tr><th scope="col">Customer</th><th scope="col">Contact number</th><th scope="col">Email</th></tr></thead>
+        <table class="table" data-server-pagination>
+            <caption class="visually-hidden">Customer search results</caption>
+            <thead><tr><th scope="col">Customer</th><th scope="col">Pets</th><th scope="col">Contact number</th><th scope="col">Email</th></tr></thead>
             <tbody>
-            @foreach (var owner in Model.Take(25))
+            @foreach (var owner in Model.Take(TablePagination.PageSize))
             {
-                <tr><td><a asp-action="Details" asp-route-id="@owner.Id">@owner.FirstName @owner.LastName</a></td><td>@owner.Phone</td><td>@owner.Email</td></tr>
+                <tr>
+                    <th scope="row"><a asp-action="Details" asp-route-id="@owner.Id">@owner.FirstName @owner.LastName</a></th>
+                    <td>@(owner.PetNames.Count == 0 ? "—" : string.Join(", ", owner.PetNames))</td>
+                    <td>@owner.Phone</td><td>@owner.Email</td>
+                </tr>
             }
             </tbody>
         </table>
@@ -37,7 +46,7 @@ else
 {
     <a asp-action="Index" asp-route-page="@(pageNumber - 1)" asp-route-query="@query">Previous page</a>
 }
-@if (Model.Count > 25)
+@if (Model.Count > TablePagination.PageSize && pageNumber < 1_000_000)
 {
     <a asp-action="Index" asp-route-page="@(pageNumber + 1)" asp-route-query="@query">Next page</a>
 }

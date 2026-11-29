@@ -3,6 +3,7 @@ using System.Data;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Grooming;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Infastructure.Identity.Local;
@@ -72,8 +73,9 @@ public sealed class OffsiteBookings(LocalDbContext db, IGroomingVisits visits, I
             expiry <= now || booking.RequestedAtUtc <= now || booking.DepositRequired is not decimal required)
             return "Reserve an active slot before confirming this booking.";
         if (!accepted || amount < required || amount < 0 || amount >= 1_000_000_000_000_000m ||
-            decimal.Round(amount, 2) != amount || string.IsNullOrWhiteSpace(reference) || reference.Trim().Length > 100)
+            decimal.Round(amount, 2) != amount || string.IsNullOrWhiteSpace(reference))
             return "Confirm the customer accepted the estimate and enter the verified deposit and its reference.";
+        if (!InputFormats.IsPaymentReference(reference)) return InputFormats.PaymentReferenceError;
         if (!(await visits.ActiveGroomersAsync(token)).Any(x => x.Id == booking.HomeGroomerId))
             return "The groomer is unavailable. Review the schedule before confirming.";
         if (await (from visit in db.Set<GroomingVisit>()
@@ -244,9 +246,9 @@ public sealed class OffsiteBookings(LocalDbContext db, IGroomingVisits visits, I
         if (!Enum.IsDefined(request.Kind) || request.RequestedAtUtc <= now || request.RequestedAtUtc.Year >= 9999)
             return "Choose a request type and a future date and time.";
         if (string.IsNullOrWhiteSpace(request.Address) || request.Address.Trim().Length > 300 ||
-            string.IsNullOrWhiteSpace(request.Phone) || request.Phone.Trim().Length > 40 ||
-            request.Phone.Count(char.IsDigit) < 7)
+            string.IsNullOrWhiteSpace(request.Phone))
             return "Enter a service address and a contact number.";
+        if (!InputFormats.IsPhone(request.Phone)) return InputFormats.PhoneError;
         if (!await db.Set<GroomingQuoteRevision>().AnyAsync(x => x.QuoteId == estimateId && x.Number == version, token))
             return "Choose a saved price estimate.";
         var bookings = db.Set<OffsiteBooking>();

@@ -3,16 +3,11 @@
 @inject PawsNClaws.Application.Features.Products.RetailTax RetailTax
 @{
     ViewData["Title"] = "Edit Product";
+    ViewData["PageHeading"] = ViewData["Title"];
+    ViewData["PageDescription"] = "Update product details and availability.";
 }
 
-<div class="mb-4">
-    <h2>Edit Product</h2>
-    <p class="text-muted">
-        Update product details and availability.
-    </p>
-</div>
-
-<div class="card shadow-sm">
+<div class="card module-form">
     <div class="card-body">
         <form asp-action="Edit"
               asp-route-id="@Model.Id"

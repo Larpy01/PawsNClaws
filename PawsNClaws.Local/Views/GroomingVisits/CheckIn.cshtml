@@ -4,7 +4,7 @@
     ViewData["Title"] = "Grooming check-in";
     var statuses = Html.GetEnumSelectList<AssessmentStatus>();
 }
-<h1>Check in @Model.Visit.Estimate.Pet</h1>
+@{ ViewData["PageHeading"] = $"Check in {Model.Visit.Estimate.Pet}"; }
 <p>Customer: @Model.Visit.Estimate.Owner</p>
 <form asp-action="CheckIn" asp-route-id="@Model.Visit.Id" method="post" enctype="multipart/form-data">
     <div asp-validation-summary="All" class="text-danger" role="alert"></div>

@@ -7,4 +7,8 @@ public sealed record EmployeeAuditLogDto(
     string Action,
     string? OldValue,
     string? NewValue,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc)
+{
+    public string? ActorName { get; init; }
+    public string? TargetName { get; init; }
+}

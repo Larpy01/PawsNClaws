@@ -2,64 +2,119 @@
 @model PlanningOverview
 @{
     ViewData["Title"] = "Grooming setup and price estimates";
+    ViewData["PageHeading"] = ViewData["Title"];
     var targets = ((IReadOnlyList<PlanningOption>)ViewData["Targets"]!).ToDictionary(x => x.Id);
     var products = ((IReadOnlyList<PlanningOption>)ViewData["Products"]!).ToDictionary(x => x.Id);
+    var tabs = new[] {
+        (Key: "packages", Label: "Packages", Action: "Package", Add: "Add package"),
+        (Key: "prices", Label: "Price rules", Action: "Price", Add: "Add price rule"),
+        (Key: "supplies", Label: "Supply estimates", Action: "Recipe", Add: "Add supply estimate"),
+        (Key: "estimates", Label: "Price estimates", Action: "Quote", Add: "Create price estimate")
+    };
+    var section = Context.Request.Query["section"].ToString();
+    var selected = tabs.FirstOrDefault(tab => tab.Key == section, tabs[0]);
 }
-<h1>Grooming setup and price estimates</h1>
-<a asp-controller="GroomingCatalog" asp-action="Index">Grooming services</a>
-<section class="my-4" aria-labelledby="packages">
-    <h2 id="packages">Service packages</h2>
-    <a class="btn btn-primary" asp-action="Package">Add package</a>
-    <ul class="list-group my-2">
-        @foreach (var row in Model.Packages)
-        {
-            <li class="list-group-item">
-                <a asp-action="Package" asp-route-id="@row.Id">@row.Form.Name</a>
-                <span>· @(targets[row.Id].Available ? "Available" : "Unavailable")</span>
-                <div>@string.Join(", ", row.Form.ServiceIds.Select(id => targets[id].Label).Order())</div>
-            </li>
-        }
-    </ul>
-</section>
-<section class="my-4" aria-labelledby="pricing">
-    <h2 id="pricing">Price rules</h2>
-    <a class="btn btn-primary" asp-action="Price">Add price rule</a>
-    <ul class="list-group my-2">
-        @foreach (var row in Model.Prices)
-        {
-            var price = row.Form;
-            var criteria = new[] { price.Species, price.Breed, price.Size, price.Condition }.OfType<string>();
-            <li class="list-group-item">
-                <a asp-action="Price" asp-route-id="@row.Id">@targets[price.TargetId].Label · ₱@price.Amount.ToString("N2")</a>
-                <span>· @(price.IsActive ? "Active" : "Inactive")</span>
-                <div>@string.Join(" · ", criteria.DefaultIfEmpty("Default price"))</div>
-            </li>
-        }
-    </ul>
-</section>
-<section class="my-4" aria-labelledby="recipes">
-    <h2 id="recipes">Estimated supplies by service</h2>
-    <a class="btn btn-primary" asp-action="Recipe">Add supply estimate</a>
-    <ul class="list-group my-2">
-        @foreach (var row in Model.Recipes)
-        {
-            <li class="list-group-item">
-                <a asp-action="Recipe" asp-route-id="@row.Id">@targets[row.Form.ServiceId].Label · @products[row.Form.ProductId].Label</a>
-                <span>· @row.Form.Quantity.ToString("0.###") · @(row.Form.IsActive ? "Active" : "Inactive")</span>
-            </li>
-        }
-    </ul>
-</section>
-<section class="my-4" aria-labelledby="quotes">
-    <h2 id="quotes">Price estimates</h2>
-    <a class="btn btn-primary" asp-action="Quote">Create price estimate</a>
-    <ul class="list-group my-2">
-        @foreach (var quote in Model.Quotes)
-        {
-            <li class="list-group-item">
-                <a asp-action="History" asp-route-id="@quote.Id">@quote.Snapshot.Owner · @quote.Snapshot.Pet</a>
-                <span>· Version @quote.Number · ₱@quote.Snapshot.Total.ToString("N2")</span>
-            </li>
-        }
-    </ul>
+@section PageActions {
+    <a asp-action="@selected.Action" class="btn btn-primary">@selected.Add</a>
+}
+<nav class="module-nav" aria-label="Grooming setup sections">
+    <a asp-controller="GroomingCatalog" asp-action="Index">Services</a>
+    @foreach (var tab in tabs)
+    {
+        <a asp-action="Index" asp-route-section="@tab.Key" aria-current="@(selected.Key == tab.Key ? "page" : null)">@tab.Label</a>
+    }
+</nav>
+<section class="module-panel" aria-labelledby="planning-section-heading">
+    <h2 id="planning-section-heading">@selected.Label</h2>
+    @switch (selected.Key)
+    {
+        case "packages":
+            <p>Group services that customers often book together.</p>
+            if (Model.Packages.Count == 0) { <p>No packages have been added.</p> }
+            else
+            {
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Service packages">
+                    <table class="table">
+                        <caption class="visually-hidden">Service packages</caption>
+                        <thead><tr><th scope="col">Package</th><th scope="col">Services</th><th scope="col">Status</th></tr></thead>
+                        <tbody>
+                        @foreach (var row in Model.Packages)
+                        {
+                            <tr><th scope="row"><a asp-action="Package" asp-route-id="@row.Id">@row.Form.Name</a></th>
+                                <td>@string.Join(", ", row.Form.ServiceIds.Select(id => targets[id].Label).Order())</td>
+                                <td><partial name="_StatusBadge" model='@(targets[row.Id].Available ? ("Available", "success") : ("Unavailable", "neutral"))' /></td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            break;
+        case "prices":
+            <p>Set prices for services or packages based on the pet’s characteristics and condition.</p>
+            if (Model.Prices.Count == 0) { <p>No price rules have been added.</p> }
+            else
+            {
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Price rules">
+                    <table class="table">
+                        <caption class="visually-hidden">Grooming price rules</caption>
+                        <thead><tr><th scope="col">Service or package</th><th scope="col">Applies to</th><th scope="col" class="text-end">Price</th><th scope="col">Status</th></tr></thead>
+                        <tbody>
+                        @foreach (var row in Model.Prices)
+                        {
+                            var price = row.Form;
+                            var criteria = new[] { price.Species, price.Breed, price.Size, price.Condition }.OfType<string>();
+                            <tr><th scope="row"><a asp-action="Price" asp-route-id="@row.Id">@targets[price.TargetId].Label</a></th>
+                                <td>@string.Join(" · ", criteria.DefaultIfEmpty("Default price"))</td>
+                                <td class="text-end">@PhilippineMoney.Format(price.Amount)</td>
+                                <td><partial name="_StatusBadge" model='@(price.IsActive ? ("Active", "success") : ("Inactive", "neutral"))' /></td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            break;
+        case "supplies":
+            <p>Record how much of each product a grooming service typically uses.</p>
+            if (Model.Recipes.Count == 0) { <p>No supply estimates have been added.</p> }
+            else
+            {
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Supply estimates">
+                    <table class="table">
+                        <caption class="visually-hidden">Estimated supplies per grooming service</caption>
+                        <thead><tr><th scope="col">Service</th><th scope="col">Product</th><th scope="col" class="text-end">Quantity</th><th scope="col">Status</th></tr></thead>
+                        <tbody>
+                        @foreach (var row in Model.Recipes)
+                        {
+                            <tr><th scope="row"><a asp-action="Recipe" asp-route-id="@row.Id">@targets[row.Form.ServiceId].Label</a></th>
+                                <td>@products[row.Form.ProductId].Label</td>
+                                <td class="text-end">@row.Form.Quantity.ToString("0.###")</td>
+                                <td><partial name="_StatusBadge" model='@(row.Form.IsActive ? ("Active", "success") : ("Inactive", "neutral"))' /></td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            break;
+        default:
+            <p>Open an estimate to review its versions or continue to booking.</p>
+            if (Model.Quotes.Count == 0) { <p>No price estimates have been created.</p> }
+            else
+            {
+                <div class="table-responsive" tabindex="0" role="region" aria-label="Price estimates">
+                    <table class="table">
+                        <caption class="visually-hidden">Grooming price estimates</caption>
+                        <thead><tr><th scope="col">Pet</th><th scope="col">Owner</th><th scope="col">Created</th><th scope="col">Version</th><th scope="col" class="text-end">Total</th></tr></thead>
+                        <tbody>
+                        @foreach (var quote in Model.Quotes)
+                        {
+                            <tr><th scope="row"><a asp-action="History" asp-route-id="@quote.Id">@quote.Snapshot.Pet</a></th>
+                                <td>@quote.Snapshot.Owner</td><td>@PhilippineDateTime.FormatUtc(quote.CreatedAtUtc)</td><td>@quote.Number</td>
+                                <td class="text-end">@PhilippineMoney.Format(quote.Snapshot.Total)</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            break;
+    }
 </section>

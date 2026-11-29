@@ -4,7 +4,7 @@
     ViewData["Title"] = "Service package";
     var options = (IReadOnlyList<PlanningOption>)ViewData["Options"]!;
 }
-<h1>Service package</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
 <form method="post" class="col-lg-7">
     @Html.AntiForgeryToken()
     <input asp-for="Version" type="hidden" />
@@ -32,5 +32,5 @@
         <label asp-for="IsActive" class="form-check-label">Active</label>
     </div>
     <button type="submit" class="btn btn-primary">Save</button>
-    <a asp-action="Index" class="btn btn-link">Cancel</a>
+    <a asp-action="Index" asp-route-section="packages" class="btn btn-link">Cancel</a>
 </form>

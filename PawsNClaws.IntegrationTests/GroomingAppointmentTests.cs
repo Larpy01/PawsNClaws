@@ -76,6 +76,13 @@ public sealed class GroomingAppointmentTests(LocalAppFactory app) : IClassFixtur
         }
 
         Assert.Contains("appointment", await cashierBrowser.GetStringAsync(boardPath, token), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/GroomingAppointments/New?date=", await managerBrowser.GetStringAsync(datedBoard, token));
+        var chooser = await managerBrowser.GetStringAsync($"{boardPath}/New?query=Pip&date={bookedDay}", token);
+        Assert.Contains("Bath", chooser);
+        Assert.Contains(firstForm, chooser);
+        Assert.DoesNotContain(secondForm, chooser);
+        using var blockedChooser = await cashierBrowser.GetAsync($"{boardPath}/New?query=Pip", token);
+        Assert.Contains("/Account/AccessDenied", blockedChooser.Headers.Location?.OriginalString);
         using var blockedForm = await cashierBrowser.GetAsync(firstForm + "?version=1", token);
         Assert.Equal(HttpStatusCode.Redirect, blockedForm.StatusCode);
         Assert.Contains("/Account/AccessDenied", blockedForm.Headers.Location?.OriginalString);

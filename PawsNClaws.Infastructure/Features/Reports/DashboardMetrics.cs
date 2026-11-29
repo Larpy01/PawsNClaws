@@ -27,12 +27,24 @@ public sealed class DashboardMetrics(LocalDbContext db) : IDashboardMetrics
             .Select(g => new { Method = g.Key, Total = g.Sum(x => x.Total) })
             .ToDictionaryAsync(x => x.Method, x => x.Total, token);
         var walkIns = await db.Set<WalkInEntry>()
-            .CountAsync(x => x.ArrivedAtUtc >= endUtc.AddDays(-1) && x.ArrivedAtUtc < endUtc &&
+            .CountAsync(x => x.ArrivedAtUtc >= endUtc.AddDays(-1) && x.ArrivedAtUtc <= nowUtc &&
                 x.IsOpen && x.Status == WalkInStatus.Waiting, token);
+        var yesterdayAtThisTime = nowUtc.AddDays(-1);
+        var previousWalkIns = await db.Set<WalkInEntry>().CountAsync(x =>
+            x.ArrivedAtUtc >= endUtc.AddDays(-2) && x.ArrivedAtUtc <= yesterdayAtThisTime &&
+            (x.CalledAtUtc == null || x.CalledAtUtc > yesterdayAtThisTime) &&
+            (x.ClosedAtUtc == null || x.ClosedAtUtc > yesterdayAtThisTime), token);
+        var previousGrossSales = await db.Set<RetailSale>()
+            .Where(x => x.RecordedAtUtc >= startUtc.AddDays(-7) && x.RecordedAtUtc < startUtc)
+            .SumAsync(x => x.Total, token);
         var days = Dates(today).Select(date => new DashboardDay(date, appointments.GetValueOrDefault(date),
             pickups.GetValueOrDefault(date))).ToArray();
         return new(days, sales.GetValueOrDefault(RetailPaymentMethod.Cash), sales.GetValueOrDefault(RetailPaymentMethod.Online),
-            appointments.GetValueOrDefault(today), pickups.GetValueOrDefault(today), walkIns);
+            appointments.GetValueOrDefault(today), pickups.GetValueOrDefault(today), walkIns)
+        {
+            PreviousWalkIns = previousWalkIns,
+            PreviousGrossSales = previousGrossSales
+        };
     }
 
     public async Task<TechnicalDashboard> TechnicalAsync(DateTime nowUtc, CancellationToken token)
@@ -44,8 +56,13 @@ public sealed class DashboardMetrics(LocalDbContext db) : IDashboardMetrics
             .ToDictionaryAsync(x => DateOnly.FromDateTime(x.Day), x => x.Count, token);
         var accounts = await db.Users.GroupBy(x => x.IsActive).Select(g => new { Active = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Active, x => x.Count, token);
+        var previousAuditEvents = await db.EmployeeAuditLogs.CountAsync(x =>
+            x.CreatedAtUtc >= startUtc.AddDays(-7) && x.CreatedAtUtc < startUtc, token);
         return new(Dates(today).Select(date => new DashboardDay(date, audit.GetValueOrDefault(date))).ToArray(),
-            accounts.GetValueOrDefault(true), accounts.GetValueOrDefault(false));
+            accounts.GetValueOrDefault(true), accounts.GetValueOrDefault(false))
+        {
+            PreviousAuditEvents = previousAuditEvents
+        };
     }
 
     private static (DateOnly Today, DateTime StartUtc, DateTime EndUtc) Week(DateTime nowUtc)

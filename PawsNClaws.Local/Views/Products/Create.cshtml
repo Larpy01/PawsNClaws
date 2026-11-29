@@ -3,16 +3,11 @@
 @inject PawsNClaws.Application.Features.Products.RetailTax RetailTax
 @{
     ViewData["Title"] = "Add Product";
+    ViewData["PageHeading"] = ViewData["Title"];
+    ViewData["PageDescription"] = "Enter the details of the new product.";
 }
 
-<div class="mb-4">
-    <h2>Add Product</h2>
-    <p class="text-muted">
-        Enter the details of the new product.
-    </p>
-</div>
-
-<div class="card shadow-sm">
+<div class="card module-form">
     <div class="card-body">
         <form asp-action="Create" method="post">
             @Html.AntiForgeryToken()

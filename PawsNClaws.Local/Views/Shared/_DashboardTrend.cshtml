@@ -51,8 +51,9 @@
     }
     <details class="workspace-chart-details">
         <summary>View daily figures</summary>
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Daily chart values">
             <table class="table table-sm mt-2 mb-0">
+                <caption class="visually-hidden">Daily chart values</caption>
                 <thead><tr><th scope="col">Date</th><th scope="col">@Model.PrimaryLabel</th>
                     @if (Model.SecondaryLabel is not null) { <th scope="col">@Model.SecondaryLabel</th> }
                 </tr></thead>

@@ -14,7 +14,9 @@ public sealed class CustomerForm
     [StringLength(100)]
     public string LastName { get; set; } = "";
     [Display(Name = "Contact number")]
-    [StringLength(40)]
+    [StringLength(InputFormats.PhoneMaxLength, MinimumLength = InputFormats.PhoneMaxLength, ErrorMessage = InputFormats.PhoneError)]
+    [RegularExpression(InputFormats.PhonePattern, ErrorMessage = InputFormats.PhoneError)]
+    [DataType(DataType.PhoneNumber)]
     public string? Phone { get; set; }
     [StringLength(256)]
     [EmailAddress]
@@ -70,7 +72,10 @@ public sealed class PetForm : IValidatableObject
     }
 }
 
-public sealed record CustomerRow(Guid Id, string FirstName, string LastName, string? Phone, string? Email);
+public sealed record CustomerRow(Guid Id, string FirstName, string LastName, string? Phone, string? Email)
+{
+    public IReadOnlyList<string> PetNames { get; init; } = [];
+}
 public sealed record PetRow(Guid Id, PetForm Details);
 public sealed record CustomerProfile(Guid Id, CustomerForm Details, IReadOnlyList<PetRow> Pets);
 

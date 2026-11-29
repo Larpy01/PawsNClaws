@@ -1,0 +1,94 @@
+@using PawsNClaws.Application.Features.Grooming
+@using PawsNClaws.Domain.Entities
+@using PawsNClaws.Infastructure.Identity.Local
+@model WalkInBoard
+@{
+    var canPrioritize = User.IsInRole(LocalRoles.Admin) || User.IsInRole(LocalRoles.Manager);
+    var next = Model.Open.FirstOrDefault(x => x.Status == WalkInStatus.Waiting);
+    var position = 0;
+}
+<div data-queue-live>
+<p>Checked in today: <strong>@Model.ServedToday</strong></p>
+@if (Model.Open.Count == 0)
+{
+    <section class="module-panel module-empty">
+        <h2>No pets are waiting</h2>
+        <p class="mb-0">Use Add walk-in to find a customer and add their pet to the queue.</p>
+    </section>
+}
+@foreach (var entry in Model.Open)
+{
+    <section class="card card-body mb-3">
+        <h2 class="h5">@(++position). @entry.Pet <span class="text-muted">· @entry.Customer</span></h2>
+        <p>Arrived @PhilippineDateTime.FormatUtc(entry.ArrivedAtUtc)
+            <partial name="_StatusBadge" model='@(entry.Id == next?.Id ? ("Next to call", "warning") :
+                entry.Status == WalkInStatus.Called ? ("Called", "success") : ("Waiting", "neutral"))' />
+        </p>
+        @if (entry.Status == WalkInStatus.Waiting)
+        {
+            var arrived = DateTime.SpecifyKind(entry.ArrivedAtUtc, DateTimeKind.Utc);
+            <p data-wait-since="@arrived.ToString("O")">Waiting @Math.Max(0, (int)(DateTime.UtcNow - arrived).TotalMinutes) min</p>
+        }
+        @if (entry.PriorityReason is not null) { <p>Priority reason: @entry.PriorityReason</p> }
+        @if (entry.Status == WalkInStatus.Called)
+        {
+            @if (canPrioritize)
+            {
+                <p><a asp-controller="GroomingPlanning" asp-action="PetQuotes" asp-route-id="@entry.PetId">Open price estimates for check-in</a></p>
+            }
+            else { <p>Ready for a manager to open the grooming visit.</p> }
+        }
+        else if (entry.Id == next?.Id || canPrioritize)
+        {
+            <form asp-action="Call" asp-route-id="@entry.Id" method="post" class="mb-2">
+                <input type="hidden" name="revision" value="@entry.Revision" />
+                @if (entry.Id != next?.Id)
+                {
+                    <label class="form-label d-block">Reason for calling @entry.Pet out of order
+                        <input class="form-control" name="reason" required maxlength="500" />
+                    </label>
+                }
+                <button class="btn @(entry.Id == next?.Id ? "btn-primary" : "btn-outline-secondary")">@(entry.Id == next?.Id ? "Call next pet" : "Call out of order")</button>
+            </form>
+        }
+        <details>
+            <summary>Remove from queue</summary>
+            <form asp-action="Cancel" asp-route-id="@entry.Id" method="post" class="mt-2">
+                <input type="hidden" name="revision" value="@entry.Revision" />
+                <label class="form-label d-block">Why is @entry.Pet leaving the queue?
+                    <input class="form-control" name="reason" required maxlength="500" />
+                </label>
+                <button class="btn btn-outline-danger" data-confirm="Remove this pet from the walk-in queue?">Remove pet</button>
+            </form>
+        </details>
+    </section>
+}
+</div>
+<div data-queue-recent>
+@if (Model.Recent.Count > 0)
+{
+    <h2 class="h5">Recent queue activity</h2>
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Recent queue activity">
+        <table class="table">
+            <caption class="visually-hidden">Recent queue activity</caption>
+            <thead><tr><th scope="col">Pet</th><th scope="col">Customer</th><th scope="col">Arrived</th><th scope="col">Status</th><th scope="col">Notes</th></tr></thead>
+            <tbody>
+            @foreach (var entry in Model.Recent)
+            {
+                <tr>
+                    <th scope="row">@entry.Pet</th>
+                    <td>@entry.Customer</td>
+                    <td>@PhilippineDateTime.FormatUtc(entry.ArrivedAtUtc)</td>
+                    <td><partial name="_StatusBadge" model='@(entry.Status == WalkInStatus.CheckedIn ? ("Checked in", "success") : ("Removed", "neutral"))' /></td>
+                    <td>
+                        @if (entry.PriorityReason is not null) { <div>Priority: @entry.PriorityReason</div> }
+                        @if (entry.CancellationReason is not null) { <div>Removal: @entry.CancellationReason</div> }
+                        @if (entry.PriorityReason is null && entry.CancellationReason is null) { <span>—</span> }
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+</div>

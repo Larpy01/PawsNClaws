@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Inventory;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Infastructure.Identity.Local;
@@ -9,7 +10,7 @@ namespace PawsNClaws.Infastructure.Features.Inventory;
 public sealed partial class InventoryService
 {
     public async Task<InventoryOverview> GetOverviewAsync(ClaimsPrincipal actor, int requestPage, int movementPage,
-        int receiptPage, CancellationToken ct)
+        int receiptPage, CancellationToken ct, InventoryLedgerFilter? filter = null)
     {
         var actorId = InventoryAccess.Demand(actor, Permissions.InventoryView);
         var management = InventoryAccess.IsManagement(actor);
@@ -31,12 +32,24 @@ public sealed partial class InventoryService
             .OrderBy(x => x.ExpiryDate).ThenBy(x => x.ReceivedAtUtc).ThenBy(x => x.Id)
             .Select(x => new BatchLine(x.Id, x.ProductId, x.Lot, x.ExpiryDate, x.OnHand, x.Quarantined)).ToListAsync(ct);
         var requests = await db.StockOutRequests.AsNoTracking().Where(x => management || x.SubmittedByUserId == actorId)
-            .OrderByDescending(x => x.SubmittedAtUtc).ThenBy(x => x.Id).Skip(PageOffset(requestPage)).Take(25)
+            .OrderByDescending(x => x.SubmittedAtUtc).ThenBy(x => x.Id).Skip(PageOffset(requestPage)).Take(TablePagination.PageSize + 1)
             .Select(x => new RequestLine(x.Id, x.ProductId, x.Product.Name, x.Quantity, x.ReasonCategory, x.Reason,
                 x.Status, x.SubmittedByUserId, x.SubmittedAtUtc, x.DecidedByUserId, x.DecidedAtUtc, x.DecisionComment,
                 x.Evidence.Select(photo => new EvidenceLink(photo.Id, "request")).ToList())).ToListAsync(ct);
-        var movements = await db.InventoryMovements.AsNoTracking().Where(x => management || x.PerformedByUserId == actorId)
-            .OrderByDescending(x => x.CreatedAtUtc).ThenBy(x => x.Id).Skip(PageOffset(movementPage)).Take(25)
+        var ledger = db.InventoryMovements.AsNoTracking().Where(x => management || x.PerformedByUserId == actorId);
+        if (filter?.Search is { Length: > 0 } search)
+            ledger = ledger.Where(x => x.Product.Name.Contains(search) || x.Product.SKU.Contains(search));
+        if (filter?.Movement is { } movement) ledger = ledger.Where(x => x.MovementType == movement);
+        if (filter?.FromUtc is { } from) ledger = ledger.Where(x => x.CreatedAtUtc >= from);
+        if (filter?.UntilUtc is { } until) ledger = ledger.Where(x => x.CreatedAtUtc < until);
+        var sortedLedger = filter?.Sort switch
+        {
+            "oldest" => ledger.OrderBy(x => x.CreatedAtUtc),
+            "product" => ledger.OrderBy(x => x.Product.Name).ThenByDescending(x => x.CreatedAtUtc),
+            "quantity" => ledger.OrderByDescending(x => x.QuantityChange).ThenByDescending(x => x.CreatedAtUtc),
+            _ => ledger.OrderByDescending(x => x.CreatedAtUtc)
+        };
+        var movements = await sortedLedger.ThenBy(x => x.Id).Skip(PageOffset(movementPage)).Take(TablePagination.PageSize + 1)
             .Select(x => new MovementLine(x.Id, x.ProductId, x.Product.Name, x.MovementType, x.QuantityChange,
                 x.QuantityAfter, x.CreatedAtUtc, x.Reason, x.StockOutRequestId,
                 x.Evidence.Select(photo => new EvidenceLink(photo.Id, "movement")).ToList())).ToListAsync(ct);
@@ -47,7 +60,7 @@ public sealed partial class InventoryService
             select new ReceiptLine(receipt.Id, product.Name, receipt.Supplier, receipt.Reference,
                 receipt.Delivered, receipt.Accepted, receipt.Rejected, receipt.ReceivedAtUtc,
                 receipt.Evidence.Select(photo => new EvidenceLink(photo.Id, "receipt")).ToList(), receipt.SupplierInvoiceVat))
-            .Skip(PageOffset(receiptPage)).Take(25).ToListAsync(ct);
+            .Skip(PageOffset(receiptPage)).Take(TablePagination.PageSize + 1).ToListAsync(ct);
         var estimates = await (from estimate in db.Set<GroomingUsageEstimate>().AsNoTracking()
             join product in db.Products on estimate.ProductId equals product.Id
             where management || estimate.ActorId == actorId
@@ -137,5 +150,5 @@ public sealed partial class InventoryService
             details.ContentType == "image/png" ? "evidence.png" : "evidence.jpg");
     }
 
-    private static int PageOffset(int page) => (Math.Clamp(page, 1, 10_000) - 1) * 25;
+    private static int PageOffset(int page) => (Math.Clamp(page, 1, 10_000) - 1) * TablePagination.PageSize;
 }

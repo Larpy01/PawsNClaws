@@ -1,9 +1,15 @@
 <!DOCTYPE html>
 @{
     var workspace = User.Identity?.IsAuthenticated == true && ViewData["HideHeader"] is not true;
-    var shellTheme = Context.Request.Cookies["workspace_theme"] == "dark" ? "dark" : "light";
+    var signIn = ViewData["IsSignInPage"] is true;
+    var theme = signIn ? WorkspaceAppearance.GetSignInTheme(Context) : WorkspaceAppearance.GetTheme(Context);
+    var contrast = signIn ? "standard" : WorkspaceAppearance.GetContrast(Context);
+    var pageHeading = ViewData["PageHeading"] as string;
+    var controller = ViewContext.RouteData.Values["controller"]?.ToString();
+    var moduleClass = controller is "Dashboard" or "TechnicalDashboard" ? "" : "workspace-module";
 }
-<html lang="en">
+<html lang="en" data-theme="@theme" data-bs-theme="@theme" data-contrast="@contrast"
+      data-appearance-scope="@(workspace ? WorkspaceAppearance.GetSessionScope(Context) : null)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -12,21 +18,46 @@
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/typography.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/form-validation.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/table-pagination.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/PawsNClaws.Local.styles.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
     @if (workspace)
     {
         <link rel="stylesheet" href="~/css/shell.css" asp-append-version="true" />
     }
+    <link rel="stylesheet" href="~/css/appearance.css" media="screen" asp-append-version="true" />
+    @if (workspace)
+    {
+        <link rel="stylesheet" href="~/css/modules.css" media="screen" asp-append-version="true" />
+    }
 </head>
 <body class="@(workspace ? "workspace-body" : null)">
     @if (workspace)
     {
         <a class="visually-hidden-focusable workspace-skip" href="#main-content">Skip to content</a>
-        <div class="shell-frame" data-shell-theme="@shellTheme"
+        <div class="shell-frame"
              data-sidebar-expanded="@((Context.Request.Cookies["sidebar_state"] == "true").ToString().ToLowerInvariant())">
             <partial name="_WorkspaceSidebar" />
-            <main id="main-content" class="workspace-content" tabindex="-1">
+            <main id="main-content" class="workspace-content @moduleClass" tabindex="-1">
+                @if (!string.IsNullOrWhiteSpace(pageHeading))
+                {
+                    <header class="workspace-page-heading">
+                        <div>
+                            <h1>@pageHeading</h1>
+                            @if (ViewData["PageDescription"] is string description)
+                            {
+                                <p>@description</p>
+                            }
+                        </div>
+                        @if (IsSectionDefined("PageActions"))
+                        {
+                            <div class="workspace-page-actions">
+                                @await RenderSectionAsync("PageActions")
+                            </div>
+                        }
+                    </header>
+                }
                 @RenderBody()
             </main>
         </div>
@@ -37,9 +68,14 @@
             @RenderBody()
         </main>
     }
+    <partial name="_ActionConfirmation" />
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    <script src="~/js/appearance.js" asp-append-version="true" defer></script>
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
+    <script src="~/js/action-confirmation.js" asp-append-version="true" defer></script>
+    <script src="~/js/table-pagination.js" asp-append-version="true" data-page-size="@TablePagination.PageSize" defer></script>
     @if (workspace)
     {
         <script src="~/js/shell.js" asp-append-version="true" defer></script>

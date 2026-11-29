@@ -27,7 +27,13 @@ public sealed class EmployeeManagementService
     }
 
     public async Task<IReadOnlyList<EmployeeDto>> GetAllAsync(
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        await ReadDirectoryAsync(false, cancellationToken);
+
+    public Task<IReadOnlyList<EmployeeDto>> GetSystemDirectoryAsync(CancellationToken token) =>
+        ReadDirectoryAsync(true, token);
+
+    private async Task<IReadOnlyList<EmployeeDto>> ReadDirectoryAsync(bool includeAdministrators, CancellationToken cancellationToken)
     {
         var users = await _users.Users
             .AsNoTracking()
@@ -41,7 +47,7 @@ public sealed class EmployeeManagementService
         {
             var roles = await _users.GetRolesAsync(user);
 
-            if (!HasPrivilegedRole(roles))
+            if (includeAdministrators || !HasPrivilegedRole(roles))
                 result.Add(ToDto(user, roles));
         }
 
@@ -101,17 +107,7 @@ public sealed class EmployeeManagementService
         if (!CanManageEmployees(actorRoles))
             return (false, ["You are not authorized to create employees."]);
 
-        string[] operationalRoles =
-        [
-            LocalRoles.Manager,
-        LocalRoles.Cashier,
-        LocalRoles.Groomer,
-        LocalRoles.InventoryStaff
-        ];
-
-        bool isAllowed = operationalRoles.Contains(request.Role, StringComparer.Ordinal);
-
-        if (!isAllowed)
+        if (!CanAssignRole(actorRoles, request.Role))
             return (false, ["You are not authorized to assign this role."]);
 
         if (!await _roles.RoleExistsAsync(request.Role))
@@ -227,7 +223,7 @@ public sealed class EmployeeManagementService
         var employeeRoles = await _users.GetRolesAsync(employee);
 
         // Protect privileged accounts from general status management.
-        if (HasPrivilegedRole(employeeRoles))
+        if (!CanManageTarget(actorRoles, employeeRoles))
         {
             return (false,
                 ["Administrator accounts cannot be modified here."]);
@@ -293,35 +289,23 @@ public sealed class EmployeeManagementService
         if (request.EmployeeId == request.ActingUserId)
             return (false, ["You cannot change your own role."]);
 
-        string[] allowedRoles =
-        [
-            LocalRoles.Manager,
-            LocalRoles.Cashier, 
-            LocalRoles.Groomer,
-            LocalRoles.InventoryStaff
-        ];
-
-        if (string.IsNullOrWhiteSpace(request.NewRole) ||
-            !allowedRoles.Contains(
-                request.NewRole, StringComparer.Ordinal))
-        {
-            return (false, ["The selected role is not permitted."]);
-        }
-
-        var actor = await _users.FindByIdAsync(
-            request.ActingUserId.ToString());
+        await using var transaction = await _db.Database.BeginTransactionAsync(cancellationToken);
+        var actor = await _db.Users.FromSqlInterpolated(
+            $"SELECT * FROM dbo.AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Id = {request.ActingUserId}")
+            .SingleOrDefaultAsync(cancellationToken);
 
         if (actor is null || !actor.IsActive)
             return (false, ["Administrator account is not active."]);
 
-        if (!CanManageEmployees(await _users.GetRolesAsync(actor)))
+        var actorRoles = await _users.GetRolesAsync(actor);
+        if (!CanManageEmployees(actorRoles))
             return (false, ["You are not authorized to change roles."]);
+
+        if (!CanAssignRole(actorRoles, request.NewRole))
+            return (false, ["The selected role is not permitted."]);
 
         if (!await _roles.RoleExistsAsync(request.NewRole))
             return (false, ["The selected role does not exist."]);
-
-        await using var transaction =
-            await _db.Database.BeginTransactionAsync(cancellationToken);
 
         var employee = await _db.Users
             .FromSqlInterpolated(
@@ -333,15 +317,14 @@ public sealed class EmployeeManagementService
 
         var currentRoles = await _users.GetRolesAsync(employee);
 
-        if (HasPrivilegedRole(currentRoles))
+        if (!CanManageTarget(actorRoles, currentRoles))
         {
             return (false,
                 ["Privileged administrator accounts cannot be modified here."]);
         }
 
         if (currentRoles.Count != 1 ||
-            !allowedRoles.Contains(
-                currentRoles[0], StringComparer.Ordinal))
+            !CanAssignRole(actorRoles, currentRoles[0]))
         {
             return (false,
                 ["Employee has an unexpected role configuration."]);
@@ -389,11 +372,51 @@ public sealed class EmployeeManagementService
         return (true, Array.Empty<string>());
     }
 
+    public async Task<(bool Succeeded, IReadOnlyList<string> Errors)> RecoverAccountAsync(
+        Guid targetId, Guid actorId, string replacementPassword, CancellationToken token)
+    {
+        await using var transaction = await _db.Database.BeginTransactionAsync(token);
+        var actor = await _db.Users.FromSqlInterpolated(
+            $"SELECT * FROM dbo.AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Id = {actorId}").SingleOrDefaultAsync(token);
+        if (actor is not { IsActive: true } || !await _users.IsInRoleAsync(actor, LocalRoles.SuperAdmin))
+            return (false, ["Only SuperAdmin can recover employee accounts."]);
+
+        var target = await _db.Users.FromSqlInterpolated(
+            $"SELECT * FROM dbo.AspNetUsers WITH (UPDLOCK, HOLDLOCK) WHERE Id = {targetId}").SingleOrDefaultAsync(token);
+        if (target is null || await _users.IsInRoleAsync(target, LocalRoles.SuperAdmin))
+            return (false, ["This account cannot be recovered here."]);
+
+        var results = await _users.ResetPasswordAsync(target,
+            await _users.GeneratePasswordResetTokenAsync(target), replacementPassword);
+        if (results.Succeeded) results = await _users.SetLockoutEndDateAsync(target, null);
+        if (results.Succeeded) results = await _users.ResetAccessFailedCountAsync(target);
+        if (!results.Succeeded) return (false, results.Errors.Select(error => error.Description).ToArray());
+
+        _db.EmployeeAuditLogs.Add(new EmployeeAuditLog
+        {
+            ActorUserId = actorId, TargetUserId = targetId, Action = "Employee.PasswordReset"
+        });
+        await _db.SaveChangesAsync(token);
+        await transaction.CommitAsync(token);
+        return (true, []);
+    }
+
     private static bool HasPrivilegedRole(IList<string> roles) =>
         roles.Contains(LocalRoles.Admin) || roles.Contains(LocalRoles.SuperAdmin);
 
     private static bool CanManageEmployees(IList<string> roles) =>
-        roles.Contains(LocalRoles.Admin) && !roles.Contains(LocalRoles.SuperAdmin);
+        roles.Contains(LocalRoles.Admin) || roles.Contains(LocalRoles.SuperAdmin);
+
+    public static IReadOnlyList<string> BusinessRoles { get; } =
+        Array.AsReadOnly(new[] { LocalRoles.Admin, LocalRoles.Manager, LocalRoles.Cashier, LocalRoles.Groomer, LocalRoles.InventoryStaff });
+
+    private static bool CanAssignRole(IList<string> actorRoles, string role) =>
+        BusinessRoles.Contains(role, StringComparer.Ordinal) &&
+        (role != LocalRoles.Admin || actorRoles.Contains(LocalRoles.SuperAdmin));
+
+    private static bool CanManageTarget(IList<string> actorRoles, IList<string> targetRoles) =>
+        !targetRoles.Contains(LocalRoles.SuperAdmin) &&
+        (!targetRoles.Contains(LocalRoles.Admin) || actorRoles.Contains(LocalRoles.SuperAdmin));
 
 
 }

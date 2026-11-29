@@ -29,3 +29,18 @@ body {
 .form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
+
+.action-confirmation {
+  width: min(28rem, calc(100% - 2rem));
+  padding: clamp(1rem, 4vw, 1.5rem);
+  border: 1px solid var(--paws-border, #d8d0c3);
+  border-radius: 1rem;
+  background: var(--paws-surface, #fff);
+  color: var(--paws-foreground, #27231f);
+}
+
+.action-confirmation::backdrop { background: rgb(0 0 0 / 55%); }
+.action-confirmation h2 { font-size: 1.2rem; margin-bottom: .6rem; }
+.action-confirmation-buttons { display: flex; flex-wrap: wrap; justify-content: end; gap: .65rem; }
+.action-confirmation-buttons .btn { min-height: 44px; }
+.action-confirmation-buttons .btn:focus-visible { outline: 3px solid var(--paws-focus, #8f3c26); outline-offset: 2px; }

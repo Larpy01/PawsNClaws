@@ -43,6 +43,11 @@ builder.Services.AddScoped<
     IEmployeeAuthenticationService,
     EmployeeAuthenticationService>();
 builder.Services.AddScoped<TechnicalAuthenticationService>();
+builder.Services.AddScoped<AccountProfileService>();
+builder.Services.AddScoped<EmployeeManagementService>();
+builder.Services.AddScoped<EmployeeAuditLogService>();
+builder.Services.AddScoped<PawsNClaws.Infastructure.Features.Administration.TechnicalDiagnostics>();
+builder.Services.AddScoped<PawsNClaws.Infastructure.Features.Administration.DatabaseRecovery>();
 
 
 // Configure Identity lockout settings before builder.Build().
@@ -55,7 +60,8 @@ builder.Services.Configure<IdentityOptions>(options =>
     options.Lockout.AllowedForNewUsers = true;
 });
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+    options.Filters.Add(new PawsNClaws.Local.Filters.RejectInvalidTextInputAttribute()));
 
 builder.Services.AddDbContext<LocalDbContext>(options =>
     options.UseSqlServer(
@@ -75,6 +81,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
 
+    options.Events.OnSigningIn = WorkspaceAppearance.StartSessionAsync;
+    options.Events.OnSigningOut = WorkspaceAppearance.EndSessionAsync;
     options.Events.OnValidatePrincipal = async context =>
     {
         await SecurityStampValidator.ValidatePrincipalAsync(context);
@@ -92,7 +100,10 @@ builder.Services.ConfigureApplicationCookie(options =>
             context.RejectPrincipal();
             await context.HttpContext.SignOutAsync(
                 IdentityConstants.ApplicationScheme);
+            return;
         }
+
+        WorkspaceAppearance.ApplySession(context);
     };
 });
 
@@ -107,6 +118,8 @@ builder.Services.AddAuthentication().AddCookie(TechnicalAccountController.Scheme
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
     options.SlidingExpiration = false;
+    options.Events.OnSigningIn = WorkspaceAppearance.StartSessionAsync;
+    options.Events.OnSigningOut = WorkspaceAppearance.EndSessionAsync;
     options.Events.OnValidatePrincipal = async context =>
     {
         var authentication = context.HttpContext.RequestServices.GetRequiredService<TechnicalAuthenticationService>();
@@ -119,6 +132,7 @@ builder.Services.AddAuthentication().AddCookie(TechnicalAccountController.Scheme
         }
 
         context.ReplacePrincipal(principal);
+        WorkspaceAppearance.ApplySession(context);
     };
 });
 
@@ -158,9 +172,7 @@ builder.Services.AddSingleton<
     IAuthorizationHandler,
     PermissionAuthorizationHandler>();
 
-builder.Services.AddScoped<
-    IEmployeeManagementService,
-    EmployeeManagementService>();
+builder.Services.AddScoped<IEmployeeManagementService>(services => services.GetRequiredService<EmployeeManagementService>());
 
 
 builder.Services.Configure<SecurityStampValidatorOptions>(
@@ -172,15 +184,15 @@ builder.Services.Configure<SecurityStampValidatorOptions>(
         options.ValidationInterval = TimeSpan.Zero;
     });
 
-builder.Services.AddScoped<
-    IEmployeeAuditLogService,
-    EmployeeAuditLogService>();
+builder.Services.AddScoped<IEmployeeAuditLogService>(services => services.GetRequiredService<EmployeeAuditLogService>());
 
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<PawsNClaws.Application.Features.Customers.ICustomerRecords, PawsNClaws.Infastructure.Features.Customers.CustomerRecords>();
 builder.Services.AddScoped<InventoryService>();
 builder.Services.AddScoped<IInventoryService>(services => services.GetRequiredService<InventoryService>());
 builder.Services.AddScoped<ICashDrawer, CashDrawer>();
+builder.Services.AddScoped<PawsNClaws.Application.Features.Payroll.IPayrollService,
+    PawsNClaws.Infastructure.Features.Payroll.PayrollService>();
 builder.Services.AddScoped<PawsNClaws.Application.Features.Reports.IOperationsReports,
     PawsNClaws.Infastructure.Features.Reports.OperationsReports>();
 builder.Services.AddScoped<PawsNClaws.Application.Features.Reports.IDashboardMetrics,
@@ -206,6 +218,7 @@ builder.Services.AddScoped<PawsNClaws.Application.Features.Grooming.IGroomingApp
     PawsNClaws.Infastructure.Features.Grooming.GroomingAppointments>();
 builder.Services.AddScoped<PawsNClaws.Application.Features.Grooming.IWalkInQueue,
     PawsNClaws.Infastructure.Features.Grooming.WalkInQueue>();
+builder.Services.AddScoped<PawsNClaws.Infastructure.Features.WorkspaceRecords>();
 builder.Services.AddSingleton(_ => new InventoryEvidenceStore(Path.Combine(
     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "PawsNClaws", "InventoryEvidence")));
 
@@ -247,6 +260,12 @@ if (app.Environment.IsDevelopment())
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync();
+
+        // Initialize an empty administrator role only. A profile email change must not
+        // cause startup to recreate the former account with its bootstrap password.
+        var bootstrapRole = sectionName == "BootstrapBusinessAdmin" ? LocalRoles.Admin : LocalRoles.SuperAdmin;
+        if ((await userManager.GetUsersInRoleAsync(bootstrapRole)).Count > 0)
+            continue;
 
         if (sectionName == "BootstrapBusinessAdmin")
             await LocalIdentitySeeder.SeedBusinessAdminAsync(userManager, roleManager, email.Trim(), password);

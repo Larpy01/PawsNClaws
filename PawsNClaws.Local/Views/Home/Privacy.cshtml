@@ -1,6 +1,33 @@
 ﻿@{
-    ViewData["Title"] = "Privacy Policy";
+    ViewData["Title"] = "Privacy policy";
+    ViewData["HideHeader"] = true;
 }
-<h1>@ViewData["Title"]</h1>
-
-<p>Use this page to detail your site's privacy policy.</p>
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var contact = Configuration["Privacy:ContactEmail"];
+    var retention = Configuration["Privacy:RetentionNotice"];
+}
+<article class="mx-auto py-4 col-lg-8 col-xl-7">
+    <h1>Paws N’ Claws privacy policy</h1>
+    <p>Paws N’ Claws Grooming Services handles the information described below when you book or receive a service, make a purchase, or use our staff workspace.</p>
+    <h2 class="h4 mt-4">Information we use</h2>
+    <p>Customer records may include names, contact details, service addresses, pet profiles and care notes, appointments, and signed waivers. Transactions may include order and payment amounts and online payment reference numbers. Staff records include account details, roles, and audit activity.</p>
+    <h2 class="h4 mt-4">Why we use it</h2>
+    <p>We use this information to provide requested services, arrange pickup or delivery, send booking and pickup updates, record payments, and manage shop operations. We also process records where necessary to administer staff accounts, protect the workspace, or meet accounting and other legal obligations.</p>
+    <h2 class="h4 mt-4">Who can access it</h2>
+    <p>Staff access is limited by their role. Where SMS notifications are enabled, the delivery provider receives the phone number and message needed to send the update. We may disclose records where required by law.</p>
+    <h2 class="h4 mt-4">How long we keep it</h2>
+    <p>@(string.IsNullOrWhiteSpace(retention)
+        ? "Retention depends on the type of record, its operational purpose, and any legal recordkeeping requirements. Ask the shop for the retention period that applies to your record."
+        : retention)</p>
+    <h2 class="h4 mt-4">Privacy requests</h2>
+    <p>You may ask how we use your personal information, request access or corrections, object to certain uses, or request deletion or blocking where applicable. You may also lodge a complaint with the Philippine National Privacy Commission.</p>
+    @if (!string.IsNullOrWhiteSpace(contact))
+    {
+        <p>Contact Paws N’ Claws about privacy at <a href="mailto:@contact">@contact</a>.</p>
+    }
+    else
+    {
+        <p>Contact Paws N’ Claws at the shop reception desk and ask for the person who handles privacy requests.</p>
+    }
+</article>

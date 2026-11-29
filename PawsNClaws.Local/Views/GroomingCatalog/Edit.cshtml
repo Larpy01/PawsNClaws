@@ -4,7 +4,7 @@
     var species = Model.Species?.Trim() ?? "";
     var breeds = PetOptions.BreedsBySpecies.GetValueOrDefault(species) ?? [];
 }
-<h1>@ViewData["Title"]</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
 <form method="post" class="col-lg-7">
     @Html.AntiForgeryToken()
     <input asp-for="Version" type="hidden" />

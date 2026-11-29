@@ -12,7 +12,7 @@
     var draftObservations = TempData["TaskDraftObservations"] as string;
     var draftAftercare = TempData["TaskDraftAftercare"] as string;
 }
-<h1>Grooming tasks for @Model.Visit.Estimate.Pet</h1>
+@{ ViewData["PageHeading"] = $"Grooming tasks for {Model.Visit.Estimate.Pet}"; }
 <p><a asp-action="Details" asp-route-id="@Model.Visit.Id">Back to visit</a></p>
 @if (TempData["TaskError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
 @if (TempData["TaskSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }

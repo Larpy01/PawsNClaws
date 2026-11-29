@@ -5,7 +5,7 @@ namespace PawsNClaws.Application.Features.Grooming;
 public sealed record WalkInRow(Guid Id, Guid PetId, string Pet, string Customer, DateTime ArrivedAtUtc,
     WalkInStatus Status, Guid Revision, string? PriorityReason, string? CancellationReason);
 
-public sealed record WalkInBoard(IReadOnlyList<WalkInRow> Open, IReadOnlyList<WalkInRow> Recent);
+public sealed record WalkInBoard(IReadOnlyList<WalkInRow> Open, IReadOnlyList<WalkInRow> Recent, int ServedToday = 0);
 
 public interface IWalkInQueue
 {

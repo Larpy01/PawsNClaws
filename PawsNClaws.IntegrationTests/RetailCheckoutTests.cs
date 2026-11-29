@@ -110,6 +110,14 @@ public sealed class RetailCheckoutTests(LocalAppFactory app) : IClassFixture<Loc
         Assert.Equal(0m, receiptRecord.VatRate);
         Assert.Equal(0m, receiptRecord.VatAmount);
         Assert.Equal(cashier.Id, receiptRecord.RecordedByEmployeeId);
+        var shortReference = receiptRecord.Id.ToString("N")[..8].ToUpperInvariant();
+        var filtered = await browser.GetStringAsync($"/RetailCheckout/Sales?search=%23{shortReference}&payment=Cash&refunded=false&sort=highest", token);
+        Assert.Contains("#" + shortReference, filtered);
+        var excluded = await browser.GetStringAsync($"/RetailCheckout/Sales?search=%23{shortReference}&payment=Online", token);
+        Assert.DoesNotContain("#" + shortReference + "</a>", excluded);
+        var matches = await browser.GetStringAsync($"/Workspace/Search?query=%23{shortReference}", token);
+        Assert.Contains(receiptRecord.Id.ToString(), matches);
+        Assert.DoesNotContain(receiptRecord.Id.ToString(), await other.GetStringAsync($"/Workspace/Search?query=%23{shortReference}", token));
         Assert.Equal(movements.Select(x => x.Id).Order(), receiptRecord.Lines.Select(x => x.InventoryMovementId).Order());
     }
 }

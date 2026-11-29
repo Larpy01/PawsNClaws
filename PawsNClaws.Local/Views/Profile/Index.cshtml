@@ -1,0 +1,70 @@
+@model PawsNClaws.Local.Models.Authentication.AccountProfile
+@{
+    ViewData["Title"] = "My profile";
+    ViewData["PageHeading"] = ViewData["Title"];
+    ViewData["PageDescription"] = "Manage the details and sign-in credentials for your account.";
+}
+@if (TempData["ProfileSuccess"] is string success)
+{
+    <p class="alert alert-success" role="status">@success</p>
+}
+<div class="module-grid">
+    <section class="module-panel" aria-labelledby="profile-details-title">
+        <h2 id="profile-details-title">Account details</h2>
+        <form asp-action="@(Model.IsTechnical ? "SaveTechnicalDetails" : "SaveDetails")" method="post">
+            <span asp-validation-for="Details" class="text-danger d-block" role="alert"></span>
+            <div class="row g-3 mb-3">
+                <div class="col-sm-6">
+                    <label asp-for="Details.FirstName" class="form-label"></label>
+                    <input asp-for="Details.FirstName" class="form-control" autocomplete="given-name" aria-describedby="profile-first-name-error" />
+                    <span asp-validation-for="Details.FirstName" id="profile-first-name-error" class="text-danger"></span>
+                </div>
+                <div class="col-sm-6">
+                    <label asp-for="Details.LastName" class="form-label"></label>
+                    <input asp-for="Details.LastName" class="form-control" autocomplete="family-name" aria-describedby="profile-last-name-error" />
+                    <span asp-validation-for="Details.LastName" id="profile-last-name-error" class="text-danger"></span>
+                </div>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Details.Email" class="form-label"></label>
+                <input asp-for="Details.Email" class="form-control" autocomplete="email" aria-describedby="profile-email-error" />
+                <span asp-validation-for="Details.Email" id="profile-email-error" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Details.CurrentPassword" class="form-label"></label>
+                <input asp-for="Details.CurrentPassword" class="form-control" autocomplete="current-password" aria-describedby="profile-email-help profile-email-password-error" />
+                <div class="form-text" id="profile-email-help">Required when changing your email. After saving a new email, sign in using that address.</div>
+                <span asp-validation-for="Details.CurrentPassword" id="profile-email-password-error" class="text-danger"></span>
+            </div>
+            <button class="btn btn-primary" type="submit">Save account details</button>
+        </form>
+    </section>
+
+    <section class="module-panel" aria-labelledby="profile-password-title">
+        <h2 id="profile-password-title">Change password</h2>
+        <form asp-action="@(Model.IsTechnical ? "ChangeTechnicalPassword" : "ChangePassword")" method="post" data-confirm="Change your password and end this session?">
+            <span asp-validation-for="Password" class="text-danger d-block" role="alert"></span>
+            <div class="mb-3">
+                <label asp-for="Password.CurrentPassword" class="form-label"></label>
+                <input asp-for="Password.CurrentPassword" class="form-control" autocomplete="current-password" aria-describedby="profile-current-password-error" />
+                <span asp-validation-for="Password.CurrentPassword" id="profile-current-password-error" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Password.NewPassword" class="form-label"></label>
+                <input asp-for="Password.NewPassword" class="form-control" autocomplete="new-password" aria-describedby="profile-new-password-help profile-new-password-error" />
+                <div class="form-text" id="profile-new-password-help">Use at least eight characters with uppercase and lowercase letters, a number, and a symbol.</div>
+                <span asp-validation-for="Password.NewPassword" id="profile-new-password-error" class="text-danger"></span>
+            </div>
+            <div class="mb-3">
+                <label asp-for="Password.ConfirmPassword" class="form-label"></label>
+                <input asp-for="Password.ConfirmPassword" class="form-control" autocomplete="new-password" aria-describedby="profile-confirm-password-error" />
+                <span asp-validation-for="Password.ConfirmPassword" id="profile-confirm-password-error" class="text-danger"></span>
+            </div>
+            <button class="btn btn-primary" type="submit">Update password</button>
+        </form>
+    </section>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

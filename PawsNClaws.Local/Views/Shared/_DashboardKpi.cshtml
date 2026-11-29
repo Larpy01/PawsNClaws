@@ -1,0 +1,8 @@
+@model DashboardKpi
+<article class="workspace-panel workspace-kpi">
+    <h2>@Model.Label</h2>
+    <div class="workspace-kpi-figures">
+        <strong>@Model.Value</strong>
+        <small><span class="workspace-kpi-indicator">@Model.Indicator</span> <span>@Model.Period</span></small>
+    </div>
+</article>

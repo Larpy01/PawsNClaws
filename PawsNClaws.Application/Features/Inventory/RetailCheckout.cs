@@ -26,12 +26,16 @@ public sealed record RetailSaleView(Guid Id, DateTime RecordedAtUtc, decimal Tot
 }
 
 public sealed record RetailSaleSummary(Guid Id, DateTime RecordedAtUtc, decimal Total, DateTime? VoidedAtUtc,
-    RetailPaymentMethod PaymentMethod);
+    RetailPaymentMethod PaymentMethod, string? Cashier = null);
+
+public sealed record RetailSaleFilter(string? Search, RetailPaymentMethod? Payment, bool? Refunded,
+    DateTime? FromUtc, DateTime? UntilUtc, string? Sort, string? Cashier);
 
 public interface IRetailCheckout
 {
     Task<IReadOnlyList<RetailProduct>> ProductsAsync(ClaimsPrincipal actor, CancellationToken token);
-    Task<IReadOnlyList<RetailSaleSummary>> ListSalesAsync(ClaimsPrincipal actor, int page, CancellationToken token);
+    Task<IReadOnlyList<RetailSaleSummary>> ListSalesAsync(ClaimsPrincipal actor, int page, CancellationToken token,
+        RetailSaleFilter? filter = null);
     Task VoidSaleAsync(ClaimsPrincipal actor, Guid id, string? reason, bool stockVerified, bool cashReturned,
         bool onlineReturned, bool quarantineReturned, CancellationToken token);
     Task<RetailSaleView?> FindSaleAsync(ClaimsPrincipal actor, Guid id, CancellationToken token);

@@ -4,95 +4,85 @@
 
 @{
     ViewData["Title"] = "Employee Management";
+    ViewData["PageHeading"] = ViewData["Title"];
 }
 
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <h2>Employee Management</h2>
-
-        @if (User.HasClaim("Permission", Permissions.UsersCreate)
-            && User.IsInRole(LocalRoles.Admin))
-        {
-            <a asp-action="Create"
-               class="btn btn-primary">
-                Add Employee
-            </a>
-        }
-
-        
-        @if (User.HasClaim("Permission", Permissions.UsersView)
-            && User.IsInRole(LocalRoles.Admin))
-        {
-            <a asp-controller="EmployeeAuditLogs"
-               asp-action="Index"
-               class="btn btn-outline-secondary">
-                View Audit Logs
-            </a>
-        }
-
-    </div>
-
-    @if (TempData["SuccessMessage"] is string message)
+@section PageActions {
+    @if (User.HasClaim("Permission", Permissions.UsersCreate)
+        && User.IsInRole(LocalRoles.Admin))
     {
-        <div class="alert alert-success">
-            @message
-        </div>
+        <a asp-action="Create"
+           class="btn btn-primary">
+            Add Employee
+        </a>
     }
 
-    <div class="table-responsive">
+    @if (User.HasClaim("Permission", Permissions.UsersView)
+        && User.IsInRole(LocalRoles.Admin))
+    {
+        <a asp-controller="EmployeeAuditLogs"
+           asp-action="Index"
+           class="btn btn-outline-secondary">
+            View Audit Logs
+        </a>
+    }
 
-        @if (TempData["ErrorMessage"] is string error)
-        {
-            <div class="alert alert-danger" role="alert">
-                @error
-            </div>
-        }
+}
 
-        <div class="table-responsive" tabindex="0" role="region" aria-label="Employees">
-        <table class="table table-striped table-hover">
-            <thead>
+@if (TempData["SuccessMessage"] is string message)
+{
+    <div class="alert alert-success" role="status">
+        @message
+    </div>
+}
+
+@if (TempData["ErrorMessage"] is string error)
+{
+    <div class="alert alert-danger" role="alert">
+        @error
+    </div>
+}
+
+<div class="table-responsive" tabindex="0" role="region" aria-label="Employees">
+    <table class="table table-striped table-hover">
+        <caption class="visually-hidden">Employees</caption>
+        <thead>
+            <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Role</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var employee in Model.Employees)
+            {
                 <tr>
-                    <th>Name</th>
-                    <th>Email</th>
-                    <th>Role</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach (var employee in Model.Employees)
-                {
-                    <tr>
-                        <td>
-                            @employee.FirstName @employee.LastName
-                        </td>
-                        <td>@employee.Email</td>
-                        <td>@string.Join(", ", employee.Roles)</td>
-                        <td>
-                            @if (employee.IsActive)
-                            {
-                                <span class="badge bg-success">Active</span>
-                            }
-                            else
-                            {
-                                <span class="badge bg-secondary">Inactive</span>
-                            }
-                        </td>        
-                        <td>
-                            @if (User.HasClaim(
-                                    "Permission", Permissions.UsersChangeStatus)
-                                && User.IsInRole(LocalRoles.Admin)
-                                && employee.Id.ToString() !=
-                                    User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-                                && !employee.Roles.Contains(LocalRoles.SuperAdmin)
-                                && !employee.Roles.Contains(LocalRoles.Admin))
-                            {
+                    <th scope="row">
+                        @employee.FirstName @employee.LastName
+                    </th>
+                    <td>@employee.Email</td>
+                    <td>@string.Join(", ", employee.Roles.Select(role => role == LocalRoles.InventoryStaff ? "Inventory staff" : role))</td>
+                    <td>
+                        <partial name="_StatusBadge" model='@(employee.IsActive ? ("Active", "success") : ("Inactive", "neutral"))' />
+                    </td>        
+                    <td class="employee-actions">
+                        @if (User.HasClaim(
+                                "Permission", Permissions.UsersChangeStatus)
+                            && User.IsInRole(LocalRoles.Admin)
+                            && employee.Id.ToString() !=
+                                User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                            && !employee.Roles.Contains(LocalRoles.SuperAdmin)
+                            && !employee.Roles.Contains(LocalRoles.Admin))
+                        {
+                            <details>
+                                <summary>@(employee.IsActive ? "Deactivate…" : "Activate…")</summary>
                                 <form asp-controller="Employees"
                                       asp-action="SetStatus"
                                       method="post"
-                                      class="d-inline">
-
-                                    @Html.AntiForgeryToken()
+                                      data-confirm="@(employee.IsActive ? $"Deactivate {employee.FirstName} {employee.LastName} and block sign-in?" : $"Reactivate {employee.FirstName} {employee.LastName} and restore sign-in access?")"
+                                      class="mt-2">
 
                                     <input type="hidden"
                                            name="id"
@@ -102,37 +92,38 @@
                                            name="isActive"
                                            value="@(employee.IsActive ? "false" : "true")" />
 
+                                    <p class="mb-2">@(employee.IsActive ? "This employee will lose access to the app." : "This employee will be able to sign in again.")</p>
                                     <button type="submit"
                                             class="btn btn-sm @(employee.IsActive
                                                 ? "btn-outline-danger"
                                                 : "btn-outline-success")">
                                         @(employee.IsActive
-                                            ? "Deactivate"
-                                            : "Activate")
+                                            ? "Confirm deactivation"
+                                            : "Confirm activation")
                                     </button>
                                 </form>
-                            }
-                        </td>
-                        <td>
-                            
-                            @if (User.HasClaim("Permission", Permissions.UsersAssignRoles)
-                                && User.IsInRole(LocalRoles.Admin)
-                                && employee.Id.ToString() !=
-                                    User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-                                && !employee.Roles.Contains(LocalRoles.SuperAdmin)
-                                && !employee.Roles.Contains(LocalRoles.Admin))
-                            {
+                            </details>
+                        }
+                        @if (User.HasClaim("Permission", Permissions.UsersAssignRoles)
+                            && User.IsInRole(LocalRoles.Admin)
+                            && employee.Id.ToString() !=
+                                User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+                            && !employee.Roles.Contains(LocalRoles.SuperAdmin)
+                            && !employee.Roles.Contains(LocalRoles.Admin))
+                        {
+                            <details>
+                                <summary>Change role…</summary>
                                 <form asp-controller="Employees"
                                       asp-action="ChangeRole"
                                       method="post"
-                                      class="d-inline-flex gap-2 align-items-center mt-1">
-
-                                    @Html.AntiForgeryToken()
+                                      data-confirm="Save this employee’s new role and update their access?"
+                                      class="d-flex flex-wrap gap-2 align-items-center mt-2">
 
                                     <input type="hidden"
                                            name="id"
                                            value="@employee.Id" />
 
+                                    <p class="w-100 mb-0">Changing the role updates which modules this employee can access.</p>
                                     <select name="newRole"
                                             class="form-select form-select-sm"
                                             aria-label="New employee role"
@@ -147,24 +138,23 @@
                                         {
                                             <option value="@role"
                                                     selected="@(employee.Roles.Contains(role))">
-                                                @role
+                                                @(role == LocalRoles.InventoryStaff ? "Inventory staff" : role)
                                             </option>
                                         }
                                     </select>
 
                                     <button type="submit"
                                             class="btn btn-sm btn-outline-primary">
-                                        Change Role
+                                        Confirm role change
                                     </button>
                                 </form>
-                            }
+                            </details>
+                        }
 
-                        </td>
+                    </td>
 
-                    </tr>
-                }
-            </tbody>
-        </table>
-        </div>
-    </div>
+                </tr>
+            }
+        </tbody>
+    </table>
 </div>

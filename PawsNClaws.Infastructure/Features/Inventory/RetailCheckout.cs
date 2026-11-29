@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Inventory;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Domain.Enums;
@@ -22,12 +23,36 @@ public sealed partial class InventoryService : IRetailCheckout
             .ToListAsync(token);
     }
 
-    public async Task<IReadOnlyList<RetailSaleSummary>> ListSalesAsync(ClaimsPrincipal actor, int page, CancellationToken token)
+    public async Task<IReadOnlyList<RetailSaleSummary>> ListSalesAsync(ClaimsPrincipal actor, int page, CancellationToken token,
+        RetailSaleFilter? filter = null)
     {
         InventoryAccess.Demand(actor, Permissions.PosAccess);
-        return await db.Set<RetailSale>().AsNoTracking()
-            .OrderByDescending(x => x.RecordedAtUtc).ThenBy(x => x.Id).Skip((page - 1) * 25).Take(26)
-            .Select(x => new RetailSaleSummary(x.Id, x.RecordedAtUtc, x.Total, x.VoidedAtUtc, x.PaymentMethod))
+        var sales = from sale in db.Set<RetailSale>().AsNoTracking()
+                    join employee in db.Users.AsNoTracking() on sale.RecordedByEmployeeId equals employee.Id into employees
+                    from employee in employees.DefaultIfEmpty()
+                    select new { Sale = sale, Cashier = employee == null ? null : employee.FirstName + " " + employee.LastName };
+        if (filter?.Search is { Length: > 0 } search)
+        {
+            var reference = search.TrimStart('#').ToLowerInvariant();
+            sales = sales.Where(x => (reference.Length > 0 && x.Sale.Id.ToString().StartsWith(reference)) ||
+                x.Sale.OnlinePaymentReference == search || x.Sale.Lines.Any(line => line.Name.Contains(search) || line.Sku.Contains(search)));
+        }
+        if (filter?.Cashier is { Length: > 0 } cashier)
+            sales = sales.Where(x => x.Cashier != null && x.Cashier.Contains(cashier));
+        if (filter?.FromUtc is { } from) sales = sales.Where(x => x.Sale.RecordedAtUtc >= from);
+        if (filter?.UntilUtc is { } until) sales = sales.Where(x => x.Sale.RecordedAtUtc < until);
+        if (filter?.Payment is { } payment) sales = sales.Where(x => x.Sale.PaymentMethod == payment);
+        if (filter?.Refunded is { } refunded) sales = sales.Where(x => x.Sale.VoidedAtUtc.HasValue == refunded);
+        var sorted = filter?.Sort switch
+        {
+            "oldest" => sales.OrderBy(x => x.Sale.RecordedAtUtc),
+            "highest" => sales.OrderByDescending(x => x.Sale.Total).ThenByDescending(x => x.Sale.RecordedAtUtc),
+            "lowest" => sales.OrderBy(x => x.Sale.Total).ThenByDescending(x => x.Sale.RecordedAtUtc),
+            _ => sales.OrderByDescending(x => x.Sale.RecordedAtUtc)
+        };
+        return await sorted.ThenBy(x => x.Sale.Id)
+            .Skip((page - 1) * TablePagination.PageSize).Take(TablePagination.PageSize + 1)
+            .Select(x => new RetailSaleSummary(x.Sale.Id, x.Sale.RecordedAtUtc, x.Sale.Total, x.Sale.VoidedAtUtc, x.Sale.PaymentMethod, x.Cashier))
             .ToListAsync(token);
     }
 
@@ -109,10 +134,9 @@ public sealed partial class InventoryService : IRetailCheckout
         string? reference = null;
         if (!isCash)
         {
-            reference = Required(onlinePaymentReference, 80, "Enter the online payment reference number.").ToUpperInvariant();
-            Require(reference.Any(char.IsAsciiLetterOrDigit) &&
-                reference.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '/' or '.'),
-                "Use letters, numbers, hyphens, underscores, slashes, or periods in the payment reference.");
+            reference = InputFormats.NormalizePaymentReference(onlinePaymentReference);
+            Require(reference is not null, string.IsNullOrWhiteSpace(onlinePaymentReference)
+                ? "Enter the online payment reference number." : InputFormats.PaymentReferenceError);
         }
 
         return WriteAsync(async _ =>

@@ -1,0 +1,52 @@
+@using PawsNClaws.Infastructure.Identity.Local
+@model PawsNClaws.Application.Features.Employees.DTOs.EmployeeDto
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = $"{Model.FirstName} {Model.LastName}";
+    ViewData["PageDescription"] = Model.Email;
+}
+@section PageActions {
+    <a asp-controller="TechnicalConsole" asp-action="Audit" asp-route-account="@Model.Id" class="btn btn-outline-primary">View audit events</a>
+    <a asp-action="Index" class="btn btn-outline-secondary">Employee directory</a>
+}
+<partial name="_TechnicalFeedback" />
+<p>@string.Join(", ", Model.Roles) · @(Model.IsActive ? "Active" : "Inactive")</p>
+@if (Model.Roles.Contains(LocalRoles.SuperAdmin))
+{
+    <p>Manage your own technical account from Profile. Technical password recovery uses the operator console.</p>
+}
+else
+{
+    <div class="module-grid">
+        <section class="module-panel">
+            <h2>Account access</h2>
+            <form asp-action="SetStatus" asp-route-id="@Model.Id" method="post" class="mb-3"
+                  data-confirm="@(Model.IsActive ? $"Deactivate {Model.FirstName} {Model.LastName} and block sign-in?" : $"Reactivate {Model.FirstName} {Model.LastName} and restore sign-in access?")">
+                <input type="hidden" name="isActive" value="@(!Model.IsActive ? "true" : "false")" />
+                <p>@(Model.IsActive ? "Deactivating this account prevents the employee from signing in." : "Activating this account restores sign-in access.")</p>
+                <button class="btn @(Model.IsActive ? "btn-outline-danger" : "btn-outline-primary")" type="submit">@(Model.IsActive ? "Deactivate account" : "Activate account")</button>
+            </form>
+            <form asp-action="ChangeRole" asp-route-id="@Model.Id" method="post" data-confirm="Save this employee’s new role and update their access?">
+                <label for="employee-role" class="form-label">Role</label>
+                <select id="employee-role" class="form-select mb-3" name="newRole" required>
+                    @foreach (var role in EmployeeManagementService.BusinessRoles)
+                    {
+                        <option value="@role" selected="@(Model.Roles.Contains(role))">@role</option>
+                    }
+                </select>
+                <button class="btn btn-outline-primary" type="submit">Save role</button>
+            </form>
+        </section>
+        <section class="module-panel">
+            <h2>Account recovery</h2>
+            <p>Set a replacement password and clear the sign-in lockout. Share the replacement securely with the employee.</p>
+            <form asp-action="Recover" asp-route-id="@Model.Id" method="post" data-confirm="Replace this employee’s password and clear their sign-in lockout?">
+                <label for="replacement-password" class="form-label">Replacement password</label>
+                <input id="replacement-password" class="form-control mb-3" type="password" name="replacementPassword" autocomplete="new-password" maxlength="256" required />
+                <label for="confirm-replacement" class="form-label">Confirm replacement password</label>
+                <input id="confirm-replacement" class="form-control mb-3" type="password" name="confirmation" autocomplete="new-password"
+                       data-validation-match="replacementPassword" maxlength="256" required />
+                <button class="btn btn-outline-danger" type="submit">Reset password</button>
+            </form>
+        </section>
+    </div>
+}

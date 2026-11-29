@@ -2,6 +2,8 @@
 using Microsoft.Extensions.Logging;
 using PawsNClaws.Application.Features.Authentication.DTOs;
 using PawsNClaws.Application.Features.Authentication.Interfaces;
+using PawsNClaws.Domain.Entities;
+using PawsNClaws.Infastructure.Persistence.Local;
 
 namespace PawsNClaws.Infastructure.Identity.Local;
 
@@ -11,15 +13,18 @@ public sealed class EmployeeAuthenticationService
     private readonly UserManager<LocalApplicationUser> _users;
     private readonly SignInManager<LocalApplicationUser> _signIn;
     private readonly ILogger<EmployeeAuthenticationService> _logger;
+    private readonly LocalDbContext _db;
 
     public EmployeeAuthenticationService(
         UserManager<LocalApplicationUser> users,
         SignInManager<LocalApplicationUser> signIn,
-        ILogger<EmployeeAuthenticationService> logger)
+        ILogger<EmployeeAuthenticationService> logger,
+        LocalDbContext db)
     {
         _users = users;
         _signIn = signIn;
         _logger = logger;
+        _db = db;
     }
 
 
@@ -52,6 +57,17 @@ public sealed class EmployeeAuthenticationService
             password,
             rememberMe,
             lockoutOnFailure: true);
+
+        if (await _users.IsInRoleAsync(user, LocalRoles.Admin))
+        {
+            _db.EmployeeAuditLogs.Add(new EmployeeAuditLog
+            {
+                ActorUserId = user.Id, TargetUserId = user.Id,
+                Action = result.Succeeded ? "Security.AdminSignIn" :
+                    result.IsLockedOut ? "Security.AdminLockout" : "Security.AdminSignInFailed"
+            });
+            await _db.SaveChangesAsync();
+        }
 
         _logger.LogInformation(
             "Employee sign-in result. UserId={UserId}, " +

@@ -2,26 +2,37 @@
 @using PawsNClaws.Domain.Entities
 @model CashShiftDetails
 @{ ViewData["Title"] = "Cash shift activity"; }
-<h1>Cash shift activity</h1>
-<p><a asp-action="Index">Back to cash drawer</a></p>
-<p>Opened @PhilippineDateTime.FormatUtc(Model.Shift.OpenedAtUtc)</p>
-<dl>
-    <dt>Opening cash</dt><dd>₱@Model.Shift.OpeningCash.ToString("N2")</dd>
-    <dt>Expected cash</dt><dd>₱@Model.Expected.ToString("N2")</dd>
-    @if (Model.Shift.ClosedAtUtc is DateTime closed && Model.Shift.CountedCash is decimal counted)
-    {
-        var variance = counted - Model.Expected;
-        <dt>Closed</dt><dd>@PhilippineDateTime.FormatUtc(closed)</dd>
-        <dt>Counted cash</dt><dd>₱@counted.ToString("N2")</dd>
-        <dt>Difference</dt><dd>@(variance == 0 ? "Balanced" : variance < 0 ? $"Short ₱{-variance:N2}" : $"Over ₱{variance:N2}")</dd>
-    }
-</dl>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
+@section PageActions {
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to cash drawer</a>
+}
+<section class="module-panel" aria-label="Shift summary">
+    <p>Opened @PhilippineDateTime.FormatUtc(Model.Shift.OpenedAtUtc)
+        @if (Model.Shift.ClosedAtUtc is { } closedAt)
+        {
+            <span>· Closed @PhilippineDateTime.FormatUtc(closedAt)</span>
+        }
+    </p>
+    <dl class="cash-shift-totals">
+        <div><dt>Opening cash</dt><dd>@PhilippineMoney.Format(Model.Shift.OpeningCash)</dd></div>
+        <div><dt>Expected cash</dt><dd>@PhilippineMoney.Format(Model.Expected)</dd></div>
+        @if (Model.Shift.ClosedAtUtc.HasValue && Model.Shift.CountedCash is decimal counted)
+        {
+            var variance = counted - Model.Expected;
+            var status = variance == 0 ? ("Balanced", "success") : variance < 0
+                ? ($"Short {PhilippineMoney.Format(-variance)}", "danger") : ($"Over {PhilippineMoney.Format(variance)}", "warning");
+            <div><dt>Counted cash</dt><dd>@PhilippineMoney.Format(counted)</dd></div>
+            <div><dt>Variance</dt><dd><partial name="_StatusBadge" model="status" /></dd></div>
+        }
+    </dl>
+</section>
 @if (Model.Entries.Count == 0) { <p>No cash movements were recorded for this shift.</p> }
 else
 {
-    <div class="table-responsive">
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Cash drawer activity">
         <table class="table">
-            <thead><tr><th scope="col">Time</th><th scope="col">Activity</th><th scope="col">Amount</th><th scope="col">Reason or reference</th></tr></thead>
+            <caption class="visually-hidden">Cash drawer activity</caption>
+            <thead><tr><th scope="col">Time</th><th scope="col">Activity</th><th scope="col" class="text-end">Amount</th><th scope="col">Reason or reference</th></tr></thead>
             <tbody>
             @foreach (var entry in Model.Entries)
             {
@@ -30,10 +41,10 @@ else
                     CashDrawerEntryKind.GroomingPayment => "Grooming cash payment", _ => "Manual movement"
                 };
                 <tr><td>@PhilippineDateTime.FormatUtc(entry.RecordedAtUtc)</td><td>@label</td>
-                    <td>@(entry.Amount < 0 ? "-" : "+")₱@Math.Abs(entry.Amount).ToString("N2")</td>
+                    <td class="text-end">@(entry.Amount > 0 ? "+" : "")@PhilippineMoney.Format(entry.Amount)</td>
                     <td class="text-break">@if (entry.Kind is CashDrawerEntryKind.RetailSale or CashDrawerEntryKind.RetailRefund)
                     {
-                        <a asp-controller="RetailCheckout" asp-action="Details" asp-route-id="@entry.ReferenceId">@entry.ReferenceId</a>
+                        <a asp-controller="RetailCheckout" asp-action="Details" asp-route-id="@entry.ReferenceId">@RetailSaleReference.Format(entry.ReferenceId)</a>
                     }
                     else { @(entry.Reason ?? entry.ReferenceId.ToString()) }</td></tr>
             }

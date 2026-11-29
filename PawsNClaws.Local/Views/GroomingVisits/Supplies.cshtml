@@ -3,7 +3,7 @@
 @{
     ViewData["Title"] = "Grooming supplies used";
 }
-<h1>Grooming supplies used for @Model.Pet</h1>
+@{ ViewData["PageHeading"] = $"Grooming supplies used for {Model.Pet}"; }
 <p><a asp-action="Details" asp-route-id="@Model.VisitId">Back to visit</a></p>
 @if (TempData["SupplySaved"] is string message) { <p class="alert alert-success" role="status">@message</p> }
 <div asp-validation-summary="All" class="text-danger" role="alert"></div>

@@ -1,0 +1,8 @@
+@if (TempData["TechnicalSuccess"] is string success)
+{
+    <p class="alert alert-success" role="status">@success</p>
+}
+@if (TempData["TechnicalError"] is string error)
+{
+    <p class="alert alert-danger" role="alert">@error</p>
+}

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Customers;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Infastructure.Persistence.Local;
@@ -17,9 +18,18 @@ public sealed class CustomerRecords(LocalDbContext db) : ICustomerRecords
                 (x.Phone != null && x.Phone.Contains(term)) || (x.Email != null && x.Email.Contains(term)) ||
                 db.Set<PetRecord>().Any(p => p.CustomerId == x.Id && p.Name.Contains(term)));
         }
-        return await owners.OrderBy(x => x.LastName).ThenBy(x => x.FirstName).ThenBy(x => x.Id)
-            .Skip((Math.Clamp(page, 1, 1000000) - 1) * 25).Take(26)
+        var rows = await owners.OrderBy(x => x.LastName).ThenBy(x => x.FirstName).ThenBy(x => x.Id)
+            .Skip((Math.Clamp(page, 1, 1000000) - 1) * TablePagination.PageSize)
+            .Take(TablePagination.PageSize + 1)
             .Select(x => new CustomerRow(x.Id, x.FirstName, x.LastName, x.Phone, x.Email)).ToListAsync(token);
+        if (rows.Count == 0) return rows;
+
+        var ownerIds = rows.Select(owner => owner.Id).ToArray();
+        var pets = await db.Set<PetRecord>().AsNoTracking().Where(pet => ownerIds.Contains(pet.CustomerId))
+            .OrderBy(pet => pet.Name).ThenBy(pet => pet.Id)
+            .Select(pet => new { pet.CustomerId, pet.Name }).ToListAsync(token);
+        var names = pets.ToLookup(pet => pet.CustomerId, pet => pet.Name);
+        return rows.Select(owner => owner with { PetNames = names[owner.Id].ToArray() }).ToArray();
     }
 
     public async Task<CustomerProfile?> FindAsync(Guid id, CancellationToken token)

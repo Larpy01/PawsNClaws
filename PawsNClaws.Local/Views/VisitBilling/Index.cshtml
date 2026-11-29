@@ -3,18 +3,54 @@
 @{
     ViewData["Title"] = "Grooming bills";
     var page = ViewData["Page"] is int pageNumber ? pageNumber : 1;
+    var status = ViewData["BillStatus"] as string;
 }
-<h1>Grooming bills</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
+<nav class="module-nav" aria-label="Filter grooming bills">
+    <a asp-action="Index" aria-current="@(status is not ("unpaid" or "settled") ? "page" : null)">All bills</a>
+    <a asp-action="Index" asp-route-status="unpaid" aria-current="@(status == "unpaid" ? "page" : null)">Balance due</a>
+    <a asp-action="Index" asp-route-status="settled" aria-current="@(status == "settled" ? "page" : null)">Settled</a>
+</nav>
 @if (TempData["BillingError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
-@if (Model.Count == 0) { <p>No bills on this page. Managers can issue a bill from a checked-in grooming visit.</p> }
-@foreach (var bill in Model.Take(25))
+@if (Model.Count == 0)
 {
-    <section class="card card-body mb-3">
-        <h2 class="h5"><a asp-action="Details" asp-route-visitId="@bill.VisitId">@bill.Pet · @bill.Owner</a></h2>
-        <p class="mb-0">Issued @PhilippineDateTime.FormatUtc(bill.IssuedAtUtc) · @(bill.Balance == 0 ? "Settled" : $"Balance ₱{bill.Balance:N2}")</p>
+    <section class="module-panel module-empty">
+        <h2>No bills to show</h2>
+        @if (status is "unpaid" or "settled")
+        {
+            <p>No bills match this status.</p>
+            <a asp-action="Index" class="btn btn-outline-primary">View all bills</a>
+        }
+        else
+        {
+            <p>Grooming bills appear after they are issued from checked-in visits.</p>
+        }
     </section>
 }
+else
+{
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Grooming bills">
+        <table class="table align-middle" data-server-pagination>
+            <caption class="visually-hidden">Grooming bills and outstanding balances</caption>
+            <thead><tr><th scope="col">Pet</th><th scope="col">Owner</th><th scope="col">Issued</th>
+                <th scope="col" class="text-end">Total</th><th scope="col" class="text-end">Balance</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+            @foreach (var bill in Model.Take(TablePagination.PageSize))
+            {
+                <tr>
+                    <th scope="row"><a asp-action="Details" asp-route-visitId="@bill.VisitId">@bill.Pet</a></th>
+                    <td>@bill.Owner</td>
+                    <td>@PhilippineDateTime.FormatUtc(bill.IssuedAtUtc)</td>
+                    <td class="text-end">@PhilippineMoney.Format(bill.Total)</td>
+                    <td class="text-end">@PhilippineMoney.Format(bill.Balance)</td>
+                    <td><partial name="_StatusBadge" model='@(bill.Balance <= 0 ? ("Settled", "success") : ("Balance due", "warning"))' /></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
 <nav aria-label="Bill pages">
-    @if (page > 1) { <a asp-action="Index" asp-route-page="@(page - 1)">Previous page</a> }
-    @if (Model.Count > 25 && page < 10_000) { <a asp-action="Index" asp-route-page="@(page + 1)">Next page</a> }
+    @if (page > 1) { <a asp-action="Index" asp-route-status="@status" asp-route-page="@(page - 1)">Previous page</a> }
+    @if (Model.Count > TablePagination.PageSize && page < 10_000) { <a asp-action="Index" asp-route-status="@status" asp-route-page="@(page + 1)">Next page</a> }
 </nav>

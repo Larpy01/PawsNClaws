@@ -20,8 +20,11 @@ public sealed class WalkInQueue(LocalDbContext db) : IWalkInQueue
             .OrderBy(x => x.Entry.Status).ThenBy(x => x.Entry.ArrivedAtUtc).ThenBy(x => x.Entry.Id).ToListAsync(token);
         var recent = await rows.Where(x => !x.Entry.IsOpen).OrderByDescending(x => x.Entry.ClosedAtUtc)
             .ThenBy(x => x.Entry.Id).Take(25).ToListAsync(token);
+        var today = DateTime.UtcNow.AddHours(8).Date.AddHours(-8);
+        var served = await db.Set<WalkInEntry>().CountAsync(x =>
+            x.Status == WalkInStatus.CheckedIn && x.ClosedAtUtc >= today && x.ClosedAtUtc < today.AddDays(1), token);
         return new(open.Select(x => ToRow(x.Entry, x.Pet, x.Customer)).ToArray(),
-            recent.Select(x => ToRow(x.Entry, x.Pet, x.Customer)).ToArray());
+            recent.Select(x => ToRow(x.Entry, x.Pet, x.Customer)).ToArray(), served);
     }
 
     public Task<string?> AddAsync(Guid petId, Guid employee, CancellationToken token) => WriteAsync(async () =>

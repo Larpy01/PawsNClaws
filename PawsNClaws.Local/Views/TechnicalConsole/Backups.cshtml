@@ -1,0 +1,91 @@
+@model TechnicalBackups
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Backup & recovery";
+    ViewData["PageDescription"] = "Review backups recorded by SQL Server for the local database.";
+}
+<partial name="_TechnicalFeedback" />
+<div class="module-grid">
+    <section class="module-panel" aria-labelledby="backup-create-title">
+        <h2 id="backup-create-title">Create a backup</h2>
+        <p>Save a full copy of the shop database to the SQL Server backup directory.</p>
+        <form asp-action="CreateBackup" method="post">
+            <button class="btn btn-primary" type="submit">Backup database</button>
+        </form>
+    </section>
+    <section class="module-panel" aria-labelledby="backup-restore-title">
+        <h2 id="backup-restore-title">Restore a version</h2>
+        <p>Restore a selected backup into a separate recovery database so you can review the data before switching over.</p>
+        @if (!Model.Versions.Available)
+        {
+            <p class="mb-0">SQL Server backup versions are unavailable.</p>
+        }
+        else if (Model.Versions.Items.Count == 0)
+        {
+            <p class="mb-0">Create a backup here to add the first restorable version.</p>
+        }
+        else
+        {
+            <form asp-action="RestoreCopy" method="post" data-confirm="Restore the selected backup into a separate recovery database?">
+                <label for="backup-version" class="form-label">Backup version (SQL Server time)</label>
+                <select id="backup-version" name="backupId" class="form-select mb-3" required>
+                    <option value="">Choose a version</option>
+                    @foreach (var version in Model.Versions.Items)
+                    {
+                        <option value="@version.Id">@version.FinishedAt.ToString("MM/dd/yyyy hh:mm:ss tt")</option>
+                    }
+                </select>
+                <button class="btn btn-outline-primary" type="submit">Restore as recovery copy</button>
+            </form>
+        }
+    </section>
+</div>
+@if (!Model.History.Available)
+{
+    <p class="alert alert-warning" role="status">Backup history is unavailable from the current database connection. Check SQL Server and access to its backup history.</p>
+}
+else if (Model.History.Items.Count == 0)
+{
+    <p>No completed backups appear in SQL Server history for this database.</p>
+}
+else
+{
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Database backup history">
+        <table class="table">
+            <caption class="visually-hidden">Latest recorded backups</caption>
+            <thead><tr><th scope="col">Completed (SQL Server time)</th><th scope="col">Backup type</th><th scope="col">Checksums</th><th scope="col">Copy only</th></tr></thead>
+            <tbody>
+            @foreach (var backup in Model.History.Items)
+            {
+                <tr><td>@backup.FinishedAt.ToString("MM/dd/yyyy hh:mm tt")</td><td>@backup.Type</td>
+                    <td>@(backup.WithChecksum ? "Yes" : "No")</td><td>@(backup.CopyOnly ? "Yes" : "No")</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+<section class="module-panel mt-3">
+    <h2>Backup job failures</h2>
+    @if (Model.Job is null)
+    {
+        <p>Set <code>Backups:SqlAgentJobName</code> to show failure history for the shop’s SQL Server Agent backup job.</p>
+    }
+    else if (!Model.Job.Available)
+    {
+        <p>SQL Server Agent history is unavailable from this database connection.</p>
+    }
+    else if (Model.Job.Failures.Count == 0)
+    {
+        <p>No failures returned for the configured job. Check the job name and permissions if history is expected.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (var failure in Model.Job.Failures) { <li>@failure.ToString("MM/dd/yyyy hh:mm tt") (SQL Server time)</li> }
+        </ul>
+    }
+</section>
+<section class="module-panel mt-3">
+    <h2>Recovery</h2>
+    <p>Review backup job failures in the backup scheduler or SQL Server logs. Verify the backup media and perform a trial restore in a separate database before planning a live recovery.</p>
+    <p>Include the shop’s separately stored inventory evidence in its recovery procedure.</p>
+</section>

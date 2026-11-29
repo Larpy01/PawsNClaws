@@ -1,0 +1,29 @@
+@media screen {
+  tr[data-table-page-hidden] { display: none !important; }
+}
+
+.table-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: end;
+  align-items: center;
+  gap: .55rem;
+  margin-block: .75rem 1rem;
+}
+
+.table-pagination button {
+  min-height: 44px;
+  padding: .35rem .85rem;
+  border: 1px solid var(--paws-input, #85776b);
+  border-radius: 999px;
+  background: var(--paws-surface, #fff);
+  color: var(--paws-foreground, #27231f);
+}
+
+.table-pagination button:hover:not(:disabled) { background: var(--paws-accent, #e6eddc); }
+.table-pagination button:disabled { opacity: .55; }
+.table-pagination button:focus-visible { outline: 3px solid var(--paws-focus, #8f3c26); outline-offset: 2px; }
+
+@media print {
+  .table-pagination { display: none; }
+}

@@ -1,0 +1,13 @@
+@model (string Label, string Tone)
+@{
+    var symbol = Model.Tone switch
+    {
+        "success" => "✓",
+        "warning" => "!",
+        "danger" => "!",
+        _ => "●"
+    };
+}
+<span class="status-badge status-badge-@Model.Tone">
+    <span aria-hidden="true">@symbol</span> @Model.Label
+</span>

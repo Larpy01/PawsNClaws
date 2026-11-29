@@ -9,9 +9,9 @@
         }
     </summary>
     <div class="shell-account-menu">
-        <button type="button" data-open-dialog="shell-profile">Profile</button>
-        <button type="button" data-open-dialog="shell-settings">Settings</button>
-        <form asp-controller="@(Model.Account.IsTechnical ? "TechnicalAccount" : "Account")" asp-action="Logout" method="post">
+        <a asp-controller="Profile" asp-action="@(Model.Account.IsTechnical ? "Technical" : "Index")">Profile</a>
+        <a asp-controller="Settings" asp-action="@(Model.Account.IsTechnical ? "Technical" : "Index")">Settings</a>
+        <form asp-controller="@(Model.Account.IsTechnical ? "TechnicalAccount" : "Account")" asp-action="Logout" method="post" data-confirm="Log out of this session?">
             <button type="submit">Log out</button>
         </form>
     </div>

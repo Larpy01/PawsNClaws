@@ -5,9 +5,11 @@
     ViewData["Title"] = "Inventory alerts";
     var canAdjust = InventoryAccess.Has(User, Permissions.InventoryAdjust);
 }
-<h1>Inventory alerts</h1>
-<p><a asp-action="Index">Back to inventory</a></p>
-<p>As of @Model.AsOf.ToString("MMM d, yyyy") (Philippine time)</p>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
+@section PageActions {
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to inventory</a>
+}
+<p>As of @PhilippineDateTime.FormatDate(Model.AsOf) (Philippine time)</p>
 
 <section class="mb-4" aria-labelledby="low-stock">
     <h2 id="low-stock" class="h4">Low stock (@Model.LowStock.Count)</h2>
@@ -18,8 +20,9 @@
     }
     else
     {
-        <div class="table-responsive">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Low stock products">
             <table class="table table-sm">
+                <caption class="visually-hidden">Low stock products</caption>
                 <thead>
                     <tr><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Unit</th>
                         <th scope="col" class="text-end">On hand</th><th scope="col" class="text-end">Usable</th>
@@ -55,7 +58,7 @@
         <h2 id="@group.Id" class="h4">@group.Title (@group.Rows.Count)</h2>
         @if (group.Id == "expiring")
         {
-            <p>Batches on hand that expire today through @Model.ExpiringThrough.ToString("MMM d, yyyy").</p>
+            <p>Batches on hand that expire today through @PhilippineDateTime.FormatDate(Model.ExpiringThrough).</p>
         }
         @if (group.Rows.Count == 0)
         {
@@ -63,8 +66,9 @@
         }
         else
         {
-            <div class="table-responsive">
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Lots nearing expiry or expired">
                 <table class="table table-sm">
+                    <caption class="visually-hidden">Lots nearing expiry or expired</caption>
                     <thead>
                         <tr><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Lot</th>
                             <th scope="col">Expiry date</th><th scope="col">Unit</th>
@@ -75,7 +79,7 @@
                     {
                         <tr>
                             <td>@batch.Sku</td><th scope="row" class="fw-normal">@batch.Name</th><td>@(batch.Lot ?? "—")</td>
-                            <td>@batch.Expiry.ToString("yyyy-MM-dd")</td><td>@batch.Unit</td>
+                            <td>@PhilippineDateTime.FormatDate(batch.Expiry)</td><td>@batch.Unit</td>
                             <td class="text-end">@batch.OnHand.ToString("0.###")</td>
                             <td class="text-end">@batch.Quarantined.ToString("0.###")</td>
                         </tr>

@@ -217,6 +217,10 @@ public sealed class InventoryScreenTests(LocalAppFactory app) : IClassFixture<Lo
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Contains("Inventory operation recorded.", html);
         Assert.Contains("Screen test supplier", html);
+        var ledger = await client.GetStringAsync("/Inventory?section=ledger&ledgerSearch=Screen%20receiving&ledgerMovement=StockIn&ledgerSort=product", ct);
+        Assert.Contains("Screen receiving item</th>", ledger);
+        var filteredLedger = await client.GetStringAsync("/Inventory?section=ledger&ledgerMovement=Sale", ct);
+        Assert.DoesNotContain("Screen receiving item</th>", filteredLedger);
 
         using var adjustment = new FormUrlEncodedContent(new Dictionary<string, string>
         {

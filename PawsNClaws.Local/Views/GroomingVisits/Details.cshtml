@@ -9,7 +9,7 @@
     var cancelledCheckIns = (IReadOnlyList<CancelledGroomingCheckIn>)ViewData["CancelledCheckIns"]!;
     var hasCheckIn = ViewData["CheckIn"] is GroomingCheckInDetails;
 }
-<h1>Grooming visit for @Model.Estimate.Pet</h1>
+@{ ViewData["PageHeading"] = $"Grooming visit for {Model.Estimate.Pet}"; }
 <p>Customer: @Model.Estimate.Owner</p>
 <p>Started @PhilippineDateTime.FormatUtc(Model.StartedAtUtc)</p>
 <p>Price estimate version @Model.EstimateVersion</p>
@@ -79,7 +79,7 @@ else
                 <input type="hidden" name="revision" value="@Model.RevisionToken" />
                 <label for="collectedBy" class="form-label">Who is picking up the pet?</label>
                 <input id="collectedBy" name="collectedBy" class="form-control mb-2" maxlength="150" required />
-                <button class="btn btn-primary">Record pickup</button>
+                <button class="btn btn-primary" data-confirm="Record this pickup and close the grooming visit?">Record pickup</button>
             </form>
         }
     }
@@ -105,7 +105,7 @@ else
                 <label for="reason" class="form-label">Reason for cancelling check-in</label>
                 <textarea id="reason" name="reason" class="form-control mb-3" maxlength="500" required></textarea>
             }
-            <button type="submit" class="btn btn-outline-primary">@(hasCheckIn ? "Cancel check-in and change version" : "Change version")</button>
+        <button type="submit" class="btn btn-outline-primary" data-confirm="@(hasCheckIn ? "Cancel the current check-in and switch to the selected estimate version?" : "Switch this visit to the selected estimate version?")">@(hasCheckIn ? "Cancel check-in and change version" : "Change version")</button>
         </form>
     </details>
 }

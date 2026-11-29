@@ -1,7 +1,7 @@
 @using System.Globalization
 @model NewAppointmentPage
 @{ ViewData["Title"] = "Schedule grooming appointment"; }
-<h1>Schedule an in-shop grooming appointment</h1>
+@{ ViewData["PageHeading"] = "Schedule an in-shop grooming appointment"; }
 <p><strong>@Model.Estimate.Snapshot.Pet</strong> · @Model.Estimate.Snapshot.Owner · Price estimate version @Model.Estimate.Number</p>
 <ul>
 @foreach (var line in Model.Estimate.Snapshot.Lines)

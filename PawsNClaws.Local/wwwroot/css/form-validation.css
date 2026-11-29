@@ -1,0 +1,13 @@
+.inline-field-error {
+  display: block;
+  margin-block: .25rem .35rem;
+  color: var(--paws-error, #a22b20);
+  font-size: .875rem;
+}
+
+.inline-field-error[hidden] { display: none; }
+
+[data-inline-invalid] {
+  outline: 2px solid var(--paws-error, #a22b20);
+  outline-offset: -1px;
+}

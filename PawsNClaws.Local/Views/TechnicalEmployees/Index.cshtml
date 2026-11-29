@@ -1,0 +1,47 @@
+@using PawsNClaws.Application.Features.Employees.DTOs
+@model IReadOnlyList<EmployeeDto>
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Employee directory";
+}
+@section PageActions {
+    <a asp-action="Create" class="btn btn-primary">Add employee</a>
+}
+<partial name="_TechnicalFeedback" />
+<form asp-action="Index" method="get" class="module-form row g-2 align-items-end mb-3">
+    <div class="col-sm">
+        <label class="form-label" for="employee-search">Name or email</label>
+        <input class="form-control" id="employee-search" name="search" type="search" value="@ViewData["Search"]" />
+    </div>
+    <div class="col-sm-auto">
+        <label class="form-label" for="employee-scope">Accounts</label>
+        <select class="form-select" id="employee-scope" name="adminsOnly">
+            <option value="false">All employees</option>
+            <option value="true" selected="@(ViewData["AdminsOnly"] is true)">Business Admins</option>
+        </select>
+    </div>
+    <div class="col-sm-auto"><button class="btn btn-outline-primary" type="submit">Filter</button></div>
+</form>
+@if (Model.Count == 0)
+{
+    <p>No employees match these filters.</p>
+}
+else
+{
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Employee directory">
+        <table class="table align-middle">
+            <caption class="visually-hidden">Employees and administrators</caption>
+            <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th></tr></thead>
+            <tbody>
+            @foreach (var employee in Model)
+            {
+                <tr>
+                    <th scope="row"><a asp-action="Details" asp-route-id="@employee.Id">@employee.FirstName @employee.LastName</a></th>
+                    <td>@employee.Email</td>
+                    <td>@string.Join(", ", employee.Roles)</td>
+                    <td><partial name="_StatusBadge" model='@(employee.IsActive ? ("Active", "success") : ("Inactive", "neutral"))' /></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

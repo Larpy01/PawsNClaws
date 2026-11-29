@@ -1,18 +1,29 @@
 @model PawsNClaws.Application.Features.Reports.TechnicalDashboard
-@{ ViewData["Title"] = "System Administration"; }
-<section class="workspace-page-heading">
-    <div>
-        <h1>System Administration</h1>
-        <p>Account status and recorded employee audit activity.</p>
-    </div>
-</section>
+@{
+    ViewData["Title"] = "System Administration";
+    ViewData["PageHeading"] = ViewData["Title"];
+    ViewData["PageDescription"] = "Account status and recorded employee audit activity.";
+    var total = Model.ActiveAccounts + Model.InactiveAccounts;
+    var auditEvents = Model.Days.Sum(day => day.PrimaryCount);
+    string Share(int count) => total == 0 ? "—" : ((decimal)count / total).ToString("0.00%");
+}
 <div class="workspace-kpis" role="group" aria-label="System administration totals">
-    <article class="workspace-panel"><h2>Total accounts</h2><strong>@((Model.ActiveAccounts + Model.InactiveAccounts).ToString("N0"))</strong></article>
-    <article class="workspace-panel"><h2>Active accounts</h2><strong>@Model.ActiveAccounts.ToString("N0")</strong></article>
-    <article class="workspace-panel"><h2>Inactive accounts</h2><strong>@Model.InactiveAccounts.ToString("N0")</strong></article>
-    <article class="workspace-panel"><h2>Audit events in 7 days</h2><strong>@Model.Days.Sum(day => day.PrimaryCount).ToString("N0")</strong></article>
+    <partial name="_DashboardKpi" model='new DashboardKpi("Total accounts", total.ToString("N0"), $"{Model.ActiveAccounts:N0} active", $"· {Model.InactiveAccounts:N0} inactive")' />
+    <partial name="_DashboardKpi" model='new DashboardKpi("Active accounts", Model.ActiveAccounts.ToString("N0"), Share(Model.ActiveAccounts), "of all accounts")' />
+    <partial name="_DashboardKpi" model='new DashboardKpi("Inactive accounts", Model.InactiveAccounts.ToString("N0"), Share(Model.InactiveAccounts), "of all accounts")' />
+    <partial name="_DashboardKpi" model='DashboardKpi.Compare("Audit events in 7 days", auditEvents.ToString("N0"), auditEvents, Model.PreviousAuditEvents, "vs prior 7 days")' />
 </div>
 <div class="workspace-insights">
     <partial name="_DashboardTrend" model='new DashboardTrend("Employee audit activity", "Recorded events", null, Model.Days)' />
     <partial name="_DashboardMix" model='new DashboardMix("Account status", "Active", "Inactive", Model.ActiveAccounts, Model.InactiveAccounts, "{0:N0}")' />
 </div>
+<section class="workspace-panel workspace-quick">
+    <h2>Administration tools</h2>
+    <div>
+        <a asp-controller="TechnicalEmployees" asp-action="Index" class="btn btn-primary">Employee directory</a>
+        <a asp-controller="TechnicalConsole" asp-action="Audit" class="btn btn-outline-primary">Security &amp; audit</a>
+        <a asp-controller="TechnicalConsole" asp-action="Health" class="btn btn-outline-primary">System health</a>
+        <a asp-controller="TechnicalConsole" asp-action="Backups" class="btn btn-outline-primary">Backup &amp; recovery</a>
+        <a asp-controller="TechnicalConsole" asp-action="Integrations" class="btn btn-outline-primary">Integrations</a>
+    </div>
+</section>

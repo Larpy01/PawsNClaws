@@ -3,23 +3,32 @@
     Layout = null;
 }
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="@WorkspaceAppearance.GetSignInTheme(Context)" data-contrast="standard">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>SuperAdmin sign-in | Paws N' Claws</title>
     <link rel="stylesheet" href="~/css/typography.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/technical-login.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/form-validation.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/appearance.css" media="screen" asp-append-version="true" />
+    <script src="~/js/appearance.js" asp-append-version="true" defer></script>
+    <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
 </head>
-<body>
+<body class="paws-technical-sign-in">
+    <partial name="_SignInThemeToggle" />
     <main>
         <h1>SuperAdmin sign-in</h1>
+        @if (TempData["ProfileSignInMessage"] is string profileMessage)
+        {
+            <p role="status">@profileMessage</p>
+        }
         <form asp-controller="TechnicalAccount" asp-action="Login" method="post">
             <div asp-validation-summary="All" class="errors" role="alert"></div>
             <label asp-for="Email">Email address</label>
-            <input asp-for="Email" autocomplete="username" required />
+            <input asp-for="Email" autocomplete="username" maxlength="256" required />
             <label asp-for="Password"></label>
-            <input asp-for="Password" autocomplete="current-password" required />
+            <input asp-for="Password" autocomplete="current-password" maxlength="256" required />
             <button type="submit">Sign in</button>
         </form>
         <footer><a asp-controller="Account" asp-action="Login">Employee sign-in</a></footer>

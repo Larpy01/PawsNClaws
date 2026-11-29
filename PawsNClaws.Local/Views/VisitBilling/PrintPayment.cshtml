@@ -5,7 +5,7 @@
     var payment = Model.Payment;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="@WorkspaceAppearance.GetTheme(Context)" data-contrast="@WorkspaceAppearance.GetContrast(Context)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -27,10 +27,12 @@
             dl, .reference { break-inside: avoid; }
         }
     </style>
+    <link rel="stylesheet" href="~/css/appearance.css" media="screen" asp-append-version="true" />
+    <script src="~/js/print-page.js" asp-append-version="true" defer></script>
 </head>
-<body>
+<body class="paws-print-preview">
     <nav aria-label="Payment record actions">
-        <button type="button" onclick="window.print()">Print payment record</button>
+        <button type="button" data-print>Print payment record</button>
         <a asp-action="Details" asp-route-visitId="@Model.VisitId">Back to grooming bill</a>
     </nav>
     <main>

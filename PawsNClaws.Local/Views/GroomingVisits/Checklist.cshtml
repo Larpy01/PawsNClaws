@@ -4,7 +4,7 @@
     Layout = null;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="@WorkspaceAppearance.GetTheme(Context)" data-contrast="@WorkspaceAppearance.GetContrast(Context)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -18,9 +18,11 @@
         .box { display: inline-block; width: 1em; height: 1em; border: 1.5px solid; vertical-align: middle; margin-right: .6em; }
         @@media print { nav { display: none; } body { margin: 0; } }
     </style>
+    <link rel="stylesheet" href="~/css/appearance.css" media="screen" asp-append-version="true" />
+    <script src="~/js/print-page.js" asp-append-version="true" defer></script>
 </head>
-<body>
-    <nav><button type="button" onclick="window.print()">Print checklist</button> · <a asp-action="Details" asp-route-id="@Model.Visit.Id">Back to visit</a></nav>
+<body class="paws-print-preview">
+    <nav><button type="button" data-print>Print checklist</button> · <a asp-action="Details" asp-route-id="@Model.Visit.Id">Back to visit</a></nav>
     <h1>Groomer task checklist</h1>
     <p><strong>Name of Pet: @Model.Visit.Estimate.Pet</strong> <br /> 
         Pet Owner: @Model.Visit.Estimate.Owner <br />

@@ -131,6 +131,9 @@
   letter-spacing: -.035em;
 }
 
+.workspace-content .table-responsive { scrollbar-width: none; }
+.workspace-content .table-responsive::-webkit-scrollbar { display: none; }
+
 .workspace-page-heading {
   display: flex;
   flex-wrap: wrap;
@@ -141,6 +144,7 @@
 }
 
 .workspace-page-heading p { margin: 0; color: var(--muted); }
+.workspace-page-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
 .workspace-content .text-muted,
 .workspace-content .form-text { color: var(--muted) !important; }
 .workspace-content .btn-primary {
@@ -210,6 +214,17 @@
 .workspace-kpis h2 { color: var(--muted); font-size: .86rem; }
 .workspace-kpis strong { display: block; color: var(--pine); font-size: clamp(1.35rem, 2.5vw, 1.9rem); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .workspace-kpis small { display: block; color: var(--muted); }
+.workspace-kpi {
+  display: grid;
+  grid-template-rows: minmax(2.25rem, auto) 1fr;
+  align-content: start;
+  gap: .35rem;
+}
+.workspace-kpis .workspace-kpi h2 { margin: 0; line-height: 1.25; }
+.workspace-kpi-figures { min-width: 0; text-align: end; }
+.workspace-kpi-figures strong { line-height: 1.15; }
+.workspace-kpi-figures small { margin-top: .35rem; }
+.workspace-kpi-indicator { font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
 .workspace-chart-period { color: var(--muted); font-size: .83rem; margin: 0 0 .65rem; }
 .workspace-legend { display: flex; gap: 1rem; flex-wrap: wrap; list-style: none; padding: 0; font-size: .85rem; }
 .workspace-swatch { display: inline-block; width: .65rem; height: .65rem; margin-inline-end: .35rem; background: var(--teal); border-radius: 2px; }

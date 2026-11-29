@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Inventory;
 using PawsNClaws.Domain.Enums;
 using PawsNClaws.Infastructure.Identity.Local;
+using PawsNClaws.Local.Models;
 
 namespace PawsNClaws.Local.Controllers;
 
@@ -44,12 +46,16 @@ public sealed class RetailCheckoutController(IRetailCheckout checkout) : Control
     }
 
     [HttpGet("Sales")]
-    public async Task<IActionResult> Sales(int page, CancellationToken token)
+    public async Task<IActionResult> Sales(int page, CancellationToken token, string? search, string? cashier,
+        RetailPaymentMethod? payment, bool? refunded, DateOnly? from, DateOnly? through, string? sort)
     {
-        if (!ModelState.IsValid || page > 10_000) return BadRequest();
+        if (!ModelState.IsValid || page > 10_000 || !PhilippineDateTime.ValidFilterRange(from, through) ||
+            search?.Length > 100 || cashier?.Length > 100) return BadRequest("Review the sale history filters and date range.");
         page = Math.Max(1, page);
         ViewData["Page"] = page;
-        return View(await checkout.ListSalesAsync(User, page, token));
+        var results = await checkout.ListSalesAsync(User, page, token, new(search?.Trim(), payment, refunded,
+            PhilippineDateTime.StartUtc(from), PhilippineDateTime.StartUtc(through?.AddDays(1)), sort, cashier?.Trim()));
+        return View(results);
     }
 
     [HttpPost("{id:guid}/Void")]
@@ -93,7 +99,8 @@ public sealed class RetailCheckoutController(IRetailCheckout checkout) : Control
         ViewData["Lines"] = lines;
         ViewData["Tendered"] = tendered;
         ViewData["OnlinePayment"] = paymentMethod == RetailPaymentMethod.Online;
-        ViewData["OnlinePaymentReference"] = onlinePaymentReference?.Length <= 80 ? onlinePaymentReference : null;
+        ViewData["OnlinePaymentReference"] = onlinePaymentReference?.Length <= InputFormats.PaymentReferenceMaxLength
+            ? onlinePaymentReference : null;
         return View(nameof(Index), await checkout.ProductsAsync(User, token));
     }
 }

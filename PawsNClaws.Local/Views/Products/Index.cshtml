@@ -6,6 +6,8 @@
 
 @{
     ViewData["Title"] = "Products";
+    ViewData["PageHeading"] = "Product Management";
+    ViewData["PageDescription"] = "Manage products available for sale.";
     var canCreate = (await AuthorizationService.AuthorizeAsync(
         User, Permissions.ProductsCreate)).Succeeded;
 
@@ -13,21 +15,14 @@
         User, Permissions.ProductsUpdate)).Succeeded;
 }
 
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-        <h2 class="mb-1">Product Management</h2>
-        <p class="text-muted mb-0">
-            Manage products available for sale.
-        </p>
-    </div>
-
+@section PageActions {
     @if (canCreate)
     {
         <a asp-action="Create" class="btn btn-primary">
             Add Product
         </a>
     }
-</div>
+}
 
 @if (TempData["SuccessMessage"] is string success)
 {
@@ -43,72 +38,73 @@
     </div>
 }
 
-<div class="card shadow-sm">
-    <div class="card-body">
-        <div class="table-responsive">
-            <table class="table table-hover align-middle">
-                <thead>
-                    <tr>
-                        <th>SKU</th>
-                        <th>Product Name</th>
-                        <th>@RetailTax.PriceLabel</th>
-                        <th>Status</th>
-                        <th>Created</th>
-                        <th class="text-end">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model.Products.Count == 0)
-                    {
-                        <tr>
-                            <td colspan="6"
-                                class="text-center text-muted py-4">
-                                No products found.
-                            </td>
-                        </tr>
-                    }
-                    else
-                    {
-                        @foreach (var product in Model.Products)
-                        {
-                            <tr>
-                                <td>@product.SKU</td>
-                                <td>@product.Name</td>
-                                <td>
-                                    ₱@product.Price.ToString("N2")
-                                </td>
-                                <td>
-                                    @if (product.IsActive)
-                                    {
-                                        <span class="badge bg-success">
-                                            Active
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="badge bg-secondary">
-                                            Inactive
-                                        </span>
-                                    }
-                                </td>
-                                <td>
-                                    @product.CreatedAtUtc.ToString("yyyy-MM-dd")
-                                </td>
-                                <td class="text-end">
-                                    @if (canUpdate)
-                                    {
-                                        <a asp-action="Edit"
-                                           asp-route-id="@product.Id"
-                                           class="btn btn-sm btn-outline-primary">
-                                            Edit
-                                        </a>
-                                    }
-                                </td>
-                            </tr>
-                        }
-                    }
-                </tbody>
-            </table>
-        </div>
+<form asp-action="Index" method="get" class="module-form row g-2 align-items-end mb-3">
+    <div class="col-sm">
+        <label class="form-label" for="product-query">Product name or SKU</label>
+        <input class="form-control" type="search" id="product-query" name="query" value="@Model.Query" />
     </div>
+    <div class="col-sm-auto">
+        <label class="form-label" for="product-status">Status</label>
+        <select class="form-select" id="product-status" name="status">
+            <option value="">All statuses</option>
+            <option value="active" selected="@(Model.Status == "active")">Active</option>
+            <option value="inactive" selected="@(Model.Status == "inactive")">Inactive</option>
+        </select>
+    </div>
+    <div class="col-sm-auto"><button class="btn btn-outline-primary">Apply filters</button></div>
+</form>
+<div class="table-responsive" tabindex="0" role="region" aria-label="Products for sale">
+    <table class="table table-hover align-middle">
+        <caption class="visually-hidden">Products for sale</caption>
+        <thead>
+            <tr>
+                <th scope="col">SKU</th>
+                <th scope="col">Product Name</th>
+                <th scope="col" class="text-end">@RetailTax.PriceLabel</th>
+                <th scope="col">Status</th>
+                <th scope="col">Created</th>
+                <th scope="col" class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Products.Count == 0)
+            {
+                <tr>
+                    <td colspan="6"
+                        class="text-center text-muted py-4">
+                        No products found.
+                    </td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var product in Model.Products)
+                {
+                    <tr>
+                        <td>@product.SKU</td>
+                        <th scope="row">@product.Name</th>
+                        <td class="text-end">
+                            @PhilippineMoney.Format(product.Price)
+                        </td>
+                        <td>
+                            <partial name="_StatusBadge" model='@(product.IsActive ? ("Active", "success") : ("Inactive", "neutral"))' />
+                        </td>
+                        <td>
+                            @PhilippineDateTime.FormatDate(DateOnly.FromDateTime(PhilippineDateTime.ToLocal(product.CreatedAtUtc)))
+                        </td>
+                        <td class="text-end">
+                            @if (canUpdate)
+                            {
+                                <a asp-action="Edit"
+                                   asp-route-id="@product.Id"
+                                   class="btn btn-sm btn-outline-primary">
+                                    Edit
+                                </a>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
 </div>

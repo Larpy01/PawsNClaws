@@ -1,0 +1,70 @@
+@using PawsNClaws.Application.Features.Payroll
+@using PawsNClaws.Domain.Entities
+@using PawsNClaws.Infastructure.Identity.Local
+@model PayrollDetails
+@{
+    var entry = Model.Entry;
+    var admin = User.IsInRole(LocalRoles.Admin);
+    ViewData["Title"] = ViewData["PageHeading"] = $"Payroll for {entry.EmployeeName}";
+    ViewData["PageDescription"] = $"{entry.Month:MMMM yyyy} · Cutoff {entry.Cutoff} · {entry.Status}";
+}
+@section PageActions {
+    @if (entry.Status is PayrollStatus.Approved or PayrollStatus.Paid)
+    {
+        <a asp-action="Payslip" asp-route-id="@entry.Id" class="btn btn-primary">Download payslip PDF</a>
+    }
+    @if (!admin && entry.Status is PayrollStatus.Pending or PayrollStatus.Returned)
+    {
+        <a asp-action="Form" asp-route-id="@entry.Id" class="btn btn-primary">Revise request</a>
+    }
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to payroll</a>
+}
+@if (TempData["PayrollSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
+@if (TempData["PayrollError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
+@if (!string.IsNullOrWhiteSpace(entry.ReviewNote))
+{
+    <p class="alert alert-info"><strong>Admin note:</strong> @entry.ReviewNote</p>
+}
+<section class="module-panel">
+    <h2>Cutoff calculation</h2>
+    <partial name="_PayrollAmounts" model="Model.Snapshot" />
+    @if (entry.PaidAtUtc is { } paid)
+    {
+        <p>Payment recorded @PhilippineDateTime.FormatUtc(paid). Reference: @entry.PaymentReference</p>
+    }
+</section>
+@if (admin && entry.Status == PayrollStatus.Pending)
+{
+    <div class="module-grid">
+        <section class="module-panel">
+            <h2>Approve payroll</h2>
+            <form asp-action="Review" asp-route-id="@entry.Id" method="post"
+                  data-confirm="Approve this payroll and confirm that deductions and any tax adjustments have supporting records?">
+                <input type="hidden" name="revision" value="@entry.Revision" />
+                <input type="hidden" name="approve" value="true" />
+                <button type="submit" class="btn btn-primary">Approve payroll</button>
+            </form>
+        </section>
+        <section class="module-panel">
+            <h2>Return for correction</h2>
+            <form asp-action="Review" asp-route-id="@entry.Id" method="post" data-confirm="Return this request to its Manager?">
+                <input type="hidden" name="revision" value="@entry.Revision" />
+                <input type="hidden" name="approve" value="false" />
+                <label class="form-label" for="payroll-return-note">What needs to be corrected?</label>
+                <textarea id="payroll-return-note" name="note" class="form-control mb-3" maxlength="500" required></textarea>
+                <button type="submit" class="btn btn-outline-danger">Return request</button>
+            </form>
+        </section>
+    </div>
+}
+else if (admin && entry.Status == PayrollStatus.Approved)
+{
+    <section class="module-panel module-form">
+        <h2>Record payroll payment</h2>
+        <p>Mark payroll paid after the employee has received payment. A six-digit reference will appear on this record.</p>
+        <form asp-action="Paid" asp-route-id="@entry.Id" method="post" data-confirm="Confirm that the employee has received payment and mark this payroll paid?">
+            <input type="hidden" name="revision" value="@entry.Revision" />
+            <button type="submit" class="btn btn-outline-primary">Mark paid</button>
+        </form>
+    </section>
+}

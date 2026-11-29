@@ -5,23 +5,35 @@
     var estimate = visit.Estimate;
 }
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="@WorkspaceAppearance.GetTheme(Context)" data-contrast="@WorkspaceAppearance.GetContrast(Context)">
 <head>
 <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
 <link rel="stylesheet" href="~/css/typography.css" asp-append-version="true" />
+<link rel="stylesheet" href="~/css/table-pagination.css" asp-append-version="true" />
 <title>Job order · @estimate.Pet</title>
 <style>
 body { font-size: 1rem; line-height: 1.5; max-width: 48rem; margin: 2rem auto; padding: 0 1rem; }
 table { width: 100%; border-collapse: collapse; } td,th { text-align: left; padding: .5rem; border-bottom: 1px solid #bbb; }
-tr { break-inside: avoid; } @@media print { nav { display: none; } body { margin: 0; } }
+.job-order-table { overflow-x: auto; scrollbar-width: none; }
+.job-order-table::-webkit-scrollbar { display: none; }
+.job-order-table caption { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+tr { break-inside: avoid; }
+@@media print { nav { display: none; } body { margin: 0; } .job-order-table { overflow: visible; } }
 </style>
-</head><body>
-<nav><button type="button" onclick="window.print()">Print job order</button> · <a asp-action="Details" asp-route-id="@visit.Id">Back to visit</a></nav>
+<link rel="stylesheet" href="~/css/appearance.css" media="screen" asp-append-version="true" />
+<script src="~/js/print-page.js" asp-append-version="true" defer></script>
+<script src="~/js/table-pagination.js" asp-append-version="true" data-page-size="@TablePagination.PageSize" defer></script>
+</head><body class="paws-print-preview">
+<nav><button type="button" data-print>Print job order</button> · <a asp-action="Details" asp-route-id="@visit.Id">Back to visit</a></nav>
 <h1>Grooming job order</h1>
 <p>Paws N’ Claws · @PhilippineDateTime.FormatUtc(visit.StartedAtUtc)<br />Price estimate version @visit.EstimateVersion</p>
 <h2>@estimate.Pet</h2>
 <p>@estimate.Owner<br />Phone: @(Model.Phone ?? "None recorded")<br />Address: @(Model.Address ?? "None recorded")</p>
-<table><thead><tr><th>Service or package</th><th>Quantity</th><th>Amount</th></tr></thead><tbody>
+<div class="job-order-table" tabindex="0" role="region" aria-label="Job order line items">
+<table>
+<caption>Job order line items</caption>
+<thead><tr><th scope="col">Service or package</th><th scope="col">Quantity</th><th scope="col">Amount</th></tr></thead>
+<tbody>
 @foreach (var line in estimate.Lines)
 {
     <tr><td>@line.Name
@@ -29,6 +41,7 @@ tr { break-inside: avoid; } @@media print { nav { display: none; } body { margin
     </td><td>1</td><td>₱@line.Amount.ToString("N2")</td></tr>
 }
 </tbody></table>
+</div>
 @if (estimate.OverrideTotal.HasValue) { <p>Custom total reason: @estimate.OverrideReason</p> }
 <p><strong>Estimated total: ₱@estimate.Total.ToString("N2")</strong></p>
 <p>Owner’s grooming instructions: @(Model.Instructions ?? "None recorded")</p>

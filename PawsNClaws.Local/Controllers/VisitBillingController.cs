@@ -13,12 +13,13 @@ namespace PawsNClaws.Local.Controllers;
 public sealed class VisitBillingController(IVisitBilling billing) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(int page, CancellationToken token)
+    public async Task<IActionResult> Index(int page, CancellationToken token, string? status = null)
     {
         if (!ModelState.IsValid || page > 10_000) return BadRequest();
         page = Math.Max(1, page);
         ViewData["Page"] = page;
-        return View(await billing.ListAsync(page, token));
+        ViewData["BillStatus"] = status;
+        return View(await billing.ListAsync(page, token, status switch { "unpaid" => false, "settled" => true, _ => null }));
     }
 
     [HttpGet("{visitId:guid}")]

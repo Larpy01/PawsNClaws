@@ -1,66 +1,128 @@
 @using Microsoft.AspNetCore.Authorization
 @using PawsNClaws.Application.Features.Inventory
+@using PawsNClaws.Infastructure.Features.Inventory
 @using PawsNClaws.Infastructure.Identity.Local
 @inject IAuthorizationService AuthorizationService
 @model CashDrawerBoard
 @{
     ViewData["Title"] = "Cash drawer";
+    ViewData["PageHeading"] = ViewData["Title"];
     var canRecord = (await AuthorizationService.AuthorizeAsync(User, Permissions.PosCreateSale)).Succeeded;
 }
-<h1>Cash drawer</h1>
 @if (TempData["CashDrawerError"] is string error) { <p role="alert" class="alert alert-danger">@error</p> }
 @if (TempData["CashDrawerSuccess"] is string success) { <p role="status" class="alert alert-success">@success</p> }
 @if (Model.Active is { } active)
 {
-    <p>Open since @PhilippineDateTime.FormatUtc(active.OpenedAtUtc) · <a asp-action="Details" asp-route-id="@active.Id">View shift activity</a></p>
-    <p>Opening cash ₱@active.OpeningCash.ToString("N2") · Expected cash ₱@Model.Expected.ToString("N2")</p>
+    <section class="module-panel cash-shift-summary" aria-labelledby="cash-shift-summary">
+        <div>
+            <h2 id="cash-shift-summary">Current shift</h2>
+            <p><partial name="_StatusBadge" model='("Open", "success")' /> Since @PhilippineDateTime.FormatUtc(active.OpenedAtUtc)</p>
+            <a asp-action="Details" asp-route-id="@active.Id">View shift activity</a>
+        </div>
+        <dl class="cash-shift-totals">
+            <div><dt>Opening cash</dt><dd>@PhilippineMoney.Format(active.OpeningCash)</dd></div>
+            <div><dt>Expected cash</dt><dd>@PhilippineMoney.Format(Model.Expected)</dd></div>
+        </dl>
+    </section>
     @if (canRecord)
     {
-        <details class="mb-3">
-            <summary>Record cash added or removed</summary>
-            <form asp-action="Movement" method="post" class="mt-2">
-                <input type="hidden" name="shiftId" value="@active.Id" />
-                <input type="hidden" name="operationId" value="@Guid.NewGuid()" />
-                <label class="d-block mb-2">Amount (₱)
-                    <input type="number" name="amount" step="0.01" class="form-control" required aria-describedby="cash-direction" />
-                </label>
-                <p class="form-text" id="cash-direction">Use a positive amount for cash added and a minus sign for cash removed.</p>
-                <label class="d-block mb-2">Reason <input name="reason" class="form-control" maxlength="500" required /></label>
-                <button class="btn btn-primary">Record cash movement</button>
-            </form>
-        </details>
-        <details class="mb-3">
-            <summary>Close cash shift</summary>
-            <form asp-action="Close" method="post" class="mt-2">
-                <input type="hidden" name="shiftId" value="@active.Id" />
-                <label class="d-block mb-2">Counted cash (₱)
-                    <input type="number" name="countedCash" min="0" step="0.01" class="form-control" required />
-                </label>
-                <button class="btn btn-primary">Confirm count and close</button>
-            </form>
-        </details>
+        <div class="module-grid">
+            <section class="module-panel" aria-labelledby="cash-movement-heading">
+                <h2 id="cash-movement-heading">Record a cash movement</h2>
+                <form asp-action="Movement" method="post" class="module-form">
+                    <input type="hidden" name="shiftId" value="@active.Id" />
+                    <input type="hidden" name="operationId" value="@Guid.NewGuid()" />
+                    <fieldset class="mb-3">
+                        <legend class="form-label">Direction</legend>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" id="cash-in" type="radio" name="direction" value="in" required />
+                            <label class="form-check-label" for="cash-in">Cash in</label>
+                        </div>
+                        <div class="form-check form-check-inline">
+                            <input class="form-check-input" id="cash-out" type="radio" name="direction" value="out" required />
+                            <label class="form-check-label" for="cash-out">Cash out</label>
+                        </div>
+                    </fieldset>
+                    <label class="d-block mb-3">Amount (₱)
+                        <input type="number" name="amount" min="0.01" step="0.01" class="form-control money-input" required />
+                    </label>
+                    <label class="d-block mb-3">Reason <input name="reason" class="form-control" maxlength="500" required /></label>
+                    <button class="btn btn-primary">Record cash movement</button>
+                </form>
+            </section>
+            <section class="module-panel" aria-labelledby="cash-close-heading">
+                <h2 id="cash-close-heading">Close cash shift</h2>
+                <p>Count the physical cash in the drawer before closing.</p>
+                <form asp-action="Close" method="post" class="module-form" data-confirm="Close this cash shift using the counted amount you entered?">
+                    <input type="hidden" name="shiftId" value="@active.Id" />
+                    <label class="d-block mb-2">Counted cash (₱)
+                        <input type="number" name="countedCash" min="0" step="0.01" class="form-control money-input" required />
+                    </label>
+                    <button class="btn btn-outline-primary">Confirm count and close</button>
+                </form>
+            </section>
+        </div>
     }
 }
 else
 {
-    <p>No cash shift is open.</p>
-    @if (canRecord)
-    {
-        <form asp-action="Open" method="post" class="mb-4">
-            <label class="d-block mb-2">Opening cash (₱)
-                <input type="number" name="openingCash" min="0" step="0.01" class="form-control" required />
-            </label>
-            <button class="btn btn-primary">Open cash shift</button>
-        </form>
-    }
+    <section class="module-panel" aria-labelledby="cash-closed-heading">
+        <h2 id="cash-closed-heading">No cash shift is open</h2>
+        @if (canRecord)
+        {
+            <form asp-action="Open" method="post" class="module-form">
+                <label class="d-block mb-2">Opening cash (₱)
+                    <input type="number" name="openingCash" min="0" step="0.01" class="form-control money-input" required />
+                </label>
+                <button class="btn btn-primary">Open cash shift</button>
+            </form>
+        }
+    </section>
 }
-<h2 class="h5">Recent closed shifts</h2>
-@if (Model.Recent.Count == 0) { <p>No closed shifts yet.</p> }
-<ul>
-@foreach (var shift in Model.Recent)
+@if (CashDrawer.CanViewClosedShifts(User))
 {
-    var variance = shift.CountedCash.GetValueOrDefault() - shift.ExpectedAtClose.GetValueOrDefault();
-    <li><a asp-action="Details" asp-route-id="@shift.Id">Shift opened @PhilippineDateTime.FormatUtc(shift.OpenedAtUtc)</a>
-        · @(variance == 0 ? "Balanced" : variance < 0 ? $"Short ₱{-variance:N2}" : $"Over ₱{variance:N2}")</li>
+    <section class="module-panel" aria-labelledby="closed-shifts-heading">
+        <h2 id="closed-shifts-heading">Recent closed shifts</h2>
+        @if (Model.Recent.Count == 0)
+        {
+            <p class="mb-0">Closed shifts appear here after the drawer is counted and closed.</p>
+        }
+        else
+        {
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Recent closed shifts">
+                <table class="table align-middle">
+                    <caption class="visually-hidden">Recent closed cash shifts, latest first</caption>
+                    <thead>
+                        <tr>
+                            <th scope="col">Opened</th>
+                            <th scope="col">Closed</th>
+                            <th scope="col" class="text-end">Counted cash</th>
+                            <th scope="col" class="text-end">Expected cash</th>
+                            <th scope="col">Variance</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var shift in Model.Recent)
+                    {
+                        var variance = shift.CountedCash - shift.ExpectedAtClose;
+                        var status = variance switch
+                        {
+                            0 => ("Balanced", "success"),
+                            < 0 => ($"Short {PhilippineMoney.Format(-variance.Value)}", "danger"),
+                            > 0 => ($"Over {PhilippineMoney.Format(variance.Value)}", "warning"),
+                            _ => ("Unavailable", "neutral")
+                        };
+                        <tr>
+                            <th scope="row"><a asp-action="Details" asp-route-id="@shift.Id">@PhilippineDateTime.FormatUtc(shift.OpenedAtUtc)</a></th>
+                            <td>@(shift.ClosedAtUtc is { } closed ? PhilippineDateTime.FormatUtc(closed) : "—")</td>
+                            <td class="text-end">@(shift.CountedCash is { } counted ? PhilippineMoney.Format(counted) : "—")</td>
+                            <td class="text-end">@(shift.ExpectedAtClose is { } expected ? PhilippineMoney.Format(expected) : "—")</td>
+                            <td><partial name="_StatusBadge" model="status" /></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
 }
-</ul>

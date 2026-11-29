@@ -54,18 +54,17 @@
 }
 <aside class="shell-sidebar" id="workspace-sidebar" aria-label="Workspace navigation">
     <div class="shell-sidebar-heading">
-        <span class="shell-brand-icon"><partial name="_WorkspaceIcon" model='"command"' /></span>
+        <span class="shell-brand-icon" aria-hidden="true"><span>P</span></span>
         <span class="shell-expanded shell-brand-name">Paws N’ Claws</span>
-        <button class="shell-button shell-expanded shell-collapse" type="button" data-sidebar-toggle
-                aria-controls="workspace-sidebar" aria-label="Collapse sidebar">
-            <partial name="_WorkspaceIcon" model='"panel"' />
+        <button class="shell-button shell-overlay-close" type="button" data-sidebar-close aria-label="Close navigation">
+            <partial name="_WorkspaceIcon" model='"close"' />
         </button>
     </div>
     @if (quickLinks.Count > 0)
     {
         <div class="shell-create-wrap">
             <button class="shell-nav-row shell-create" type="button" data-open-dialog="shell-create-dialog"
-                    aria-label="Create" data-tip="Create"><partial name="_WorkspaceIcon" model='"plus"' />
+                    aria-label="Create"><partial name="_WorkspaceIcon" model='"plus"' />
                 <span class="shell-expanded">Create</span>
             </button>
         </div>
@@ -83,7 +82,7 @@
                             @if (entry.Links.Count == 1)
                             {
                                 var item = entry.Links[0];
-                                <a class="shell-nav-row" aria-label="@item.Link.Label" data-tip="@item.Link.Label"
+                                <a class="shell-nav-row" aria-label="@item.Link.Label"
                                    aria-current="@(active ? Exact(item.Link) ? "page" : "location" : null)" href="@item.Href">
                                     <partial name="_WorkspaceIcon" model="entry.Item.Icon" /><span class="shell-expanded">@item.Link.Label</span>
                                 </a>
@@ -91,7 +90,7 @@
                             else
                             {
                                 <details class="shell-submenu @(active ? "has-current" : null)" name="workspace-section" open="@(active ? "open" : null)">
-                                    <summary class="shell-nav-row" aria-label="@entry.Item.Label" data-tip="@entry.Item.Label">
+                                    <summary class="shell-nav-row" aria-label="@entry.Item.Label">
                                         <partial name="_WorkspaceIcon" model="entry.Item.Icon" /><span class="shell-expanded">@entry.Item.Label</span>
                                         <span class="shell-expanded shell-sub-chevron"><partial name="_WorkspaceIcon" model='"chevron"' /></span>
                                     </summary>
@@ -113,7 +112,7 @@
         @if (!technical)
         {
             <a class="shell-nav-row" asp-controller="Home" asp-action="Privacy" target="_blank" rel="noopener"
-               aria-label="Privacy (opens in a new tab)" data-tip="Privacy">
+               aria-label="Privacy (opens in a new tab)">
                 <partial name="_WorkspaceIcon" model='"external"' /><span class="shell-expanded">Privacy</span>
             </a>
         }
@@ -127,23 +126,16 @@
             <partial name="_WorkspaceIcon" model='"panel"' />
         </button>
         <span class="shell-divider" aria-hidden="true"></span>
-        <button class="shell-search" type="button" data-open-dialog="shell-command" aria-label="Search navigation" aria-keyshortcuts="Control+J Meta+J">
-            <partial name="_WorkspaceIcon" model='"search"' /><span>Search</span><kbd>⌘ J</kbd>
+        <button class="shell-search" type="button" data-open-dialog="shell-command" aria-label="Search workspace" aria-keyshortcuts="Control+J Meta+J">
+            <partial name="_WorkspaceIcon" model='"search"' /><span>Search</span>
         </button>
     </div>
     <div class="shell-header-side">
-        <button class="shell-button shell-secondary" type="button" data-open-dialog="shell-settings" aria-label="Theme and sidebar settings" title="Settings">
-            <partial name="_WorkspaceIcon" model='"settings"' />
-        </button>
-        <button class="shell-button shell-secondary" type="button" data-theme-toggle aria-label="Toggle light and dark mode" title="Toggle light and dark mode">
-            <span data-show-light><partial name="_WorkspaceIcon" model='"sun"' /></span>
-            <span data-show-dark><partial name="_WorkspaceIcon" model='"moon"' /></span>
-        </button>
         <partial name="_WorkspaceAccountMenu" model='(account, "header")' />
     </div>
 </header>
-<dialog class="shell-dialog shell-command" id="shell-command" aria-labelledby="shell-command-title">
-    <div class="shell-dialog-heading"><h2 id="shell-command-title">Search navigation</h2><button type="button" class="shell-button" data-close-dialog aria-label="Close search"><partial name="_WorkspaceIcon" model='"close"' /></button></div>
+<dialog class="shell-dialog shell-command" id="shell-command" aria-labelledby="shell-command-title" data-record-search="@Url.Action("Search", "WorkspaceSearch")">
+    <div class="shell-dialog-heading"><h2 id="shell-command-title">Search workspace</h2><button type="button" class="shell-button" data-close-dialog aria-label="Close search"><partial name="_WorkspaceIcon" model='"close"' /></button></div>
     <input class="shell-input" type="search" placeholder="Search pages…" aria-label="Search pages" autocomplete="off" data-command-input autofocus />
     <ul class="shell-dialog-list" data-command-results>
         @foreach (var item in allLinks)
@@ -151,20 +143,7 @@
             <li><a href="@item.Href">@item.Link.Label</a></li>
         }
     </ul>
-    <p data-command-empty hidden>No matching pages.</p>
-</dialog>
-<dialog class="shell-dialog shell-settings" id="shell-settings" aria-labelledby="shell-settings-title">
-    <div class="shell-dialog-heading"><h2 id="shell-settings-title">Appearance</h2><button type="button" class="shell-button" data-close-dialog aria-label="Close settings"><partial name="_WorkspaceIcon" model='"close"' /></button></div>
-    <fieldset><legend>Sidebar and header theme</legend><label><input type="radio" name="shell-theme" value="light" /> Light</label>
-        <label><input type="radio" name="shell-theme" value="dark" /> Dark</label></fieldset>
-    <fieldset><legend>Sidebar</legend><label><input type="radio" name="shell-sidebar-style" value="false" /> Icon rail</label>
-        <label><input type="radio" name="shell-sidebar-style" value="true" /> Expanded</label></fieldset>
-</dialog>
-<dialog class="shell-dialog" id="shell-profile" aria-labelledby="shell-profile-title">
-    <div class="shell-dialog-heading"><h2 id="shell-profile-title">Profile</h2><button type="button" class="shell-button" data-close-dialog aria-label="Close profile"><partial name="_WorkspaceIcon" model='"close"' /></button></div>
-    <p><strong>@account.Name</strong></p>
-    @if (account.Email.Length > 0) { <p>@account.Email</p> }
-    <p>@string.Join(", ", User.FindAll(ClaimTypes.Role).Select(claim => claim.Value).Distinct())</p>
+    <ul class="shell-dialog-list" data-record-results aria-label="Matching records" hidden></ul><p data-command-empty role="status" class="mb-0"></p>
 </dialog>
 @if (quickLinks.Count > 0)
 {

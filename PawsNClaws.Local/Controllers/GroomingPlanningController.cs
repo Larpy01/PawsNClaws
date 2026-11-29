@@ -37,7 +37,7 @@ public sealed class GroomingPlanningController(IGroomingPlanning planning, IGroo
         {
             var result = await planning.SavePackageAsync(id, form, token);
             if (result.Error is null)
-                return Complete(result);
+                return Complete(result, "packages");
             ModelState.AddModelError(string.Empty, result.Error);
         }
         return await PackageEditor(form, token);
@@ -65,7 +65,7 @@ public sealed class GroomingPlanningController(IGroomingPlanning planning, IGroo
         {
             var result = await planning.SavePriceAsync(id, form, token);
             if (result.Error is null)
-                return Complete(result);
+                return Complete(result, "prices");
             ModelState.AddModelError(string.Empty, result.Error);
         }
         return await PriceEditor(form, token);
@@ -93,7 +93,7 @@ public sealed class GroomingPlanningController(IGroomingPlanning planning, IGroo
         {
             var result = await planning.SaveRecipeAsync(id, form, token);
             if (result.Error is null)
-                return Complete(result);
+                return Complete(result, "supplies");
             ModelState.AddModelError(string.Empty, result.Error);
         }
         return await RecipeEditor(form, token);
@@ -155,7 +155,7 @@ public sealed class GroomingPlanningController(IGroomingPlanning planning, IGroo
             if (result.Id.HasValue)
                 return RedirectToAction(nameof(History), new { id = result.Id });
             if (result.Error is null)
-                return Complete(result);
+                return Complete(result, "estimates");
             ModelState.AddModelError(string.Empty, result.Error);
         }
         return await QuoteEditor(form, token);
@@ -169,12 +169,12 @@ public sealed class GroomingPlanningController(IGroomingPlanning planning, IGroo
         return View("Estimate", form);
     }
 
-    private IActionResult Complete(PlanningResult result)
+    private IActionResult Complete(PlanningResult result, string section)
     {
         if (result.Missing)
             return NotFound();
         if (result.Conflict)
             return Conflict("The record changed or was already saved. Reopen the grooming workspace before retrying.");
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { section });
     }
 }

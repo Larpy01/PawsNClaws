@@ -1,0 +1,25 @@
+@using PawsNClaws.Application.Features.Payroll
+@model PayrollPremiumWork
+<fieldset class="border rounded p-3 mb-3" data-premium-row>
+    <legend class="float-none w-auto px-1 fs-6">Work date</legend>
+    <div class="module-grid">
+        <div>
+            <label asp-for="Date" class="form-label"></label>
+            <input asp-for="Date" asp-format="{0:yyyy-MM-dd}" type="date" class="form-control" required />
+            <span asp-validation-for="Date" class="text-danger"></span>
+        </div>
+        <div>
+            <label asp-for="DayType" class="form-label"></label>
+            <select asp-for="DayType" asp-items="Html.GetEnumSelectList<PayrollPremiumDay>()" class="form-select" required>
+                <option value="">Choose a day type</option>
+            </select>
+            <span asp-validation-for="DayType" class="text-danger"></span>
+        </div>
+        <div>
+            <label asp-for="Hours" class="form-label"></label>
+            <input asp-for="Hours" type="number" min="0.01" max="24" step="0.01" class="form-control" required />
+            <span asp-validation-for="Hours" class="text-danger"></span>
+        </div>
+    </div>
+    <button type="button" class="btn btn-outline-secondary mt-2" data-remove-premium>Remove work date</button>
+</fieldset>

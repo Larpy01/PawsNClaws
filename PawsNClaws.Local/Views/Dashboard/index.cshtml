@@ -2,24 +2,26 @@
 @using Microsoft.AspNetCore.Authorization
 @using PawsNClaws.Infastructure.Identity.Local
 @inject IAuthorizationService AuthorizationService
-@{ ViewData["Title"] = "Employee Dashboard"; }
-<section class="workspace-page-heading">
-    <div>
-        <h1>@(Model.Operations is null ? "My workspace" : "Shop overview")</h1>
-        <p>Welcome, @Model.EmployeeName.</p>
-    </div>
+@{
+    ViewData["Title"] = "Employee Dashboard";
+    ViewData["PageHeading"] = Model.Operations is null ? "My workspace" : "Shop overview";
+    ViewData["PageDescription"] = $"Welcome, {Model.EmployeeName}.";
+}
+@section PageActions {
     @if (Model.Operations is not null)
     {
         <a asp-controller="OperationsReports" asp-action="Index" class="btn btn-outline-primary">Operations reports</a>
     }
-</section>
+}
 @if (Model.Operations is { } operations)
 {
+    var yesterday = operations.Days.Reverse().Skip(1).FirstOrDefault();
+    var sales = operations.CashSales + operations.OnlineSales;
     <div class="workspace-kpis" role="group" aria-label="Shop summary">
-        <article class="workspace-panel"><h2>Appointments today</h2><strong>@operations.TodayAppointments.ToString("N0")</strong></article>
-        <article class="workspace-panel"><h2>Pickups today</h2><strong>@operations.TodayPickups.ToString("N0")</strong></article>
-        <article class="workspace-panel"><h2>Walk-ins waiting today</h2><strong>@operations.OpenWalkIns.ToString("N0")</strong></article>
-        <article class="workspace-panel"><h2>Gross retail sales</h2><strong>₱@((operations.CashSales + operations.OnlineSales).ToString("N2"))</strong><small>Last 7 days</small></article>
+        <partial name="_DashboardKpi" model='DashboardKpi.Compare("Appointments today", operations.TodayAppointments.ToString("N0"), operations.TodayAppointments, yesterday?.PrimaryCount ?? 0, "vs yesterday")' />
+        <partial name="_DashboardKpi" model='DashboardKpi.Compare("Pickups today", operations.TodayPickups.ToString("N0"), operations.TodayPickups, yesterday?.SecondaryCount ?? 0, "vs yesterday")' />
+        <partial name="_DashboardKpi" model='DashboardKpi.Compare("Walk-ins waiting today", operations.OpenWalkIns.ToString("N0"), operations.OpenWalkIns, operations.PreviousWalkIns, "vs this time yesterday")' />
+        <partial name="_DashboardKpi" model='DashboardKpi.Compare("Gross retail sales · 7 days", PhilippineMoney.Format(sales), sales, operations.PreviousGrossSales, "vs prior 7 days")' />
     </div>
     <div class="workspace-insights">
         <partial name="_DashboardTrend" model='new DashboardTrend("Grooming activity", "Appointments", "Pickups", operations.Days)' />

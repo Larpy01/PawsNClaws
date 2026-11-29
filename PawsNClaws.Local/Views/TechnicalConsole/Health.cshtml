@@ -1,0 +1,17 @@
+@model TechnicalHealth
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "System health";
+}
+<section class="module-panel">
+    <h2>Local system</h2>
+    <dl class="module-metrics">
+        <div><dt>Database</dt><dd>@(Model.DatabaseConnected ? "Connected" : "Unavailable")</dd></div>
+        <div><dt>App version</dt><dd>@Model.Version</dd></div>
+        <div><dt>Available app storage</dt><dd>@(Model.AvailableStorage is long bytes ? $"{bytes / 1073741824m:N1} GiB" : "Unavailable")</dd></div>
+        <div><dt>Latest recorded database backup</dt><dd>@(Model.LatestBackup?.ToString("MM/dd/yyyy hh:mm tt") ?? "Unavailable")</dd></div>
+    </dl>
+</section>
+<div class="workspace-page-actions">
+    <a asp-action="Backups" class="btn btn-outline-primary">Backup history</a>
+    <a asp-action="Integrations" class="btn btn-outline-primary">Integration status</a>
+</div>

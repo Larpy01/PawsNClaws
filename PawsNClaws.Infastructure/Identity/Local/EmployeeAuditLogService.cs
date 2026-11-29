@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Employees.DTOs;
 using PawsNClaws.Application.Features.Employees.Interfaces;
 using PawsNClaws.Infastructure.Persistence.Local;
@@ -15,16 +16,37 @@ public sealed class EmployeeAuditLogService
         _db = db;
     }
 
-    public async Task<EmployeeAuditLogPageDto> GetPageAsync(
+    public Task<EmployeeAuditLogPageDto> GetPageAsync(
         int page,
         int pageSize,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        ReadPageAsync(page, pageSize, false, null, null, null, null, cancellationToken);
+
+    public Task<EmployeeAuditLogPageDto> GetSystemPageAsync(int page, Guid? account, string? action,
+        DateTime? fromUtc, DateTime? untilUtc, CancellationToken token) =>
+        ReadPageAsync(page, TablePagination.PageSize, true, account, action, fromUtc, untilUtc, token);
+
+    private async Task<EmployeeAuditLogPageDto> ReadPageAsync(int page, int pageSize, bool system,
+        Guid? account, string? action, DateTime? fromUtc, DateTime? untilUtc, CancellationToken cancellationToken)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var query = _db.EmployeeAuditLogs
             .AsNoTracking();
+        if (!system)
+        {
+            var technicalUsers = from membership in _db.UserRoles
+                                 join role in _db.Roles on membership.RoleId equals role.Id
+                                 where role.Name == LocalRoles.SuperAdmin
+                                 select membership.UserId;
+            query = query.Where(log => !log.Action.StartsWith("Security.") &&
+                !technicalUsers.Contains(log.ActorUserId) && !technicalUsers.Contains(log.TargetUserId));
+        }
+        if (account.HasValue) query = query.Where(log => log.ActorUserId == account || log.TargetUserId == account);
+        if (!string.IsNullOrEmpty(action)) query = query.Where(log => log.Action == action);
+        if (fromUtc.HasValue) query = query.Where(log => log.CreatedAtUtc >= fromUtc);
+        if (untilUtc.HasValue) query = query.Where(log => log.CreatedAtUtc < untilUtc);
 
         var totalCount = await query.CountAsync(cancellationToken);
 
@@ -55,8 +77,18 @@ public sealed class EmployeeAuditLogService
                 x.CreatedAtUtc))
             .ToListAsync(cancellationToken);
 
+        var userIds = items.SelectMany(item => new[] { item.ActorUserId, item.TargetUserId }).Distinct().ToArray();
+        var users = await _db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id))
+            .Select(user => new { user.Id, user.FirstName, user.LastName })
+            .ToDictionaryAsync(user => user.Id, user => (user.FirstName + " " + user.LastName).Trim(), cancellationToken);
+        string? NameFor(Guid id) => users.TryGetValue(id, out var name) && name.Length > 0 ? name : null;
+
         return new EmployeeAuditLogPageDto(
-            items,
+            items.Select(item => item with
+            {
+                ActorName = NameFor(item.ActorUserId),
+                TargetName = NameFor(item.TargetUserId)
+            }).ToArray(),
             page,
             pageSize,
             totalCount);

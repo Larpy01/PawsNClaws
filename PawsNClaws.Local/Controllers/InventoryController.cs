@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PawsNClaws.Application.Features.Inventory;
+using PawsNClaws.Domain.Enums;
 using PawsNClaws.Infastructure.Identity.Local;
+using PawsNClaws.Local.Models;
 using PawsNClaws.Local.Models.Inventory;
 
 namespace PawsNClaws.Local.Controllers;
@@ -15,8 +17,16 @@ public sealed class InventoryController(IInventoryService inventory) : Controlle
 
     [HttpGet]
     public async Task<IActionResult> Index(int requestPage = 1, int movementPage = 1, int receiptPage = 1,
-        CancellationToken cancellationToken = default) =>
-        View(await inventory.GetOverviewAsync(User, requestPage, movementPage, receiptPage, cancellationToken));
+        CancellationToken cancellationToken = default, string? ledgerSearch = null,
+        InventoryMovementType? ledgerMovement = null, DateOnly? ledgerFrom = null, DateOnly? ledgerThrough = null,
+        string? ledgerSort = null)
+    {
+        if (!ModelState.IsValid || !PhilippineDateTime.ValidFilterRange(ledgerFrom, ledgerThrough) || ledgerSearch?.Length > 100)
+            return BadRequest("Review the stock ledger filters and date range.");
+        return View(await inventory.GetOverviewAsync(User, requestPage, movementPage, receiptPage, cancellationToken,
+            new(ledgerSearch?.Trim(), ledgerMovement, PhilippineDateTime.StartUtc(ledgerFrom),
+                PhilippineDateTime.StartUtc(ledgerThrough?.AddDays(1)), ledgerSort)));
+    }
 
     [HttpGet]
     [Authorize(Roles = LocalRoles.Admin + "," + LocalRoles.Manager)]
@@ -63,7 +73,7 @@ public sealed class InventoryController(IInventoryService inventory) : Controlle
     [RequestSizeLimit(UploadRequestLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = UploadRequestLimit)]
     public Task<IActionResult> Receive(ReceivingForm form, CancellationToken cancellationToken) =>
-        ExecuteWithPhotosAsync(form.Photos, uploads => inventory.ReceiveAsync(User,
+        ExecuteWithPhotosAsync("receive", form.Photos, uploads => inventory.ReceiveAsync(User,
             new(form.OperationId, form.ProductId, form.Supplier, form.Reference, form.Lot, form.ExpiryDate,
                 form.Delivered, form.Accepted, form.Rejected, form.UnitCost, form.RejectionReason, form.InputUnit,
                 form.SupplierInvoiceVat),
@@ -77,7 +87,8 @@ public sealed class InventoryController(IInventoryService inventory) : Controlle
         // Retail transactions are posted from the POS integration.
         if (form.Action is InventoryAction.Sale or InventoryAction.ReverseSale)
             return Task.FromResult<IActionResult>(Forbid());
-        return ExecuteWithPhotosAsync(form.Photos, uploads => inventory.ExecuteAsync(User,
+        var section = form.Action == InventoryAction.ReverseUsage ? "ledger" : "adjust";
+        return ExecuteWithPhotosAsync(section, form.Photos, uploads => inventory.ExecuteAsync(User,
             new(form.OperationId, form.Action, form.ProductId, form.BatchId, form.RequestId, form.MovementId,
                 form.Quantity, form.Category, form.Reason, form.InputUnit), uploads, cancellationToken));
     }
@@ -99,13 +110,13 @@ public sealed class InventoryController(IInventoryService inventory) : Controlle
         return File(download.Content, download.ContentType, download.Name);
     }
 
-    private async Task<IActionResult> ExecuteWithPhotosAsync(List<IFormFile> photos,
+    private async Task<IActionResult> ExecuteWithPhotosAsync(string section, List<IFormFile> photos,
         Func<IReadOnlyList<EvidenceUpload>, Task> execute)
     {
         if (!ModelState.IsValid || photos.Count > 5)
         {
             TempData["Error"] = "Check the form values and the number of photos.";
-            return RedirectToAction(nameof(Index));
+            return RedirectToAction(nameof(Index), new { section });
         }
 
         var uploads = new List<EvidenceUpload>();
@@ -129,6 +140,6 @@ public sealed class InventoryController(IInventoryService inventory) : Controlle
             foreach (var upload in uploads)
                 await upload.Content.DisposeAsync();
         }
-        return RedirectToAction(nameof(Index));
+        return RedirectToAction(nameof(Index), new { section });
     }
 }

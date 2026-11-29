@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PawsNClaws.Application.Features.Grooming;
+using PawsNClaws.Infastructure.Features;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Local.Models;
 
@@ -13,7 +14,7 @@ namespace PawsNClaws.Local.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("GroomingAppointments")]
 public sealed class GroomingAppointmentsController(IGroomingAppointments appointments,
-    IGroomingPlanning planning, IGroomingVisits visits) : Controller
+    IGroomingPlanning planning, IGroomingVisits visits, WorkspaceRecords records) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(DateOnly? date, CancellationToken token)
@@ -26,10 +27,25 @@ public sealed class GroomingAppointmentsController(IGroomingAppointments appoint
         return View(new AppointmentBoard(day, await appointments.BoardAsync(from, until, token)));
     }
 
+    [HttpGet("New")]
+    [Authorize(Policy = Permissions.GroomingCatalogManage)]
+    public async Task<IActionResult> Choose(string? query, DateOnly? date, CancellationToken token)
+    {
+        var term = query?.Trim() ?? "";
+        if (!ModelState.IsValid || term.Length > 100) return BadRequest();
+        var pets = term.Length >= 2 ? await records.PetsAsync(term, token) : [];
+        var estimates = pets.Count > 0 ? await records.EstimatesAsync(pets.Select(pet => pet.Id).ToArray(), token) : [];
+        ViewData["Date"] = date;
+        ViewData["Query"] = term;
+        ViewData["Estimates"] = estimates;
+        return View(pets);
+    }
+
     [HttpGet("New/{estimateId:guid}")]
     [Authorize(Policy = Permissions.GroomingCatalogManage)]
-    public Task<IActionResult> New(Guid estimateId, int version, CancellationToken token) =>
-        NewPageAsync(estimateId, version, Guid.Empty, null, null, token);
+    public Task<IActionResult> New(Guid estimateId, int version, CancellationToken token, DateOnly? date = null) =>
+        NewPageAsync(estimateId, version, Guid.Empty, date is { } day
+            ? day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + "T09:00" : null, null, token);
 
     [HttpPost("New/{estimateId:guid}")]
     [Authorize(Policy = Permissions.GroomingCatalogManage)]

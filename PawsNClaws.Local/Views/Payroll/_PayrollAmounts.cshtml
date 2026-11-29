@@ -1,0 +1,82 @@
+@model PawsNClaws.Application.Features.Payroll.PayrollSnapshot
+@{
+    var amounts = Model.Calculation;
+    var input = Model.Input;
+}
+<dl class="module-metrics mb-3">
+    <div><dt>Gross pay</dt><dd>@PhilippineMoney.Format(amounts.Gross)</dd></div>
+    <div><dt>Employee contributions</dt><dd>@PhilippineMoney.Format(amounts.EmployeeContributions)</dd></div>
+    <div><dt>Withholding tax</dt><dd>@PhilippineMoney.Format(amounts.Withholding)</dd></div>
+    <div><dt>Net pay</dt><dd>@PhilippineMoney.Format(amounts.NetPay)</dd></div>
+</dl>
+<div class="table-responsive" tabindex="0" role="region" aria-label="Payroll contributions">
+    <table class="table">
+        <caption class="visually-hidden">Statutory contributions</caption>
+        <thead><tr><th scope="col">Contribution</th><th scope="col" class="text-end">Employee share</th><th scope="col" class="text-end">Employer share</th></tr></thead>
+        <tbody>
+            <tr><th scope="row">SSS, including Mandatory Provident Fund where applicable</th><td class="text-end">@PhilippineMoney.Format(amounts.EmployeeSss)</td><td class="text-end">@PhilippineMoney.Format(amounts.EmployerSss)</td></tr>
+            <tr><th scope="row">Employees’ Compensation</th><td class="text-end">—</td><td class="text-end">@PhilippineMoney.Format(amounts.EmployerEc)</td></tr>
+            <tr><th scope="row">PhilHealth</th><td class="text-end">@PhilippineMoney.Format(amounts.EmployeePhilHealth)</td><td class="text-end">@PhilippineMoney.Format(amounts.EmployerPhilHealth)</td></tr>
+            <tr><th scope="row">Pag-IBIG</th><td class="text-end">@PhilippineMoney.Format(amounts.EmployeePagIbig)</td><td class="text-end">@PhilippineMoney.Format(amounts.EmployerPagIbig)</td></tr>
+        </tbody>
+    </table>
+</div>
+<dl class="row mt-3">
+    @if (input.DaysWorked.HasValue)
+    {
+        <dt class="col-sm-5">Days worked</dt><dd class="col-sm-7">@input.DaysWorked</dd>
+        <dt class="col-sm-5">Days absent without pay</dt><dd class="col-sm-7">@input.DaysAbsent</dd>
+        <dt class="col-sm-5">Ordinary workday overtime hours</dt><dd class="col-sm-7">@input.OvertimeHours</dd>
+        <dt class="col-sm-5">Unpaid absence deduction</dt><dd class="col-sm-7">@PhilippineMoney.Format(amounts.AbsenceDeduction)</dd>
+        <dt class="col-sm-5">Overtime pay</dt><dd class="col-sm-7">@PhilippineMoney.Format(amounts.OvertimePay)</dd>
+    }
+    <dt class="col-sm-5">Basic salary earned</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.BasicPay)</dd>
+    @if (input.PremiumWork.Count > 0)
+    {
+        <dt class="col-sm-5">Additional holiday or rest-day pay</dt><dd class="col-sm-7">@PhilippineMoney.Format(amounts.PremiumWorkPay)</dd>
+        <dt class="col-sm-5">Holiday or rest-day logbook entries</dt>
+        <dd class="col-sm-7">
+            <ul class="mb-0">
+                @foreach (var work in input.PremiumWork.OrderBy(work => work.Date))
+                {
+                    var day = Html.GetEnumSelectList<PawsNClaws.Application.Features.Payroll.PayrollPremiumDay>()
+                        .FirstOrDefault(option => option.Value == ((int?)work.DayType)?.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                    <li>
+                        @(work.Date?.ToString("MM/dd/yyyy")) · @day?.Text · @work.Hours hours
+                        @if (work.BasicPayIncluded is bool included)
+                        {
+                            <span>· Basic pay @(included ? "included" : "unpaid before this adjustment")</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </dd>
+    }
+    @if (input.TaxableEarnings != 0)
+    {
+        <dt class="col-sm-5">Other taxable earnings</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.TaxableEarnings)</dd>
+    }
+    @if (input.ExemptEarnings != 0)
+    {
+        <dt class="col-sm-5">Exempt earnings</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.ExemptEarnings)</dd>
+    }
+    @if (input.ExemptBasicPay > 0)
+    {
+        <dt class="col-sm-5">Exempt portion included in basic pay</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.ExemptBasicPay)</dd>
+    }
+    <dt class="col-sm-5">Monthly SSS salary credit</dt><dd class="col-sm-7">@PhilippineMoney.Format(amounts.SalaryCredit)</dd>
+    <dt class="col-sm-5">Taxable pay</dt><dd class="col-sm-7">@PhilippineMoney.Format(amounts.TaxablePay)</dd>
+    <dt class="col-sm-5">Cash advance installment</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.CashAdvance) @input.AdvanceAuthorization</dd>
+    <dt class="col-sm-5">Cash shortage deduction</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.Shortage) @input.ShortageReference</dd>
+    @if (input.Shortage > 0)
+    {
+        <dt class="col-sm-5">Documented shortage</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.ActualShortage)</dd>
+        <dt class="col-sm-5">Wages for the affected week</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.WeeklyWage)</dd>
+        <dt class="col-sm-5">Other loss deductions that week</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.OtherWeeklyLossDeductions)</dd>
+    }
+    @if (!string.IsNullOrWhiteSpace(input.TaxNote))
+    {
+        <dt class="col-sm-5">Tax adjustment basis</dt><dd class="col-sm-7 text-break">@input.TaxNote</dd>
+    }
+    <dt class="col-sm-5">Estimated 13th-month accrual</dt><dd class="col-sm-7">@PhilippineMoney.Format(amounts.ThirteenthMonthAccrual) (outside this cutoff’s net pay)</dd>
+</dl>

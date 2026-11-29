@@ -11,15 +11,16 @@
     var suggestedAmount = ViewData["PaymentAmount"] is decimal amount ? amount : Model.Balance;
     var tendered = ViewData["CashTendered"] as decimal?;
 }
-<h1>Grooming bill for @Model.Estimate.Pet</h1>
+@{ ViewData["PageHeading"] = $"Grooming bill for {Model.Estimate.Pet}"; }
 <p>@Model.Estimate.Owner · Price estimate version @Model.EstimateVersion</p>
 <p>
     <a asp-action="Index">Back to grooming bills</a>
     <a class="ms-3" asp-controller="CashDrawer" asp-action="Index">Cash drawer</a>
     @if (canOpenVisit) { <a class="ms-3" asp-controller="GroomingVisits" asp-action="Details" asp-route-id="@Model.VisitId">Open grooming visit</a> }
 </p>
-<div class="table-responsive">
+<div class="table-responsive" tabindex="0" role="region" aria-label="Grooming bill line items">
     <table class="table">
+        <caption class="visually-hidden">Grooming bill line items</caption>
         <thead><tr><th scope="col">Service or package</th><th scope="col">Amount</th></tr></thead>
         <tbody>
         @foreach (var line in Model.Estimate.Lines)
@@ -62,8 +63,9 @@
 @if (Model.Payments.Count > 0)
 {
     <h2 class="h5">Recorded payments</h2>
-    <div class="table-responsive">
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Recorded cash payments">
         <table class="table">
+            <caption class="visually-hidden">Recorded cash payments</caption>
             <thead><tr><th scope="col">Recorded</th><th scope="col">Payment</th><th scope="col">Cash received</th><th scope="col">Change</th><th scope="col">Payment record</th></tr></thead>
             <tbody>
                 @foreach (var payment in Model.Payments)

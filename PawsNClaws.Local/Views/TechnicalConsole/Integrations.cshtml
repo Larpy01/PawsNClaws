@@ -1,0 +1,42 @@
+@model TechnicalIntegrations
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Integrations";
+}
+<partial name="_TechnicalFeedback" />
+<div class="module-grid">
+    <section class="module-panel">
+        <h2>Website sync</h2>
+        <p>Sync operations are not configured. The current worker does not yet transfer data.</p>
+    </section>
+    <section class="module-panel">
+        <h2>TextBee SMS</h2>
+        <p>Dispatch setting: @(Model.SmsEnabled ? "Enabled" : "Disabled").</p>
+        @if (Model.SmsEnabled)
+        {
+            <form asp-action="RetrySms" method="post" data-confirm="Queue messages with network failures for another delivery attempt?">
+                <p>Retry messages that could not connect. Ambiguous submissions remain in review to avoid duplicate messages.</p>
+                <button class="btn btn-outline-primary" type="submit">Retry network failures</button>
+            </form>
+        }
+    </section>
+</div>
+@if (Model.Sms.Count == 0)
+{
+    <p>No SMS activity recorded.</p>
+}
+else
+{
+    <div class="table-responsive" tabindex="0" role="region" aria-label="Recent SMS activity">
+        <table class="table">
+            <caption class="visually-hidden">Recent TextBee notification activity</caption>
+            <thead><tr><th scope="col">Queued</th><th scope="col">Notification</th><th scope="col">Status</th><th scope="col">Last attempt</th><th scope="col">Outcome</th></tr></thead>
+            <tbody>
+            @foreach (var row in Model.Sms)
+            {
+                <tr><td>@PhilippineDateTime.FormatUtc(row.CreatedAtUtc)</td><td>@row.Kind</td><td>@row.Status</td>
+                    <td>@(row.LastAttemptUtc is DateTime attempt ? PhilippineDateTime.FormatUtc(attempt) : "—")</td><td>@(row.Outcome ?? "—")</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}

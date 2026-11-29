@@ -6,7 +6,7 @@
     var pets = (IReadOnlyList<PlanningOption>)ViewData["Pets"]!;
     var services = (IReadOnlyList<PlanningOption>)ViewData["Services"]!;
 }
-<h1>Grooming price estimate</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
 <form method="post" class="col-lg-7">
     @Html.AntiForgeryToken()
     <div asp-validation-summary="All" class="text-danger" role="alert"></div>
@@ -63,7 +63,7 @@
         <div id="reason-help" class="form-text">Required when you enter a custom total. For example, “Manager-approved discount”.</div>
     </div>
     <button type="submit" class="btn btn-primary">Save price estimate</button>
-    <a asp-action="Index" class="btn btn-link">Cancel</a>
+    <a asp-action="Index" asp-route-section="estimates" class="btn btn-link">Cancel</a>
 </form>
 
 @section Scripts {

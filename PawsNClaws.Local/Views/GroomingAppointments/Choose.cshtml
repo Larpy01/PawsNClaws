@@ -1,0 +1,40 @@
+@using PawsNClaws.Infastructure.Features
+@model IReadOnlyList<PetLookup>
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "New appointment";
+    var date = ViewData["Date"] as DateOnly?;
+    var dateValue = date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var query = (string)ViewData["Query"]!;
+    var estimates = (IReadOnlyList<AppointmentLookup>)ViewData["Estimates"]!;
+}
+@section PageActions {
+    <a asp-action="Index" asp-route-date="@dateValue" class="btn btn-outline-secondary">Back to appointments</a>
+}
+<section class="module-panel">
+    <h2>Find the pet and price estimate</h2>
+    <form asp-action="Choose" method="get" class="row g-2 align-items-end">
+        <input type="hidden" name="date" value="@dateValue" />
+        <div class="col-sm-6"><label for="appointment-search" class="form-label">Pet, customer, or phone</label>
+            <input id="appointment-search" type="search" name="query" value="@query" minlength="2" maxlength="100" class="form-control" required />
+        </div>
+        <div class="col-auto"><button class="btn btn-primary">Find pets</button></div>
+    </form>
+    @if (query.Length >= 2 && Model.Count == 0) { <p class="mt-3">No matching pets.</p> }
+    @foreach (var pet in Model)
+    {
+        <section class="mt-3">
+            <h3 class="h6">@pet.Name · @pet.Owner</h3>
+            @{
+                var matches = estimates.Where(item => item.PetId == pet.Id).ToArray();
+            }
+            @if (matches.Length == 0) { <p>No available estimates for this pet.</p> }
+            @foreach (var estimate in matches)
+            {
+                <a class="btn btn-outline-primary mb-1" asp-action="New" asp-route-estimateId="@estimate.EstimateId"
+                   asp-route-version="@estimate.Version" asp-route-date="@dateValue"
+                   asp-controller="GroomingAppointments">@estimate.Services · @PhilippineMoney.Format(estimate.Total) · @PhilippineDateTime.FormatUtc(estimate.CreatedAtUtc)</a>
+            }
+            <a asp-controller="GroomingPlanning" asp-action="PetQuotes" asp-route-id="@pet.Id">View or create price estimates</a>
+        </section>
+    }
+</section>

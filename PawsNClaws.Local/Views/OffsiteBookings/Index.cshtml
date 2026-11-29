@@ -3,16 +3,28 @@
 @model IReadOnlyList<OffsiteBookingRow>
 @{
     ViewData["Title"] = "Off-site requests";
+    ViewData["PageDescription"] = "Review home grooming, pet pickup, and return delivery requests.";
     var history = ViewData["History"] is true;
     var homeGroomers = ViewData["HomeGroomers"] as IReadOnlyList<ChecklistGroomer> ?? [];
     var transportStaff = ViewData["TransportStaff"] as IReadOnlyList<ChecklistGroomer> ?? [];
 }
-<h1>Off-site requests</h1>
-<p><a asp-action="Index" asp-route-history="@(!history)">@(history ? "Show requests to review" : "Show reviewed requests")</a></p>
-<p><a asp-controller="Customers" asp-action="Index">Find a pet to start from a price estimate</a></p>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
+@section PageActions {
+    <a asp-controller="Customers" asp-action="Index" class="btn btn-primary">New off-site request</a>
+}
+<nav class="module-nav" aria-label="Off-site request views">
+    <a asp-action="Index" asp-route-history="false" aria-current="@(!history ? "page" : null)">Needs review</a>
+    <a asp-action="Index" asp-route-history="true" aria-current="@(history ? "page" : null)">Reviewed requests</a>
+</nav>
 @if (TempData["OffsiteSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
 @if (TempData["OffsiteError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
-@if (Model.Count == 0) { <p>No requests to show.</p> }
+@if (Model.Count == 0)
+{
+    <section class="module-panel module-empty">
+        <h2>@(history ? "No reviewed requests" : "No requests to review")</h2>
+        <p class="mb-0">To create a request, choose a pet with a price estimate.</p>
+    </section>
+}
 @foreach (var row in Model)
 {
     var booking = row.Booking;
@@ -37,7 +49,7 @@
                 {
                     <button name="decision" value="Reviewed" class="btn btn-primary">Mark reviewed</button>
                 }
-                <button name="decision" value="Rejected" class="btn btn-outline-danger">Reject request</button>
+                <button name="decision" value="Rejected" class="btn btn-outline-danger" data-confirm="Reject this off-site booking request?">Reject request</button>
             </form>
         }
         else
@@ -53,7 +65,10 @@
                     <input type="hidden" name="revision" value="@booking.Revision" />
                     <label class="d-block mb-2"><input type="checkbox" name="accepted" value="true" required /> Customer accepted this estimate</label>
                     <label class="d-block mb-2">Verified deposit (₱)<input name="amount" class="form-control" type="number" min="0" step="0.01" required /></label>
-                    <label class="d-block mb-2">Payment reference<input name="reference" class="form-control" maxlength="100" required /></label>
+                    <label class="d-block mb-2">Payment reference
+                        <input name="reference" class="form-control" maxlength="@InputFormats.PaymentReferenceMaxLength"
+                               pattern="@InputFormats.PaymentReferencePattern" data-validation-pattern-message="@InputFormats.PaymentReferenceError" required />
+                    </label>
                     <button class="btn btn-primary">Confirm home service</button>
                 </form>
             }
@@ -88,7 +103,7 @@
                     <label class="d-block mb-2">Cancellation reason
                         <textarea name="reason" class="form-control" maxlength="500" required></textarea>
                     </label>
-                    <button class="btn btn-outline-danger">Confirm cancellation</button>
+                    <button class="btn btn-outline-danger" data-confirm="Cancel this home service booking?">Confirm cancellation</button>
                 </form>
             </details>
         }
@@ -110,7 +125,7 @@
                         <label class="d-block mb-2">Refund review outcome
                             <textarea name="note" class="form-control" maxlength="500" required></textarea>
                         </label>
-                        <button class="btn btn-primary">Record refund review</button>
+                        <button class="btn btn-primary" data-confirm="Save the refund review decision?">Record refund review</button>
                     </form>
                 }
             }
@@ -153,7 +168,7 @@
                     <label class="d-block mb-2">Cancellation reason
                         <textarea name="reason" class="form-control" maxlength="500" required></textarea>
                     </label>
-                    <button class="btn btn-outline-danger">Confirm cancellation</button>
+                    <button class="btn btn-outline-danger" data-confirm="Cancel this pet transport booking?">Confirm cancellation</button>
                 </form>
             </details>
         }

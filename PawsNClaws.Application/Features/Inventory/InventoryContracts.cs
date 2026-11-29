@@ -56,13 +56,16 @@ public sealed record VisitSupply(Guid ProductId, string Name, string Unit, decim
     bool Available, bool Reversed, string? UsageNote);
 public sealed record VisitSupplies(Guid VisitId, Guid Revision, string Pet, bool PickedUp, IReadOnlyList<VisitSupply> Items);
 
+public sealed record InventoryLedgerFilter(string? Search, InventoryMovementType? Movement,
+    DateTime? FromUtc, DateTime? UntilUtc, string? Sort);
+
 public interface IInventoryService
 {
     Task<VisitSupplies?> GetVisitSuppliesAsync(ClaimsPrincipal actor, Guid visitId, CancellationToken ct);
     Task PostVisitSupplyAsync(ClaimsPrincipal actor, Guid visitId, Guid revision, Guid productId, decimal quantity,
         string? reason, CancellationToken ct);
     Task<InventoryOverview> GetOverviewAsync(ClaimsPrincipal actor, int requestPage, int movementPage, int receiptPage,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken, InventoryLedgerFilter? filter = null);
     Task<InventoryAlerts> GetAlertsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken);
     Task<CatalogSettings?> GetCatalogAsync(ClaimsPrincipal actor, Guid productId, CancellationToken cancellationToken);
     Task<RequestLine?> GetRequestAsync(ClaimsPrincipal actor, Guid id, CancellationToken cancellationToken);

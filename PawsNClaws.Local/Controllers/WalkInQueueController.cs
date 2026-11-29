@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PawsNClaws.Application.Features.Grooming;
+using PawsNClaws.Infastructure.Features;
 using PawsNClaws.Infastructure.Identity.Local;
 
 namespace PawsNClaws.Local.Controllers;
@@ -10,10 +11,21 @@ namespace PawsNClaws.Local.Controllers;
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("WalkInQueue")]
-public sealed class WalkInQueueController(IWalkInQueue queue) : Controller
+public sealed class WalkInQueueController(IWalkInQueue queue, WorkspaceRecords records) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(CancellationToken token) => View(await queue.BoardAsync(token));
+    public async Task<IActionResult> Index(CancellationToken token, string? query = null)
+    {
+        var term = query?.Trim() ?? "";
+        if (term.Length > 100) return BadRequest();
+        ViewData["PetQuery"] = term;
+        ViewData["Pets"] = term.Length >= 2 ? await records.PetsAsync(term, token) : new List<PetLookup>();
+        return View(await queue.BoardAsync(token));
+    }
+
+    [HttpGet("Board")]
+    public async Task<IActionResult> Board(CancellationToken token) =>
+        PartialView("_Board", await queue.BoardAsync(token));
 
     [HttpPost("Add")]
     public Task<IActionResult> Add(Guid petId, CancellationToken token) =>

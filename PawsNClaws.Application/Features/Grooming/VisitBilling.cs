@@ -21,7 +21,7 @@ public sealed record VisitCashPrintout(Guid VisitId, int EstimateVersion, string
 
 public interface IVisitBilling
 {
-    Task<IReadOnlyList<VisitBillSummary>> ListAsync(int page, CancellationToken token);
+    Task<IReadOnlyList<VisitBillSummary>> ListAsync(int page, CancellationToken token, bool? settled = null);
     Task<VisitCashPrintout?> FindPaymentAsync(Guid visitId, Guid paymentId, CancellationToken token);
     Task<VisitBillDetails?> FindAsync(Guid visitId, CancellationToken token);
     Task<string?> IssueAsync(Guid visitId, Guid employeeId, CancellationToken token);

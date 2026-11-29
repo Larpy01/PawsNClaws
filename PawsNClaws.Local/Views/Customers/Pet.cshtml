@@ -5,7 +5,7 @@
     var sizes = PetOptions.Sizes;
     string[] vaccinationStatuses = ["Unvaccinated", "Partially vaccinated", "Fully vaccinated"];
 }
-<h1>@heading</h1>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
 <p>Owner: @ViewData["Owner"]</p>
 <form method="post" class="col-lg-7">
     @Html.AntiForgeryToken()

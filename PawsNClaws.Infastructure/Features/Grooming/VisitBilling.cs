@@ -2,6 +2,7 @@ using System.Data;
 using System.Text.Json;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Grooming;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Infastructure.Features.Inventory;
@@ -11,12 +12,15 @@ namespace PawsNClaws.Infastructure.Features.Grooming;
 
 public sealed class VisitBilling(LocalDbContext db) : IVisitBilling
 {
-    public async Task<IReadOnlyList<VisitBillSummary>> ListAsync(int page, CancellationToken token)
+    public async Task<IReadOnlyList<VisitBillSummary>> ListAsync(int page, CancellationToken token, bool? settled = null)
     {
-        var rows = await db.Set<GroomingBill>().AsNoTracking()
-            .Select(x => new { x.VisitId, x.EstimateSnapshot, x.IssuedAtUtc, x.Total, Paid = x.HomeDepositAmount + x.Payments.Sum(p => p.Amount) })
+        var bills = db.Set<GroomingBill>().AsNoTracking()
+            .Select(x => new { x.VisitId, x.EstimateSnapshot, x.IssuedAtUtc, x.Total, Paid = x.HomeDepositAmount + x.Payments.Sum(p => p.Amount) });
+        if (settled.HasValue)
+            bills = settled.Value ? bills.Where(x => x.Total <= x.Paid) : bills.Where(x => x.Total > x.Paid);
+        var rows = await bills
             .OrderByDescending(x => x.Total > x.Paid).ThenByDescending(x => x.IssuedAtUtc).ThenBy(x => x.VisitId)
-            .Skip((page - 1) * 25).Take(26).ToListAsync(token);
+            .Skip((page - 1) * TablePagination.PageSize).Take(TablePagination.PageSize + 1).ToListAsync(token);
         return rows.Select(x =>
         {
             var estimate = JsonSerializer.Deserialize<QuoteSnapshot>(x.EstimateSnapshot)!;

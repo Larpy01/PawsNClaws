@@ -17,14 +17,7 @@ internal static class OperationsReportPdf
 
     internal static byte[] Render(OperationsReportPage report)
     {
-        using var document = new PdfDocument();
-        document.Info.Title = "Paws N' Claws Operations Report";
-        document.Info.Author = "Paws N' Claws";
-        document.SecuritySettings.OwnerPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-        document.SecuritySettings.PermitModifyDocument = false;
-        document.SecuritySettings.PermitAnnotations = false;
-        document.SecuritySettings.PermitFormsFill = false;
-        document.SecuritySettings.PermitAssembleDocument = false;
+        using var document = CreateReadOnlyDocument("Paws N' Claws Operations Report");
 
         var page = document.AddPage();
         page.Size = PageSize.A4;
@@ -67,5 +60,18 @@ internal static class OperationsReportPdf
         using var output = new MemoryStream();
         document.Save(output, closeStream: false);
         return output.ToArray();
+    }
+
+    internal static PdfDocument CreateReadOnlyDocument(string title)
+    {
+        var document = new PdfDocument();
+        document.Info.Title = title;
+        document.Info.Author = "Paws N' Claws";
+        document.SecuritySettings.OwnerPassword = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+        document.SecuritySettings.PermitModifyDocument = false;
+        document.SecuritySettings.PermitAnnotations = false;
+        document.SecuritySettings.PermitFormsFill = false;
+        document.SecuritySettings.PermitAssembleDocument = false;
+        return document;
     }
 }

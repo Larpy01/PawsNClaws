@@ -30,10 +30,19 @@ public sealed class CashDrawerController(ICashDrawer drawer) : Controller
     [HttpPost("Movement")]
     [Authorize(Policy = Permissions.PosCreateSale)]
     public async Task<IActionResult> Movement(Guid shiftId, Guid operationId, decimal? amount, string? reason,
-        CancellationToken token) =>
-        Result(ModelState.IsValid && amount.HasValue
-            ? await drawer.MoveAsync(User, shiftId, operationId, amount.Value, reason, token)
-            : "Enter the cash movement and its reason.", "Cash movement recorded.");
+        CancellationToken token, string? direction = null)
+    {
+        var signedAmount = direction switch
+        {
+            null => amount,
+            "in" when amount > 0 => amount,
+            "out" when amount > 0 => -amount,
+            _ => null
+        };
+        return Result(ModelState.IsValid && signedAmount.HasValue
+            ? await drawer.MoveAsync(User, shiftId, operationId, signedAmount.Value, reason, token)
+            : "Choose cash in or cash out, enter a positive amount, and provide a reason.", "Cash movement recorded.");
+    }
 
     [HttpPost("Close")]
     [Authorize(Policy = Permissions.PosCreateSale)]

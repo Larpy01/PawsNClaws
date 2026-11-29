@@ -1,5 +1,6 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Employees.Interfaces;
 using PawsNClaws.Infastructure.Identity.Local;
 
@@ -27,7 +28,7 @@ public sealed class EmployeeAuditLogsController : Controller
 
         var result = await _auditLogs.GetPageAsync(
             page,
-            25,
+            TablePagination.PageSize,
             cancellationToken);
 
         return View(result);

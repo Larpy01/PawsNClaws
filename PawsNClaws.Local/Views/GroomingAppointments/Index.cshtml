@@ -8,31 +8,57 @@
     var date = Model.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
     var canManage = (await AuthorizationService.AuthorizeAsync(User, Permissions.GroomingCatalogManage)).Succeeded;
 }
-<h1>Grooming appointments</h1>
-@if (canManage)
-{
-    <p><a asp-controller="Customers" asp-action="Index">Find a pet and open its price estimate to schedule an appointment</a></p>
+@{ ViewData["PageHeading"] = ViewData["Title"]; }
+@section PageActions {
+    @if (canManage)
+    {
+        <a asp-action="Choose" asp-route-date="@date" class="btn btn-primary">New appointment</a>
+    }
 }
-<form asp-action="Index" method="get" class="mb-3">
-    <label for="date" class="form-label">Schedule date </label>
-    <input type="date" id="date" name="date" value="@date" required />
-    <button class="btn btn-outline-primary">Show schedule</button>
-</form>
+<section class="module-panel" aria-label="Schedule date">
+    <nav class="module-nav" aria-label="Schedule days">
+        @if (Model.Date.DayNumber > DateOnly.MinValue.DayNumber + 1)
+        {
+            <a asp-action="Index" asp-route-date="@Model.Date.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">Previous day</a>
+        }
+        <a asp-action="Index" aria-current="@(Model.Date == PhilippineDateTime.Today ? "page" : null)">Today</a>
+        @if (Model.Date.DayNumber < DateOnly.MaxValue.DayNumber - 1)
+        {
+            <a asp-action="Index" asp-route-date="@Model.Date.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">Next day</a>
+        }
+    </nav>
+    <form asp-action="Index" method="get" class="row g-2 align-items-end">
+        <div class="col-auto">
+            <label for="date" class="form-label">Schedule date</label>
+            <input class="form-control" type="date" id="date" name="date" value="@date" required />
+        </div>
+        <div class="col-auto"><button class="btn btn-outline-primary">Show schedule</button></div>
+    </form>
+</section>
 @if (TempData["AppointmentSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
 @if (TempData["AppointmentError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
-@if (Model.Rows.Count == 0) { <p>No appointments on this date.</p> }
+@if (Model.Rows.Count == 0)
+{
+    <section class="module-panel module-empty">
+        <h2>No appointments on @PhilippineDateTime.FormatDate(Model.Date)</h2>
+        <p>Choose another day or use New appointment to schedule a visit.</p>
+    </section>
+}
 @foreach (var row in Model.Rows)
 {
     <section class="card card-body mb-3">
         <h2 class="h5">@row.Pet · @row.Groomer</h2>
-        <p>@PhilippineDateTime.FormatUtc(row.StartsAtUtc) to @PhilippineDateTime.FormatUtc(row.EndsAtUtc)</p>
+        <p>@PhilippineDateTime.FormatUtc(row.StartsAtUtc) to
+            @(PhilippineDateTime.ToLocal(row.StartsAtUtc).Date == PhilippineDateTime.ToLocal(row.EndsAtUtc).Date
+                ? PhilippineDateTime.FormatTimeUtc(row.EndsAtUtc) : PhilippineDateTime.FormatUtc(row.EndsAtUtc))</p>
+        <p><partial name="_StatusBadge" model='@(row.CancelledAtUtc.HasValue ? ("Cancelled", "neutral") :
+            row.VisitId.HasValue ? ("Visit started", "success") : ("Scheduled", "neutral"))' /></p>
         @if (row.CancelledAtUtc.HasValue)
         {
-            <p>Cancelled · @row.CancellationReason</p>
+            <p>Reason: @row.CancellationReason</p>
         }
         else if (row.VisitId is Guid visitId)
         {
-            <p>Grooming visit started</p>
             @if (canManage) { <p><a asp-controller="GroomingVisits" asp-action="Details" asp-route-id="@visitId">Open grooming visit</a></p> }
         }
         else if (canManage)
@@ -52,7 +78,7 @@
                     <label class="form-label d-block">Cancellation reason
                         <input name="reason" class="form-control" required maxlength="500" />
                     </label>
-                    <button class="btn btn-outline-danger">Confirm cancellation</button>
+                    <button class="btn btn-outline-danger" data-confirm="Cancel this grooming appointment?">Confirm cancellation</button>
                 </form>
             </details>
         }

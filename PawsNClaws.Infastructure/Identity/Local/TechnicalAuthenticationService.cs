@@ -1,11 +1,14 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
+using PawsNClaws.Domain.Entities;
+using PawsNClaws.Infastructure.Persistence.Local;
 
 namespace PawsNClaws.Infastructure.Identity.Local;
 
 public sealed class TechnicalAuthenticationService(
     UserManager<LocalApplicationUser> users,
-    SignInManager<LocalApplicationUser> signIn)
+    SignInManager<LocalApplicationUser> signIn,
+    LocalDbContext db)
 {
     public async Task<ClaimsPrincipal?> SignInAsync(string email, string password)
     {
@@ -14,14 +17,16 @@ public sealed class TechnicalAuthenticationService(
             return null;
 
         var result = await signIn.CheckPasswordSignInAsync(user!, password, lockoutOnFailure: true);
-        if (!result.Succeeded)
-            return null;
-
         // Previously enrolled accounts may still have Identity's two-factor flag set.
-        if (!(await users.ResetAccessFailedCountAsync(user!)).Succeeded)
-            return null;
-
-        return await signIn.CreateUserPrincipalAsync(user!);
+        var authenticated = result.Succeeded && (await users.ResetAccessFailedCountAsync(user!)).Succeeded;
+        db.EmployeeAuditLogs.Add(new EmployeeAuditLog
+        {
+            ActorUserId = user!.Id, TargetUserId = user.Id,
+            Action = authenticated ? "Security.TechnicalSignIn" :
+                result.IsLockedOut ? "Security.TechnicalLockout" : "Security.TechnicalSignInFailed"
+        });
+        await db.SaveChangesAsync();
+        return authenticated ? await signIn.CreateUserPrincipalAsync(user!) : null;
     }
 
     public async Task<ClaimsPrincipal?> RevalidateAsync(ClaimsPrincipal? principal)
