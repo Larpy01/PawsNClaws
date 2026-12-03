@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using PawsNClaws.Application.Features.Inventory;
 using PawsNClaws.Domain.Enums;
+using PawsNClaws.Infastructure.Features.Inventory;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Local.Models;
 using PawsNClaws.Local.Models.Inventory;
@@ -19,13 +20,24 @@ public sealed class InventoryController(IInventoryService inventory) : Controlle
     public async Task<IActionResult> Index(int requestPage = 1, int movementPage = 1, int receiptPage = 1,
         CancellationToken cancellationToken = default, string? ledgerSearch = null,
         InventoryMovementType? ledgerMovement = null, DateOnly? ledgerFrom = null, DateOnly? ledgerThrough = null,
-        string? ledgerSort = null)
+        string? ledgerSort = null, string? section = null)
     {
         if (!ModelState.IsValid || !PhilippineDateTime.ValidFilterRange(ledgerFrom, ledgerThrough) || ledgerSearch?.Length > 100)
             return BadRequest("Review the stock ledger filters and date range.");
+        var selected = section switch
+        {
+            "stock" => InventorySection.Stock,
+            "receive" when InventoryAccess.Has(User, Permissions.InventoryReceive) => InventorySection.Receive,
+            "adjust" => InventorySection.Adjust,
+            "ledger" => InventorySection.Ledger,
+            _ when requestPage > 1 => InventorySection.Adjust,
+            _ when movementPage > 1 || receiptPage > 1 => InventorySection.Ledger,
+            _ => InventorySection.Stock
+        };
+        ViewData["InventorySection"] = selected.ToString().ToLowerInvariant();
         return View(await inventory.GetOverviewAsync(User, requestPage, movementPage, receiptPage, cancellationToken,
             new(ledgerSearch?.Trim(), ledgerMovement, PhilippineDateTime.StartUtc(ledgerFrom),
-                PhilippineDateTime.StartUtc(ledgerThrough?.AddDays(1)), ledgerSort)));
+                PhilippineDateTime.StartUtc(ledgerThrough?.AddDays(1)), ledgerSort), selected));
     }
 
     [HttpGet]

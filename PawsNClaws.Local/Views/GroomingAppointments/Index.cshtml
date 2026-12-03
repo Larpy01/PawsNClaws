@@ -76,8 +76,9 @@
                     <input type="hidden" name="revision" value="@row.Revision" />
                     <input type="hidden" name="date" value="@date" />
                     <label class="form-label d-block">Cancellation reason
-                        <input name="reason" class="form-control" required maxlength="500" />
+                        <input name="reason" class="form-control" required maxlength="500" aria-describedby="reason-help-@row.Id" />
                     </label>
+                    <p id="reason-help-@row.Id">For website bookings, the customer will see this reason in My account.</p>
                     <button class="btn btn-outline-danger" data-confirm="Cancel this grooming appointment?">Confirm cancellation</button>
                 </form>
             </details>

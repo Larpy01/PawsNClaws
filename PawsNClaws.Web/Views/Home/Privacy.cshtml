@@ -1,8 +1,37 @@
-@{ ViewData["Title"] = "Privacy"; }
-<article class="panel form-panel">
-    <h1>Privacy</h1>
-    <p>Your account stores your name, email address, and the pet details you enter. A grooming request also records your preferred date, mobile number, and any care notes you provide.</p>
-    <p>Pickup orders record the items, prices, and mobile number you provide. The shop receives your request or order so staff can contact you and complete it.</p>
-    <p>The website uses cookies to keep you signed in, maintain your cart, and secure form submissions.</p>
-    <p>Contact the shop if you need help accessing or correcting the information in your account.</p>
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    ViewData["Title"] = "Privacy policy";
+    var contact = Configuration["Privacy:ContactEmail"] ?? Configuration["Business:Email"];
+    var retention = Configuration["Privacy:RetentionNotice"];
+}
+<article class="panel policy-panel">
+    <h1>Privacy policy</h1>
+    <p>Paws N’ Claws Grooming Services handles the personal data you share through this website.</p>
+    <h2>What we use and why</h2>
+    <ul>
+        <li>We use your name, email, and a protected password hash to set up and secure your account. We record when you accept the terms and the version you accepted.</li>
+        <li>We use your pet profile, preferred date, mobile number, and any optional care notes to arrange grooming. We use your requested items, prices, and mobile number to handle pickup orders.</li>
+        <li>We process these details to respond to your requests and provide the services you ask for. We may also keep records to meet legal obligations or protect the service where permitted by law.</li>
+        <li>See the <a asp-action="Cookies">cookie policy</a> for sign-in, cart, and security cookies.</li>
+    </ul>
+    <h2>Who can access the data</h2>
+    <p>If you opt in to sharing a shop profile, your name, email, and any mobile number you enter are sent to the shop’s internal system. You can stop future sharing in My account and request review of information already held by the shop.</p>
+    <p>Booking and order information syncs to the shop so authorized staff can process it. Hosting and database services store the website’s records. If the shop enables transactional SMS, its delivery provider receives the number and message needed to send the update. We may share records where required by law.</p>
+    <h2>Retention</h2>
+    <p>@(string.IsNullOrWhiteSpace(retention) ? "We keep data while it is needed for your account, orders, bookings, dispute resolution, or legal recordkeeping. Contact us for the retention period that applies to your records." : retention)</p>
+    <h2>Children’s information</h2>
+    <p>Accounts are for adults. A parent or guardian can use their own account to arrange a purchase or service. Please leave children’s personal details out of care notes.</p>
+    <h2>Your privacy rights</h2>
+    <p>You may request access, correction, or a copy of your personal data, object to processing, or ask for deletion or blocking where applicable. You can <a asp-controller="Account" asp-action="Index" asp-fragment="account-privacy">request data deletion from your account</a>. We review requests against any records we still need for an open transaction or legal obligation.</p>
+    @if (!string.IsNullOrWhiteSpace(contact))
+    {
+        <p>Email <a href="mailto:@contact">@contact</a> for privacy questions or other requests.</p>
+    }
+    else
+    {
+        <p>Use the <a asp-action="Contact">contact page</a> or ask for the person who handles privacy at the shop reception desk.</p>
+    }
+    <p>You may also contact the <a href="https://privacy.gov.ph/">National Privacy Commission</a> about a privacy concern.</p>
+    <h2>Communications</h2>
+    <p>This website does not send marketing emails or enroll customers in a mailing list. Messages about a booking or order are service updates. Contact the shop to raise an objection or ask about how it contacts you.</p>
 </article>

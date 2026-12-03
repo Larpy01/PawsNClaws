@@ -41,6 +41,7 @@ public class CloudDbContext
         {
             entity.Property(request => request.Phone).HasMaxLength(11);
             entity.Property(request => request.Notes).HasMaxLength(500);
+            entity.Property(request => request.CancellationReason).HasMaxLength(500);
             entity.HasIndex(request => new { request.CustomerId, request.SubmittedAtUtc });
             entity.HasIndex(request => new { request.DeliveredToShopAtUtc, request.SubmittedAtUtc, request.Id });
             entity.HasOne<WebsitePet>().WithMany().HasForeignKey(request => new { request.CustomerId, request.PetId })
@@ -69,6 +70,9 @@ public class CloudDbContext
         builder.Entity<Customer>(entity =>
         {
             entity.HasKey(c => c.Id);
+            entity.Property(c => c.TermsVersion).HasMaxLength(20);
+            entity.Property(c => c.ShopPhone).HasMaxLength(11);
+            entity.Property(c => c.ShopProfileRevision).IsConcurrencyToken();
 
             entity.Property(c => c.FirstName)
                 .HasMaxLength(100)

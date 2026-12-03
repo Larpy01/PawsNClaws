@@ -248,3 +248,12 @@
   .shell-sidebar, .shell-header, .shell-backdrop, .shell-dialog { display: none !important; }
   .shell-frame, .shell-frame[data-sidebar-expanded] { display: block; }
 }
+.shell-sync-status {
+    font-size: .78rem;
+    line-height: 1.2;
+    text-align: end;
+}
+
+.shell-sync-status[data-online="true"]::before {
+    content: "● ";
+}

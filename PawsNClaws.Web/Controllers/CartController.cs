@@ -1,5 +1,7 @@
+using System.Security.Cryptography;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Web.Models;
@@ -8,13 +10,15 @@ using PawsNClaws.Web.Services;
 namespace PawsNClaws.Web.Controllers;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class CartController(PickupOrders orders, CustomerPortal portal) : Controller
+public sealed class CartController(PickupOrders orders, CustomerPortal portal, IDataProtectionProvider protection) : Controller
 {
+    private ITimeLimitedDataProtector OrderReviewProtector(Guid customerId) =>
+        protection.CreateProtector("PawsNClaws.Web.PickupOrderReview.v1", customerId.ToString()).ToTimeLimitedDataProtector();
+
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken token)
     {
         var page = await orders.CartAsync(ReadCart(), new PickupOrderForm { SubmissionId = Guid.NewGuid() }, token);
-        page.Input.ExpectedTotal = page.Total;
         return View(page);
     }
 
@@ -51,25 +55,56 @@ public sealed class CartController(PickupOrders orders, CustomerPortal portal) :
         HttpContext.Session.SetString(PickupOrders.CartKey, JsonSerializer.Serialize(cart));
 
     [Authorize, HttpPost]
-    public async Task<IActionResult> Checkout([Bind(Prefix = "Input")] PickupOrderForm input, CancellationToken token)
+    public async Task<IActionResult> Review([Bind(Prefix = "Input")] PickupOrderForm input, CancellationToken token)
     {
         if (await portal.CustomerIdAsync(User, token) is not Guid customerId) return Forbid();
-        var cart = ReadCart();
         if (input.SubmissionId == Guid.Empty) return BadRequest();
-        if (ModelState.IsValid)
+        var page = await orders.CartAsync(ReadCart(), input, token);
+        if (ModelState.IsValid && page.CanOrder)
         {
-            var result = await orders.SubmitAsync(customerId, cart, input, token);
-            if (result.Id.HasValue)
-            {
-                HttpContext.Session.Remove(PickupOrders.CartKey);
-                return RedirectToAction(nameof(Order), new { id = result.Id.Value });
-            }
-            ModelState.AddModelError(string.Empty, result.Error!);
+            var review = new PickupOrderReview(input.SubmissionId, input.Phone, page.Total, page.OrderLines());
+            var confirmation = OrderReviewProtector(customerId).Protect(JsonSerializer.Serialize(review), TimeSpan.FromHours(1));
+            return View(new PickupOrderReviewPage(review, confirmation));
         }
-        var page = await orders.CartAsync(cart, input, token);
-        page.Input.ExpectedTotal = page.Total;
-        ModelState.Remove("Input.ExpectedTotal");
+        if (!page.CanOrder)
+            ModelState.AddModelError(string.Empty, "Update or remove unavailable items before ordering.");
         return View(nameof(Index), page);
+    }
+
+    [Authorize, HttpPost]
+    public async Task<IActionResult> Checkout(string? confirmation, CancellationToken token)
+    {
+        if (await portal.CustomerIdAsync(User, token) is not Guid customerId) return Forbid();
+        PickupOrderReview? review = null;
+        if (confirmation is { Length: > 0 and <= 32768 })
+        {
+            try
+            {
+                review = JsonSerializer.Deserialize<PickupOrderReview>(OrderReviewProtector(customerId).Unprotect(confirmation));
+            }
+            catch (CryptographicException)
+            {
+                // Expired or unrecognized confirmation. The cart can be reviewed again.
+            }
+        }
+        if (review is null)
+        {
+            TempData["PortalMessage"] = "Review your cart before placing the order.";
+            return RedirectToAction(nameof(Index));
+        }
+        var cart = ReadCart();
+        var result = await orders.SubmitAsync(customerId, cart, review, token);
+        if (result.Id.HasValue)
+        {
+            if (result.Created)
+                HttpContext.Session.Remove(PickupOrders.CartKey);
+            return RedirectToAction(nameof(Order), new { id = result.Id.Value });
+        }
+        ModelState.AddModelError(string.Empty, result.Error!);
+        return View(nameof(Index), await orders.CartAsync(cart, new PickupOrderForm
+        {
+            SubmissionId = review.SubmissionId, Phone = review.Phone
+        }, token));
     }
 
     [Authorize, HttpGet]

@@ -14,13 +14,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] · Paws N’ Claws</title>
-    <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/typography.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/form-validation.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/table-pagination.css" asp-append-version="true" />
-    <link rel="stylesheet" href="~/PawsNClaws.Local.styles.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/workspace.css" asp-append-version="true" />
     @if (workspace)
     {
@@ -37,7 +35,7 @@
     {
         <a class="visually-hidden-focusable workspace-skip" href="#main-content">Skip to content</a>
         <div class="shell-frame"
-             data-sidebar-expanded="@((Context.Request.Cookies["sidebar_state"] == "true").ToString().ToLowerInvariant())">
+             data-sidebar-expanded="@(WorkspaceAppearance.GetSidebarExpanded(Context).ToString().ToLowerInvariant())">
             <partial name="_WorkspaceSidebar" />
             <main id="main-content" class="workspace-content @moduleClass" tabindex="-1">
                 @if (!string.IsNullOrWhiteSpace(pageHeading))
@@ -69,9 +67,6 @@
         </main>
     }
     <partial name="_ActionConfirmation" />
-    <script src="~/lib/jquery/dist/jquery.min.js"></script>
-    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="~/js/site.js" asp-append-version="true"></script>
     <script src="~/js/appearance.js" asp-append-version="true" defer></script>
     <script src="~/js/form-validation.js" asp-append-version="true" defer></script>
     <script src="~/js/action-confirmation.js" asp-append-version="true" defer></script>

@@ -31,6 +31,21 @@ public sealed class InventoryWorkflowTests : IAsyncLifetime
     }
 
     [Fact]
+    public void Stock_balances_use_one_grouped_sql_server_query()
+    {
+        using var db = new LocalDbContext(new DbContextOptionsBuilder<LocalDbContext>()
+            .UseSqlServer("Server=localhost;Database=QueryTranslationOnly;Integrated Security=True").Options);
+        var service = new InventoryService(db, new InventoryEvidenceStore(_directory.FullName),
+            NullLogger<InventoryService>.Instance, new RetailTax(false));
+
+        var sql = service.StockBalances(new DateOnly(2026, 12, 2)).ToQueryString();
+        Assert.Contains("LEFT JOIN", sql);
+        Assert.Contains("GROUP BY", sql);
+        Assert.Contains("[ExpiryDate]", sql);
+        Assert.Contains("[Quarantined]", sql);
+    }
+
+    [Fact]
     public async Task Partial_receipt_and_disposal_hold_preserve_balances_and_evidence_ownership()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -177,7 +192,10 @@ public sealed class InventoryScreenTests(LocalAppFactory app) : IClassFixture<Lo
         Assert.Equal(HttpStatusCode.Redirect, login.StatusCode);
         using var page = await client.GetAsync("/Inventory", ct);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
-        Assert.Contains("Stock Out requests", await page.Content.ReadAsStringAsync(ct));
+        var stockPage = await page.Content.ReadAsStringAsync(ct);
+        Assert.Contains("Stock balances", stockPage);
+        Assert.DoesNotContain("Stock Out requests", stockPage);
+        Assert.Contains("Stock Out requests", await client.GetStringAsync("/Inventory?section=adjust", ct));
         using var form = new FormUrlEncodedContent(new Dictionary<string, string>());
         using var post = await client.PostAsync("/Inventory/Post", form, ct);
         Assert.Equal(HttpStatusCode.BadRequest, post.StatusCode);
@@ -216,9 +234,10 @@ public sealed class InventoryScreenTests(LocalAppFactory app) : IClassFixture<Lo
         var html = await page.Content.ReadAsStringAsync(ct);
         Assert.Equal(HttpStatusCode.OK, page.StatusCode);
         Assert.Contains("Inventory operation recorded.", html);
-        Assert.Contains("Screen test supplier", html);
+        Assert.DoesNotContain("Screen test supplier", html);
         var ledger = await client.GetStringAsync("/Inventory?section=ledger&ledgerSearch=Screen%20receiving&ledgerMovement=StockIn&ledgerSort=product", ct);
         Assert.Contains("Screen receiving item</th>", ledger);
+        Assert.Contains("Screen test supplier", ledger);
         var filteredLedger = await client.GetStringAsync("/Inventory?section=ledger&ledgerMovement=Sale", ct);
         Assert.DoesNotContain("Screen receiving item</th>", filteredLedger);
 

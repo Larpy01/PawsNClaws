@@ -1,0 +1,14 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration Configuration
+@{
+    var businessName = Configuration["Business:RegisteredName"];
+    var address = Configuration["Business:Address"];
+    var email = Configuration["Business:Email"];
+    var phone = Configuration["Business:Phone"];
+}
+<address>
+    <strong>@(string.IsNullOrWhiteSpace(businessName) ? "Paws N’ Claws Grooming Services" : businessName)</strong><br />
+    @if (!string.IsNullOrWhiteSpace(address)) { <span>@address</span><br /> }
+    else { <span>Davao City, Philippines</span><br /> }
+    @if (!string.IsNullOrWhiteSpace(email)) { <a href="mailto:@email">@email</a> }
+    @if (!string.IsNullOrWhiteSpace(phone)) { <a href="tel:@phone.Replace(" ", "")">@phone</a> }
+</address>

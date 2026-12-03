@@ -1,0 +1,6 @@
+@model string
+<nav class="actions customer-account-nav" aria-label="Your account">
+    <a class="button secondary" asp-controller="Account" asp-action="Index" aria-current="@(Model == "Overview" ? "page" : null)">Overview</a>
+    <a class="button secondary" asp-controller="CustomerProfile" asp-action="Index" aria-current="@(Model == "Profile" ? "page" : null)">Profile</a>
+    <a class="button secondary" asp-controller="CustomerProfile" asp-action="Settings" aria-current="@(Model == "Settings" ? "page" : null)">Settings</a>
+</nav>

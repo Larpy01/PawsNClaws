@@ -21,8 +21,9 @@
         const label = (submitter?.getAttribute("aria-label") || submitter?.textContent?.trim() ||
             submitter?.value || "this action").replace(/\s+/g, " ");
         message.textContent = prompt || `Do you want to continue with “${label}”?`;
-        accept.classList.toggle("btn-danger", Boolean(danger));
-        accept.classList.toggle("btn-primary", !danger);
+        const confirmDanger = Boolean(danger) || form.hasAttribute("data-confirm-danger");
+        accept.classList.toggle("btn-danger", confirmDanger);
+        accept.classList.toggle("btn-primary", !confirmDanger);
         pending = { form, submitter };
         dialog.showModal();
     });

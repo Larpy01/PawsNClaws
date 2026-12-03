@@ -11,16 +11,207 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using PawsNClaws.Domain.Entities;
+using PawsNClaws.Infastructure.Features;
+using PawsNClaws.Infastructure.Features.Customers;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Infastructure.Persistence.Cloud;
 using PawsNClaws.Infastructure.Persistence.Local;
+using PawsNClaws.Local.Controllers;
 using PawsNClaws.SyncWorker;
-using PawsNClaws.Web.Controllers;
+using WebsiteAccountController = PawsNClaws.Web.Controllers.AccountController;
 
 namespace PawsNClaws.IntegrationTests;
 
 public sealed class WebsiteBookingTests
 {
+    [Fact]
+    public async Task Customer_can_open_profile_and_settings_from_my_account_and_save_account_changes()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var website = new WebsiteFactory();
+        using var browser = website.CreateBrowser();
+        using var anonymous = await browser.GetAsync("/Account/Profile", token);
+        Assert.Equal(HttpStatusCode.Redirect, anonymous.StatusCode);
+        Assert.Contains("/Account/Login", anonymous.Headers.Location?.OriginalString);
+        var password = TestEmployee.GeneratePassword();
+        const string oldEmail = "profile-test@example.test";
+        const string newEmail = "profile-updated@example.test";
+        await RegisterAndSignInAsync(browser, oldEmail, password);
+
+        var overview = await browser.GetStringAsync("/Account", token);
+        Assert.Contains("href=\"/Account/Profile\"", overview);
+        Assert.Contains("href=\"/Account/Settings\"", overview);
+        Assert.Contains("data-page-skeleton hidden", overview);
+        using var settings = await PostAsync(browser, "/Account/Settings", new()
+        {
+            ["Theme"] = "Dark", ["TextSize"] = "ExtraLarge", ["HighContrast"] = "true",
+            ["UnderlineLinks"] = "true", ["ReduceMotion"] = "true"
+        });
+        Assert.Equal(HttpStatusCode.Redirect, settings.StatusCode);
+        Assert.Contains("data-customer-reduced-motion=\"true\"", await browser.GetStringAsync("/Account/Settings", token));
+
+        var details = new Dictionary<string, string>
+        {
+            ["Details.FirstName"] = "Jordan", ["Details.LastName"] = "Rivera", ["Details.Email"] = newEmail
+        };
+        using var rejected = await PostAsync(browser, "/Account/Profile/Details", new(details), "/Account/Profile");
+        Assert.Contains("Unable to verify your current password", await rejected.Content.ReadAsStringAsync(token));
+        details["Details.CurrentPassword"] = password;
+        using var changed = await PostAsync(browser, "/Account/Profile/Details", details, "/Account/Profile");
+        Assert.Equal(HttpStatusCode.Redirect, changed.StatusCode);
+        Assert.StartsWith("/Account/Login", changed.Headers.Location?.OriginalString);
+
+        using var signedIn = await PostAsync(browser, "/Account/Login", new() { ["Email"] = newEmail, ["Password"] = password });
+        Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
+        var profile = await browser.GetStringAsync("/Account/Profile", token);
+        Assert.Contains("Jordan", profile);
+        Assert.Contains(newEmail, profile);
+        Assert.Contains("data-customer-reduced-motion=\"true\"", profile);
+        Assert.Contains("data-theme=\"dark\"", profile);
+        Assert.Contains("data-text-size=\"extralarge\"", profile);
+        Assert.Contains("data-high-contrast=\"true\"", profile);
+        Assert.Contains("data-underline-links=\"true\"", profile);
+
+        var newPassword = TestEmployee.GeneratePassword();
+        using var changedPassword = await PostAsync(browser, "/Account/Profile/Password", new()
+        {
+            ["Password.CurrentPassword"] = password, ["Password.NewPassword"] = newPassword,
+            ["Password.ConfirmPassword"] = newPassword
+        }, "/Account/Profile");
+        Assert.Equal(HttpStatusCode.Redirect, changedPassword.StatusCode);
+        Assert.StartsWith("/Account/Login", changedPassword.Headers.Location?.OriginalString);
+        using var signedInAgain = await PostAsync(browser, "/Account/Login", new() { ["Email"] = newEmail, ["Password"] = newPassword });
+        Assert.Equal(HttpStatusCode.Redirect, signedInAgain.StatusCode);
+
+        var signOut = await browser.GetStringAsync("/Account/ConfirmSignOut?fromSettings=true", token);
+        Assert.Contains("Stay signed in", signOut);
+        Assert.Contains("href=\"/Account/Settings\"", signOut);
+        Assert.Contains("data-theme=\"dark\"", await browser.GetStringAsync("/Account/Settings", token));
+        using var signedOut = await PostAsync(browser, "/Account/Logout", new(), "/Account/ConfirmSignOut");
+        Assert.Equal(HttpStatusCode.Redirect, signedOut.StatusCode);
+        var publicPage = await browser.GetStringAsync("/", token);
+        Assert.Contains("data-theme=\"system\"", publicPage);
+        Assert.DoesNotContain("data-high-contrast=\"true\"", publicPage);
+    }
+
+    [Fact]
+    public async Task Consented_shop_profile_imports_once_and_reports_connectivity()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var website = new WebsiteFactory();
+        await using var local = new LocalAppFactory();
+        using var buyer = website.CreateBrowser();
+        using var staff = local.CreateBrowser();
+        var manager = await local.CreateEmployeeAsync(LocalRoles.Manager);
+        using var staffLogin = await LocalAppFactory.SignInAsync(staff, manager);
+        const string email = "shop-import-qa@example.test";
+        await RegisterAndSignInAsync(buyer, email);
+        await using var services = SyncServices(local, website);
+        using var sync = new Worker(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<Worker>.Instance);
+        Assert.Contains("\"online\":false", await staff.GetStringAsync("/SyncStatus", token));
+        await sync.SyncOnceAsync(token);
+
+        await using var scope = local.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        Assert.False(await db.Set<CustomerRecord>().AnyAsync(token));
+        using var shared = await PostAsync(buyer, "/Account/ShopProfile", new()
+        {
+            ["ShopProfile.ShareWithShop"] = "true", ["ShopProfile.Phone"] = "09000000001"
+        }, "/Account");
+        Assert.Equal(HttpStatusCode.Redirect, shared.StatusCode);
+        await sync.SyncOnceAsync(token);
+        await sync.SyncOnceAsync(token);
+        var customer = await db.Set<CustomerRecord>().AsNoTracking().SingleAsync(token);
+        Assert.Equal(email, customer.Email);
+        Assert.Equal("09000000001", customer.Phone);
+        Assert.True(customer.RecordConsent);
+        Assert.Contains("\"online\":true", await staff.GetStringAsync("/SyncStatus", token));
+    }
+
+    [Fact]
+    public async Task Contact_page_and_homepage_show_business_details_and_homepage_serves_hero()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var website = new WebsiteFactory();
+        using var browser = website.CreateBrowser();
+        var contact = await browser.GetStringAsync("/Home/Contact", token);
+        var homepage = await browser.GetStringAsync("/", token);
+        foreach (var page in new[] { contact, homepage })
+        {
+            Assert.Contains("V. Mapa St", page);
+            Assert.Contains("mailto:pawsnclaws@gmail.com", page);
+            Assert.Contains("tel:09776554576", page);
+        }
+        Assert.Contains("alt=\"A smiling golden retriever\"", homepage);
+        using var hero = await browser.GetAsync("/images/paws-hero.webp", token);
+        hero.EnsureSuccessStatusCode();
+        Assert.Equal("image/webp", hero.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task Cookie_notice_can_be_dismissed_and_restored()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var website = new WebsiteFactory();
+        using var browser = website.CreateBrowser();
+        Assert.Contains("Dismiss notice", await browser.GetStringAsync("/Home/Cookies", token));
+
+        using var dismissed = await PostAsync(browser, "/Home/CookieNotice", new()
+        {
+            ["dismiss"] = "true", ["returnUrl"] = "/Home/Cookies"
+        }, "/Home/Cookies");
+        Assert.Equal(HttpStatusCode.Redirect, dismissed.StatusCode);
+        Assert.DoesNotContain("Dismiss notice", await browser.GetStringAsync("/Home/Cookies", token));
+
+        using var restored = await PostAsync(browser, "/Home/CookieNotice", new(), "/Home/Cookies");
+        Assert.Equal(HttpStatusCode.Redirect, restored.StatusCode);
+        Assert.Contains("Dismiss notice", await browser.GetStringAsync("/Home/Cookies", token));
+    }
+
+    [Fact]
+    public async Task Registration_requires_adult_confirmation_and_acceptance_of_terms()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var website = new WebsiteFactory();
+        using var browser = website.CreateBrowser();
+        var fields = new Dictionary<string, string>
+        {
+            ["FirstName"] = "QA_MARK", ["LastName"] = "Customer",
+            ["Email"] = "privacy-qa@example.test", ["Password"] = TestEmployee.GeneratePassword()
+        };
+        using var rejected = await PostAsync(browser, "/Account/Register", new(fields));
+        var page = await rejected.Content.ReadAsStringAsync(token);
+        Assert.Equal(HttpStatusCode.OK, rejected.StatusCode);
+        Assert.Contains("An adult aged 18 or older must create the account.", page);
+        Assert.Contains("Accept the terms of service to create an account.", page);
+
+        fields["IsAdult"] = "true";
+        fields["AcceptTerms"] = "true";
+        using var accepted = await PostAsync(browser, "/Account/Register", new(fields));
+        Assert.Equal(HttpStatusCode.Redirect, accepted.StatusCode);
+        await using var scope = website.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        var customer = await db.Customers.SingleAsync(token);
+        Assert.NotNull(customer.TermsAcceptedAtUtc);
+        Assert.Equal(PawsNClaws.Web.Services.CustomerPortal.TermsVersion, customer.TermsVersion);
+    }
+
+    [Fact]
+    public void Matching_local_pets_query_translates_to_sql_server()
+    {
+        using var db = new LocalDbContext(new DbContextOptionsBuilder<LocalDbContext>()
+            .UseSqlServer("Server=localhost;Database=QueryTranslationOnly;Integrated Security=True").Options);
+        var controller = new OnlineBookingsController(db, new CustomerRecords(db), new WorkspaceRecords(db));
+        var request = new WebsiteBookingInboxItem { Phone = "09000000000", PetName = "Mochi", PetSpecies = "Dog" };
+
+        var sql = controller.MatchingPets(request).Take(50).ToQueryString();
+        Assert.Contains("SELECT TOP(", sql);
+        Assert.Contains("ORDER BY", sql);
+        Assert.Contains("[Phone] =", sql);
+        Assert.Contains("[Name] =", sql);
+        Assert.Contains("[Species] =", sql);
+    }
+
     [Fact]
     public async Task Customer_can_submit_a_request_once_and_cannot_use_another_customers_pet()
     {
@@ -108,7 +299,31 @@ public sealed class WebsiteBookingTests
         }, "/GroomingAppointments?date=" + appointment.StartsAtUtc.AddHours(8).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
         Assert.Equal(HttpStatusCode.Redirect, cancelled.StatusCode);
         await sync.SyncOnceAsync(token);
-        Assert.Contains("Appointment cancelled", await first.GetStringAsync("/Account", token));
+        var cancelledAppointment = await first.GetStringAsync("/Account", token);
+        Assert.Contains("Appointment cancelled", cancelledAppointment);
+        Assert.Contains("QA test cancellation", cancelledAppointment);
+
+        request["Input.SubmissionId"] = Guid.NewGuid().ToString();
+        using var pendingRequest = await PostAsync(first, "/Book", new(request));
+        Assert.Equal(HttpStatusCode.Redirect, pendingRequest.StatusCode);
+        await sync.SyncOnceAsync(token);
+        var pendingId = await shop.WebsiteBookingInbox.Where(item => item.Id != inbox.Id).Select(item => item.Id).SingleAsync(token);
+        var pendingPath = $"/OnlineBookings/Confirm/{pendingId}";
+        var cancelPath = $"/OnlineBookings/Cancel/{pendingId}";
+        using var missingReason = await PostAsync(staff, cancelPath, new(), pendingPath);
+        Assert.Contains("Enter a reason for cancelling", await missingReason.Content.ReadAsStringAsync(token));
+        Assert.False(await shop.WebsiteBookingInbox.Where(item => item.Id == pendingId).Select(item => item.RequestCancelled).SingleAsync(token));
+
+        const string reason = "The shop is closed that day.";
+        using var pendingCancellation = await PostAsync(staff, cancelPath, new() { ["reason"] = reason }, pendingPath);
+        Assert.Equal(pendingPath, pendingCancellation.Headers.Location?.OriginalString);
+        Assert.DoesNotContain(reason, await first.GetStringAsync("/Account", token));
+        await sync.SyncOnceAsync(token);
+        var cancelledRequest = await first.GetStringAsync("/Account", token);
+        Assert.Contains("Request cancelled", cancelledRequest);
+        Assert.Contains(reason, cancelledRequest);
+        Assert.DoesNotContain(reason, await second.GetStringAsync("/Account", token));
+        Assert.Null(await shop.WebsiteBookingInbox.Where(item => item.Id == pendingId).Select(item => item.AppointmentId).SingleAsync(token));
     }
 
     [Fact]
@@ -176,6 +391,25 @@ public sealed class WebsiteBookingTests
         Assert.Equal(appointment.Id, result.AppointmentId);
         Assert.Equal(appointment.StartsAtUtc, result.AppointmentStartsAtUtc);
         Assert.NotNull(result.DecisionRevision);
+
+        var cancel = $"/OnlineBookings/Cancel/{inbox.Id}";
+        var cancellation = new Dictionary<string, string>
+        {
+            ["revision"] = result.DecisionRevision.ToString()!, ["reason"] = "The groomer is unavailable."
+        };
+        using var deniedCancellation = await PostAsync(readOnlyStaff, cancel, new(cancellation), "/CashDrawer");
+        Assert.Contains("/Account/AccessDenied", deniedCancellation.Headers.Location?.OriginalString);
+        Assert.Contains("Manage request", await staff.GetStringAsync("/OnlineBookings", token));
+        using var cancelled = await PostAsync(staff, cancel, new(cancellation), process);
+        Assert.Equal(process, cancelled.Headers.Location?.OriginalString);
+        var closed = await db.WebsiteBookingInbox.AsNoTracking().SingleAsync(token);
+        Assert.True(closed.RequestCancelled);
+        Assert.True(closed.AppointmentCancelled);
+        Assert.Equal(cancellation["reason"], closed.CancellationReason);
+        Assert.NotNull(await db.Set<GroomingAppointment>().Select(item => item.CancelledAtUtc).SingleAsync(token));
+        using var reopen = await PostAsync(staff, schedule, new(fields), form);
+        Assert.Contains("This online request has been cancelled.", await reopen.Content.ReadAsStringAsync(token));
+        Assert.Single(await db.Set<GroomingAppointment>().ToListAsync(token));
     }
 
     [Fact]
@@ -199,39 +433,88 @@ public sealed class WebsiteBookingTests
         await using var shopScope = local.Services.CreateAsyncScope();
         var shop = shopScope.ServiceProvider.GetRequiredService<LocalDbContext>();
         var product = new Product { SKU = "QA-MARK-BRUSH", Name = "QA_MARK Pet brush", Price = 100m, IsVisibleOnline = true };
-        var batch = new InventoryBatch { ProductId = product.Id, OnHand = 5, Quarantined = 1 };
-        shop.AddRange(product, batch, new InventoryStock { ProductId = product.Id, QuantityOnHand = 5 });
+        var batch = new InventoryBatch { ProductId = product.Id, OnHand = 105, Quarantined = 1 };
+        var expiredBatch = new InventoryBatch
+        {
+            ProductId = product.Id, OnHand = 4, ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8)).AddDays(-1)
+        };
+        const decimal startingStock = 109m;
+        shop.AddRange(product, batch, expiredBatch, new InventoryStock { ProductId = product.Id, QuantityOnHand = startingStock });
         await shop.SaveChangesAsync(token);
         await using var services = SyncServices(local, website);
         using var sync = new Worker(services.GetRequiredService<IServiceScopeFactory>(), NullLogger<Worker>.Instance);
         await sync.SyncOnceAsync(token);
-        var homepage = await buyer.GetStringAsync("/", token);
+        using var homepageResponse = await buyer.GetAsync("/", token);
+        homepageResponse.EnsureSuccessStatusCode();
+        Assert.True(homepageResponse.Headers.CacheControl?.NoStore);
+        var homepage = await homepageResponse.Content.ReadAsStringAsync(token);
+        var stylesheet = System.Text.RegularExpressions.Regex.Match(homepage, "href=\"([^\"]*/css/site[^\"]*\\.css[^\"]*)\"");
+        Assert.True(stylesheet.Success);
+        using var asset = await buyer.GetAsync(WebUtility.HtmlDecode(stylesheet.Groups[1].Value), token);
+        asset.EnsureSuccessStatusCode();
+        Assert.True(asset.Headers.CacheControl?.Extensions.Any(extension => extension.Name == "immutable") == true,
+            $"Stylesheet {stylesheet.Groups[1].Value} returned Cache-Control {asset.Headers.CacheControl}.");
         Assert.Contains("Their best days start here", homepage);
-        Assert.Contains(product.Name, homepage);
-        using var hero = await buyer.GetAsync("/images/paws-hero.webp", token);
-        Assert.Equal(HttpStatusCode.OK, hero.StatusCode);
-        Assert.Equal("image/webp", hero.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("data-featured-products-url=", homepage);
+        Assert.DoesNotContain(product.Name, homepage);
+        using var featured = await buyer.GetAsync("/Home/FeaturedProducts", token);
+        featured.EnsureSuccessStatusCode();
+        Assert.True(featured.Headers.CacheControl?.NoStore);
+        Assert.Contains(product.Name, await featured.Content.ReadAsStringAsync(token));
+        var shopPage = await buyer.GetStringAsync("/Shop", token);
+        Assert.Contains("104 units in stock", shopPage);
+        Assert.Contains("max=\"99\"", shopPage);
         using var added = await PostAsync(buyer, "/Cart/Set", new()
         {
             ["productId"] = product.Id.ToString(), ["quantity"] = "2"
         }, "/Shop");
         Assert.Equal(HttpStatusCode.Redirect, added.StatusCode);
+        Assert.Contains("104 in stock", await buyer.GetStringAsync("/Cart", token));
         var submission = Guid.NewGuid().ToString();
         var orderFields = new Dictionary<string, string>
         {
-            ["Input.SubmissionId"] = submission, ["Input.Phone"] = "09000000000", ["Input.ExpectedTotal"] = "200.00"
+            ["Input.SubmissionId"] = submission, ["Input.Phone"] = "09000000000"
         };
-        using var created = await PostAsync(buyer, "/Cart/Checkout", new(orderFields), "/Cart");
+        using var bypass = await PostAsync(buyer, "/Cart/Checkout", new(orderFields), "/Cart");
+        Assert.Equal("/Cart", bypass.Headers.Location?.OriginalString);
+        using var reviewed = await PostAsync(buyer, "/Cart/Review", new(orderFields), "/Cart");
+        reviewed.EnsureSuccessStatusCode();
+        var reviewHtml = await reviewed.Content.ReadAsStringAsync(token);
+        Assert.Contains("Total due at pickup", reviewHtml);
+        Assert.Contains("09000000000", reviewHtml);
+        Assert.Contains(product.Name, reviewHtml);
+        Assert.Contains("Back to cart", reviewHtml);
+        await using var websiteScope = website.Services.CreateAsyncScope();
+        Assert.False(await websiteScope.ServiceProvider.GetRequiredService<CloudDbContext>().WebsiteOrders.AnyAsync(token));
+        var confirmation = System.Text.RegularExpressions.Regex.Match(reviewHtml, "name=\"confirmation\" value=\"([^\"]+)\"");
+        Assert.True(confirmation.Success);
+        var confirmFields = new Dictionary<string, string> { ["confirmation"] = WebUtility.HtmlDecode(confirmation.Groups[1].Value) };
+        using var crossAccount = await PostAsync(other, "/Cart/Checkout", new(confirmFields), "/Account");
+        Assert.Equal("/Cart", crossAccount.Headers.Location?.OriginalString);
+        using var quantityChanged = await PostAsync(buyer, "/Cart/Set", new()
+        {
+            ["productId"] = product.Id.ToString(), ["quantity"] = "3"
+        }, "/Cart");
+        Assert.Equal(HttpStatusCode.Redirect, quantityChanged.StatusCode);
+        using var staleReview = await PostAsync(buyer, "/Cart/Checkout", new(confirmFields), "/Cart");
+        Assert.Contains("Your cart or prices changed", await staleReview.Content.ReadAsStringAsync(token));
+        Assert.False(await websiteScope.ServiceProvider.GetRequiredService<CloudDbContext>().WebsiteOrders.AnyAsync(token));
+        using var quantityRestored = await PostAsync(buyer, "/Cart/Set", new()
+        {
+            ["productId"] = product.Id.ToString(), ["quantity"] = "2"
+        }, "/Cart");
+        Assert.Equal(HttpStatusCode.Redirect, quantityRestored.StatusCode);
+        using var created = await PostAsync(buyer, "/Cart/Checkout", new(confirmFields), "/Cart");
         Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
         var orderPath = created.Headers.Location!.OriginalString;
         var orderId = Guid.Parse(orderPath.Split('/')[^1]);
-        using var repeated = await PostAsync(buyer, "/Cart/Checkout", new(orderFields), "/Account");
+        using var repeated = await PostAsync(buyer, "/Cart/Checkout", new(confirmFields), "/Account");
         Assert.Equal(orderPath, repeated.Headers.Location?.OriginalString);
         using var unauthorized = await other.GetAsync(orderPath, token);
         Assert.Equal(HttpStatusCode.NotFound, unauthorized.StatusCode);
         await sync.SyncOnceAsync(token);
         await sync.SyncOnceAsync(token);
-        Assert.Equal(5m, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
+        Assert.Equal(startingStock, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
         Assert.Equal(orderId, await shop.WebsiteOrderInbox.Select(item => item.Id).SingleAsync(token));
         Assert.Contains("Received by shop", await buyer.GetStringAsync(orderPath, token));
 
@@ -243,7 +526,7 @@ public sealed class WebsiteBookingTests
         Assert.Equal(HttpStatusCode.OK, changedPrice.StatusCode);
         Assert.Contains("An item price changed", await changedPrice.Content.ReadAsStringAsync(token));
         Assert.False(await shop.Set<RetailSale>().AnyAsync(token));
-        Assert.Equal(5m, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
+        Assert.Equal(startingStock, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
         product.Price = 100m;
         await shop.SaveChangesAsync(token);
         using var collected = await PostAsync(staff, $"/PickupOrders/Collect/{orderId}", new(fields), details);
@@ -251,9 +534,10 @@ public sealed class WebsiteBookingTests
         using var replay = await PostAsync(staff, $"/PickupOrders/Collect/{orderId}", new(fields), "/RetailCheckout");
         Assert.Equal(collected.Headers.Location?.OriginalString, replay.Headers.Location?.OriginalString);
         Assert.Equal(orderId, await shop.Set<RetailSale>().Select(sale => sale.Id).SingleAsync(token));
-        Assert.Equal(3m, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
+        Assert.Equal(startingStock - 2m, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
         await sync.SyncOnceAsync(token);
         Assert.Contains("Paid and collected", await buyer.GetStringAsync(orderPath, token));
+        Assert.Contains("102 units in stock", await buyer.GetStringAsync("/Shop?query=brush", token));
 
         using var refunded = await PostAsync(supervisor, $"/RetailCheckout/{orderId}/Void", new()
         {
@@ -262,7 +546,7 @@ public sealed class WebsiteBookingTests
         Assert.Equal(HttpStatusCode.Redirect, refunded.StatusCode);
         await sync.SyncOnceAsync(token);
         Assert.Contains("Refunded", await buyer.GetStringAsync(orderPath, token));
-        Assert.Equal(5m, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
+        Assert.Equal(startingStock, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
         var cashEntries = await shop.Set<CashDrawerEntry>().Where(entry => entry.ReferenceId == orderId)
             .Select(entry => entry.Amount).OrderBy(amount => amount).ToArrayAsync(token);
         Assert.Equal(new[] { -200m, 200m }, cashEntries);
@@ -274,12 +558,13 @@ public sealed class WebsiteBookingTests
             .AddSingleton(local.Services.GetRequiredService<DbContextOptions<LocalDbContext>>())
             .AddScoped<CloudDbContext>().AddScoped<LocalDbContext>().BuildServiceProvider();
 
-    private static async Task RegisterAndSignInAsync(HttpClient browser, string email)
+    private static async Task RegisterAndSignInAsync(HttpClient browser, string email, string? password = null)
     {
-        var password = TestEmployee.GeneratePassword();
+        password ??= TestEmployee.GeneratePassword();
         using var registered = await PostAsync(browser, "/Account/Register", new()
         {
-            ["FirstName"] = "QA_MARK", ["LastName"] = "Customer", ["Email"] = email, ["Password"] = password
+            ["FirstName"] = "QA_MARK", ["LastName"] = "Customer", ["Email"] = email, ["Password"] = password,
+            ["IsAdult"] = "true", ["AcceptTerms"] = "true"
         });
         Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);
         using var signedIn = await PostAsync(browser, "/Account/Login", new() { ["Email"] = email, ["Password"] = password });
@@ -294,7 +579,7 @@ public sealed class WebsiteBookingTests
         return await browser.PostAsync(path, form, TestContext.Current.CancellationToken);
     }
 
-    private sealed class WebsiteFactory : WebApplicationFactory<AccountController>
+    private sealed class WebsiteFactory : WebApplicationFactory<WebsiteAccountController>
     {
         private readonly string databaseName = Guid.NewGuid().ToString();
 
@@ -302,7 +587,12 @@ public sealed class WebsiteBookingTests
         {
             builder.UseEnvironment("Testing");
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
-                new Dictionary<string, string?> { ["ConnectionStrings:CloudConnection"] = "in-memory test" }));
+                new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:CloudConnection"] = "in-memory test",
+                    // Verify published caching headers against the test host's build manifest.
+                    ["EnableStaticAssetsDevelopmentCaching"] = "true"
+                }));
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IDbContextOptionsConfiguration<CloudDbContext>>();

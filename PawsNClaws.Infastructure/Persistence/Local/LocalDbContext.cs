@@ -41,6 +41,11 @@ public class LocalDbContext
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<WebsiteSyncStatus>(status =>
+        {
+            status.ToTable("WebsiteSyncStatus");
+            status.Property(item => item.Id).ValueGeneratedNever();
+        });
         builder.Entity<WebsiteBookingInboxItem>(item =>
         {
             item.Property(request => request.Id).ValueGeneratedNever();
@@ -50,6 +55,7 @@ public class LocalDbContext
             item.Property(request => request.PetBreed).HasMaxLength(100);
             item.Property(request => request.Phone).HasMaxLength(11);
             item.Property(request => request.Notes).HasMaxLength(500);
+            item.Property(request => request.CancellationReason).HasMaxLength(500);
             item.Property(request => request.DecisionRevision).IsConcurrencyToken();
             item.HasIndex(request => new { request.SubmittedAtUtc, request.Id });
             item.HasIndex(request => request.AppointmentId).IsUnique();

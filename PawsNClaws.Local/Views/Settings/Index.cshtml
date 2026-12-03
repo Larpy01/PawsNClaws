@@ -4,7 +4,7 @@
     ViewData["PageHeading"] = ViewData["Title"];
     var theme = WorkspaceAppearance.GetTheme(Context);
     var contrast = WorkspaceAppearance.GetContrast(Context);
-    var expanded = Context.Request.Cookies["sidebar_state"] == "true";
+    var expanded = WorkspaceAppearance.GetSidebarExpanded(Context);
 }
 <div class="module-grid">
     <section class="module-panel" aria-labelledby="settings-account">
@@ -23,7 +23,8 @@
         <h2 id="settings-session">Session and privacy</h2>
         <p>Sign out when you finish using a shared workstation.</p>
         <div class="workspace-page-actions">
-            <form asp-controller="@(Model.IsTechnical ? "TechnicalAccount" : "Account")" asp-action="Logout" method="post" data-confirm="Log out of this session?">
+            <form asp-controller="@(Model.IsTechnical ? "TechnicalAccount" : "Account")" asp-action="Logout" method="post"
+                  data-confirm="Log out of this session?" data-confirm-danger>
                 <button class="btn btn-outline-secondary" type="submit">Log out</button>
             </form>
             <a class="btn btn-link" asp-controller="Home" asp-action="Privacy" target="_blank" rel="noopener">Privacy policy <span class="visually-hidden">(opens in a new tab)</span></a>
@@ -32,20 +33,24 @@
 </div>
 <section class="module-panel workspace-preferences" aria-labelledby="settings-workspace">
     <h2 id="settings-workspace">Workspace preferences</h2>
-    <p>Theme and contrast reset at sign-in. Your desktop sidebar preference is saved in this browser.</p>
+    <p>Preview changes now or save them as the defaults for this account on future sign-ins.</p>
+    @if (TempData["WorkspaceDefaultsNotice"] is string notice) { <p role="status">@notice</p> }
+    <form asp-action="@(Model.IsTechnical ? "SaveTechnicalDefaults" : "SaveDefaults")" method="post">
     <fieldset>
         <legend>Theme</legend>
-        <label><input type="radio" name="paws-theme" data-appearance="theme" value="light" checked="@(theme == "light")" /> Light</label>
-        <label><input type="radio" name="paws-theme" data-appearance="theme" value="dark" checked="@(theme == "dark")" /> Dark</label>
+        <label><input type="radio" name="theme" data-appearance="theme" value="light" checked="@(theme == "light")" /> Light</label>
+        <label><input type="radio" name="theme" data-appearance="theme" value="dark" checked="@(theme == "dark")" /> Dark</label>
     </fieldset>
     <fieldset>
         <legend>Contrast</legend>
-        <label><input type="radio" name="paws-contrast" data-appearance="contrast" value="standard" checked="@(contrast == "standard")" /> Standard</label>
-        <label><input type="radio" name="paws-contrast" data-appearance="contrast" value="high" checked="@(contrast == "high")" /> High</label>
+        <label><input type="radio" name="contrast" data-appearance="contrast" value="standard" checked="@(contrast == "standard")" /> Standard</label>
+        <label><input type="radio" name="contrast" data-appearance="contrast" value="high" checked="@(contrast == "high")" /> High</label>
     </fieldset>
     <fieldset>
         <legend>Desktop sidebar</legend>
-        <label><input type="radio" name="shell-sidebar-style" value="false" checked="@(!expanded)" /> Icon rail</label>
-        <label><input type="radio" name="shell-sidebar-style" value="true" checked="@expanded" /> Expanded</label>
+        <label><input type="radio" name="sidebarExpanded" value="false" checked="@(!expanded)" /> Icon rail</label>
+        <label><input type="radio" name="sidebarExpanded" value="true" checked="@expanded" /> Expanded</label>
     </fieldset>
+    <button class="btn btn-primary mt-3" type="submit">Save workspace defaults</button>
+    </form>
 </section>

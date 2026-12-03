@@ -19,9 +19,7 @@
     if (canReceive) tabs.Add(("receive", "Receive"));
     tabs.Add(("adjust", "Adjust / Dispose"));
     tabs.Add(("ledger", "Ledger"));
-    var requestedSection = Context.Request.Query["section"].ToString();
-    var section = tabs.Any(tab => tab.Key == requestedSection) ? requestedSection
-        : Page("requestPage") > 1 ? "adjust" : Page("movementPage") > 1 || Page("receiptPage") > 1 ? "ledger" : "stock";
+    var section = ViewData["InventorySection"] as string ?? "stock";
     int Page(string key) => int.TryParse(Context.Request.Query[key], out var page) ? Math.Clamp(page, 1, 10000) : 1;
     string LedgerFilter(string key) => Context.Request.Query[key].ToString();
     var ledgerFilters = new[] { "ledgerSearch", "ledgerMovement", "ledgerFrom", "ledgerThrough", "ledgerSort" }
@@ -58,13 +56,15 @@
         <a asp-action="Index" asp-route-section="@tab.Key" aria-current="@(section == tab.Key ? "page" : null)">@tab.Label</a>
     }
 </nav>
-<div hidden="@(section != "stock")">
+@if (section == "stock")
+{
+<div>
 <section class="module-panel" aria-labelledby="stock-heading">
     <h2 id="stock-heading">Stock balances</h2>
     <div class="table-responsive" tabindex="0" role="region" aria-label="Product stock balances">
         <table class="table table-sm align-middle">
             <caption class="visually-hidden">Product stock balances</caption>
-            <thead><tr><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Unit</th><th scope="col" class="text-end">@RetailTax.PriceLabel</th><th scope="col">On hand</th><th scope="col">Usable</th><th scope="col">Quarantined</th><th scope="col">Reorder level</th>@if (canAdjust) { <th scope="col">Settings</th> }</tr></thead>
+            <thead><tr><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Unit</th><th scope="col" class="text-end">@RetailTax.PriceLabel</th><th scope="col">On hand</th><th scope="col">Usable</th><th scope="col">Quarantined</th><th scope="col">Reorder level</th>@if (canAdjust) { <th scope="col">Website catalog</th><th scope="col">Settings</th> }</tr></thead>
             <tbody>
             @foreach (var row in Model.Stock)
             {
@@ -82,6 +82,7 @@
                     <td>@row.Quarantined.ToString("0.###")</td><td>@row.ReorderLevel.ToString("0.###")</td>
                     @if (canAdjust)
                     {
+                        <td>@(row.RetailPrice is null ? "Unavailable for listing" : row.IsVisibleOnline ? "Enabled" : "Disabled")</td>
                         <td><a asp-action="Catalog" asp-route-id="@row.ProductId">Edit inventory settings</a></td>
                     }
                 </tr>
@@ -121,8 +122,11 @@
     </div>
 </details>
 </div>
+}
 
-<div hidden="@(section != "receive")">
+@if (section == "receive")
+{
+<div>
 @if (canReceive && Model.Stock.Count > 0)
 {
     <section class="module-panel" aria-labelledby="receiving-heading">
@@ -186,8 +190,11 @@ else if (canReceive)
     <p class="module-panel module-empty">Add a product to the catalog before receiving stock.</p>
 }
 </div>
+}
 
-<div hidden="@(section != "adjust")">
+@if (section == "adjust")
+{
+<div>
 @if ((canSubmit || canReview || canAdjust || canUse) && Model.Stock.Count > 0)
 {
     <section class="module-panel" aria-labelledby="stock-operation-heading">
@@ -310,8 +317,11 @@ else if (canReceive)
     @if (Model.Requests.Count > TablePagination.PageSize && Page("requestPage") < 10_000) { <a class="ms-2" asp-route-section="adjust" asp-route-requestPage="@(Page("requestPage") + 1)" asp-route-movementPage="@Page("movementPage")" asp-route-receiptPage="@Page("receiptPage")">Older requests</a> }
 </section>
 </div>
+}
 
-<div hidden="@(section != "ledger")">
+@if (section == "ledger")
+{
+<div>
 <section class="my-4" aria-labelledby="ledger-heading">
     <h2 id="ledger-heading">Stock ledger</h2>
     <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
@@ -395,7 +405,11 @@ else if (canReceive)
     @if (Model.Receipts.Count > TablePagination.PageSize && Page("receiptPage") < 10_000) { <a class="ms-2" asp-route-section="ledger" asp-route-receiptPage="@(Page("receiptPage") + 1)" asp-route-requestPage="@Page("requestPage")" asp-route-movementPage="@Page("movementPage")">Older receipts</a> }
 </section>
 </div>
+}
 
 @section Scripts {
-    <script src="~/js/inventory.js" asp-append-version="true"></script>
+    @if (section == "adjust")
+    {
+        <script src="~/js/inventory.js" asp-append-version="true" defer></script>
+    }
 }

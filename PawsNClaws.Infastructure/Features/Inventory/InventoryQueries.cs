@@ -10,32 +10,33 @@ namespace PawsNClaws.Infastructure.Features.Inventory;
 public sealed partial class InventoryService
 {
     public async Task<InventoryOverview> GetOverviewAsync(ClaimsPrincipal actor, int requestPage, int movementPage,
-        int receiptPage, CancellationToken ct, InventoryLedgerFilter? filter = null)
+        int receiptPage, CancellationToken ct, InventoryLedgerFilter? filter = null, InventorySection section = InventorySection.All)
     {
         var actorId = InventoryAccess.Demand(actor, Permissions.InventoryView);
         var management = InventoryAccess.IsManagement(actor);
         var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8));
         var inventoryBatches = db.Set<InventoryBatch>().AsNoTracking();
-        var usableBatches = UsableBatches(today);
-        var stock = await (from product in db.Products.AsNoTracking()
-            join balance in db.InventoryStocks on product.Id equals balance.ProductId into balances
-            from balance in balances.DefaultIfEmpty()
-            orderby product.Name, product.Id
-            select new StockLine(product.Id, product.SKU, product.Name, product.Unit,
-                balance == null ? 0 : balance.QuantityOnHand,
-                usableBatches.Where(x => x.ProductId == product.Id)
-                    .Sum(x => x.OnHand - x.Quarantined),
-                inventoryBatches.Where(x => x.ProductId == product.Id).Sum(x => x.Quarantined),
-                balance == null ? 0 : balance.ReorderLevel,
-                product.IsActive && product.IsSellable && product.Unit == "Each" ? product.Price : (decimal?)null)).ToListAsync(ct);
-        var batches = await inventoryBatches.Where(x => x.OnHand > 0)
+        var stock = section == InventorySection.Ledger ? [] : await StockBalances(today).ToListAsync(ct);
+        var batches = section is InventorySection.Receive or InventorySection.Ledger ? [] : await inventoryBatches.Where(x => x.OnHand > 0)
             .OrderBy(x => x.ExpiryDate).ThenBy(x => x.ReceivedAtUtc).ThenBy(x => x.Id)
             .Select(x => new BatchLine(x.Id, x.ProductId, x.Lot, x.ExpiryDate, x.OnHand, x.Quarantined)).ToListAsync(ct);
-        var requests = await db.StockOutRequests.AsNoTracking().Where(x => management || x.SubmittedByUserId == actorId)
+        var requests = section is InventorySection.All or InventorySection.Adjust
+            ? await db.StockOutRequests.AsNoTracking().Where(x => management || x.SubmittedByUserId == actorId)
             .OrderByDescending(x => x.SubmittedAtUtc).ThenBy(x => x.Id).Skip(PageOffset(requestPage)).Take(TablePagination.PageSize + 1)
             .Select(x => new RequestLine(x.Id, x.ProductId, x.Product.Name, x.Quantity, x.ReasonCategory, x.Reason,
                 x.Status, x.SubmittedByUserId, x.SubmittedAtUtc, x.DecidedByUserId, x.DecidedAtUtc, x.DecisionComment,
-                x.Evidence.Select(photo => new EvidenceLink(photo.Id, "request")).ToList())).ToListAsync(ct);
+                x.Evidence.Select(photo => new EvidenceLink(photo.Id, "request")).ToList())).ToListAsync(ct) : [];
+        var estimates = section is InventorySection.All or InventorySection.Adjust
+            ? await (from estimate in db.Set<GroomingUsageEstimate>().AsNoTracking()
+                     join product in db.Products on estimate.ProductId equals product.Id
+                     where management || estimate.ActorId == actorId
+                     orderby estimate.CreatedAtUtc descending, estimate.Id
+                     select new UsageEstimateLine(estimate.Id, product.Id, product.Name, estimate.JobReference,
+                         estimate.Quantity, product.Unit, db.InventoryMovements.Any(x => x.UsageEstimateId == estimate.Id)))
+                .Take(25).ToListAsync(ct) : [];
+        if (section is not (InventorySection.All or InventorySection.Ledger))
+            return new(stock, batches, requests, [], [], estimates);
+
         var ledger = db.InventoryMovements.AsNoTracking().Where(x => management || x.PerformedByUserId == actorId);
         if (filter?.Search is { Length: > 0 } search)
             ledger = ledger.Where(x => x.Product.Name.Contains(search) || x.Product.SKU.Contains(search));
@@ -61,14 +62,31 @@ public sealed partial class InventoryService
                 receipt.Delivered, receipt.Accepted, receipt.Rejected, receipt.ReceivedAtUtc,
                 receipt.Evidence.Select(photo => new EvidenceLink(photo.Id, "receipt")).ToList(), receipt.SupplierInvoiceVat))
             .Skip(PageOffset(receiptPage)).Take(TablePagination.PageSize + 1).ToListAsync(ct);
-        var estimates = await (from estimate in db.Set<GroomingUsageEstimate>().AsNoTracking()
-            join product in db.Products on estimate.ProductId equals product.Id
-            where management || estimate.ActorId == actorId
-            orderby estimate.CreatedAtUtc descending, estimate.Id
-            select new UsageEstimateLine(estimate.Id, product.Id, product.Name, estimate.JobReference,
-                estimate.Quantity, product.Unit, db.InventoryMovements.Any(x => x.UsageEstimateId == estimate.Id)))
-            .Take(25).ToListAsync(ct);
         return new(stock, batches, requests, movements, receipts, estimates);
+    }
+
+    internal IQueryable<StockLine> StockBalances(DateOnly today)
+    {
+        var totals = db.Set<InventoryBatch>().AsNoTracking().GroupBy(batch => batch.ProductId).Select(group => new
+        {
+            ProductId = group.Key,
+            Usable = group.Sum(batch => (decimal?)(batch.ExpiryDate == null || batch.ExpiryDate >= today
+                ? batch.OnHand - batch.Quarantined : 0)),
+            Quarantined = group.Sum(batch => (decimal?)batch.Quarantined)
+        });
+        return from product in db.Products.AsNoTracking()
+               join balance in db.InventoryStocks on product.Id equals balance.ProductId into balances
+               from balance in balances.DefaultIfEmpty()
+               join total in totals on product.Id equals total.ProductId into batchTotals
+               from total in batchTotals.DefaultIfEmpty()
+               orderby product.Name, product.Id
+               select new StockLine(product.Id, product.SKU, product.Name, product.Unit,
+                   balance == null ? 0 : balance.QuantityOnHand,
+                   total.Usable ?? 0,
+                   total.Quarantined ?? 0,
+                   balance == null ? 0 : balance.ReorderLevel,
+                   product.IsActive && product.IsSellable && product.Unit == "Each" ? product.Price : (decimal?)null,
+                   product.IsVisibleOnline);
     }
 
     public async Task<InventoryAlerts> GetAlertsAsync(ClaimsPrincipal actor, CancellationToken ct)

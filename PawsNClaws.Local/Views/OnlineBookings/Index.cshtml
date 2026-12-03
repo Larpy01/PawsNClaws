@@ -32,17 +32,23 @@ else
                     <td>@PhilippineDateTime.FormatDate(request.PreferredDate)</td>
                     <td>@(request.Notes ?? "—")</td>
                     <td>
-                        @if (!request.AppointmentCancelled && request.AppointmentStartsAtUtc is DateTime startsAt)
+                        @if (request.RequestCancelled)
+                        {
+                            <span>Request cancelled</span>
+                        }
+                        else if (!request.AppointmentCancelled && request.AppointmentStartsAtUtc is DateTime startsAt)
                         {
                             @PhilippineDateTime.FormatUtc(startsAt)
                         }
                         else
                         {
-                            <span>@(request.AppointmentCancelled ? "Cancelled" : "Awaiting confirmation")</span>
-                            @if (InventoryAccess.Has(User, Permissions.GroomingCatalogManage))
-                            {
-                                <a class="btn btn-outline-primary btn-sm d-block" asp-action="Confirm" asp-route-id="@request.Id">Process request</a>
-                            }
+                            <span>@(request.AppointmentCancelled ? "Appointment cancelled" : "Awaiting confirmation")</span>
+                        }
+                        @if (InventoryAccess.Has(User, Permissions.GroomingCatalogManage))
+                        {
+                            var label = request.RequestCancelled ? "View request" :
+                                request.AppointmentId.HasValue && !request.AppointmentCancelled ? "Manage request" : "Process request";
+                            <a class="btn btn-outline-primary btn-sm d-block" asp-action="Confirm" asp-route-id="@request.Id">@label</a>
                         }
                     </td>
                 </tr>

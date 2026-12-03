@@ -18,24 +18,99 @@ public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) 
 
     internal async Task SyncOnceAsync(CancellationToken token)
     {
-        await RunCycleAsync("booking inbox", ReceiveBookingsAsync, token);
-        await RunCycleAsync("booking status", PublishBookingStatusAsync, token);
-        await RunCycleAsync("pickup inbox", ReceiveOrdersAsync, token);
-        await RunCycleAsync("pickup status", PublishOrderStatusAsync, token);
-        await RunCycleAsync("catalog", PublishCatalogAsync, token);
+        var succeeded = await RunCycleAsync("customer profiles", ReceiveCustomerProfilesAsync, token);
+        succeeded &= await RunCycleAsync("booking inbox", ReceiveBookingsAsync, token);
+        succeeded &= await RunCycleAsync("booking status", PublishBookingStatusAsync, token);
+        succeeded &= await RunCycleAsync("pickup inbox", ReceiveOrdersAsync, token);
+        succeeded &= await RunCycleAsync("pickup status", PublishOrderStatusAsync, token);
+        succeeded &= await RunCycleAsync("catalog", PublishCatalogAsync, token);
+        await RunCycleAsync("connectivity status", ct => SaveStatusAsync(succeeded, ct), token);
     }
 
-    private async Task RunCycleAsync(string operation, Func<CancellationToken, Task> sync, CancellationToken token)
+    private async Task<bool> RunCycleAsync(string operation, Func<CancellationToken, Task> sync, CancellationToken token)
     {
         try
         {
             await sync(token);
+            return true;
         }
         catch (Exception exception) when (exception is Microsoft.Data.SqlClient.SqlException or DbUpdateException)
         {
             logger.LogWarning("Website {Operation} sync failed ({ErrorType}). The next cycle will retry.",
                 operation, exception.GetType().Name);
+            return false;
         }
+    }
+
+    private async Task SaveStatusAsync(bool succeeded, CancellationToken token)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var local = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        var statuses = local.Set<WebsiteSyncStatus>();
+        var status = await statuses.FindAsync([WebsiteSyncStatus.CurrentId], token);
+        if (status is null)
+        {
+            status = new WebsiteSyncStatus();
+            statuses.Add(status);
+        }
+        status.CheckedAtUtc = DateTime.UtcNow;
+        status.Succeeded = succeeded;
+        await local.SaveChangesAsync(token);
+    }
+
+    private async Task ReceiveCustomerProfilesAsync(CancellationToken token)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var cloud = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        var local = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        var pending = await cloud.Customers.Where(customer => customer.ShopProfileRevision != null &&
+                customer.ShopProfileRevision != customer.PublishedShopProfileRevision && customer.DataDeletionRequestedAtUtc == null)
+            .OrderBy(customer => customer.CreatedAtUtc).ThenBy(customer => customer.Id).Take(50).ToListAsync(token);
+        if (pending.Count == 0) return;
+
+        var ids = pending.Select(customer => customer.Id).ToArray();
+        var emails = pending.Select(customer => customer.Email.ToUpperInvariant()).Distinct().ToArray();
+        var phones = pending.Where(customer => customer.ShopPhone != null).Select(customer => customer.ShopPhone!).Distinct().ToArray();
+        await using var transaction = local.Database.IsRelational()
+            ? await local.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, token) : null;
+        var records = await local.Set<CustomerRecord>().Where(record => ids.Contains(record.Id) ||
+                (record.Email != null && emails.Contains(record.Email.ToUpper())) ||
+                (record.Phone != null && phones.Contains(record.Phone)))
+            .ToListAsync(token);
+        var conflicts = 0;
+        foreach (var customer in pending)
+        {
+            var match = records.SingleOrDefault(record => record.Id == customer.Id);
+            var conflict = records.Any(record => record.Id != customer.Id &&
+                (string.Equals(record.Email, customer.Email, StringComparison.OrdinalIgnoreCase) ||
+                 (customer.ShopPhone != null && record.Phone == customer.ShopPhone)));
+            if (conflict)
+            {
+                conflicts++;
+            }
+            else if (match is null)
+            {
+                match = new CustomerRecord
+                {
+                    Id = customer.Id, FirstName = customer.FirstName, LastName = customer.LastName,
+                    Email = customer.Email, Phone = customer.ShopPhone, RecordConsent = true
+                };
+                local.Add(match);
+                records.Add(match);
+            }
+            else if (match.RecordConsent && match.Phone is null && customer.ShopPhone != null &&
+                string.Equals(match.Email, customer.Email, StringComparison.OrdinalIgnoreCase))
+            {
+                match.Phone = customer.ShopPhone;
+                match.Version = Guid.NewGuid();
+            }
+            customer.PublishedShopProfileRevision = customer.ShopProfileRevision;
+        }
+        await local.SaveChangesAsync(token);
+        if (transaction is not null) await transaction.CommitAsync(token);
+        await cloud.SaveChangesAsync(token);
+        if (conflicts > 0)
+            logger.LogInformation("Skipped {Count} website profiles with matching shop contact details. Existing shop records were preserved.", conflicts);
     }
 
     private async Task ReceiveBookingsAsync(CancellationToken token)
@@ -94,7 +169,7 @@ public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) 
             {
                 Id = product.Product.Id, Name = product.Product.Name, Price = product.Product.Price,
                 Category = product.Product.Category, Description = product.Product.Description,
-                AvailableQuantity = product.Usable >= 99 ? 99 : (int)product.Usable
+                AvailableQuantity = product.Usable >= int.MaxValue ? int.MaxValue : (int)product.Usable
             }).ToDictionaryAsync(product => product.Id, token);
         var published = await cloud.WebsiteProducts.ToListAsync(token);
         foreach (var existing in published)
@@ -125,6 +200,8 @@ public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) 
             if (!records.TryGetValue(item.Id, out var request)) continue;
             request.AppointmentStartsAtUtc = item.AppointmentStartsAtUtc;
             request.AppointmentCancelled = item.AppointmentCancelled;
+            request.RequestCancelled = item.RequestCancelled;
+            request.CancellationReason = item.CancellationReason;
             item.PublishedRevision = item.DecisionRevision;
         }
         await cloud.SaveChangesAsync(token);

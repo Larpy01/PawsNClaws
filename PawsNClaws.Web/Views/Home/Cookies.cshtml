@@ -1,0 +1,15 @@
+@{ ViewData["Title"] = "Cookie policy"; }
+<article class="panel policy-panel">
+    <h1>Cookie policy</h1>
+    <p>We use only the cookies needed to operate the site and remember whether you dismissed the notice. There are no analytics or advertising cookies in this version.</p>
+    <dl>
+        <dt>Sign-in</dt><dd>Identifies your signed-in session. The browser treats it as a session cookie.</dd>
+        <dt>Cart</dt><dd>Links your browser to its shopping cart. The server clears inactive cart sessions after two hours.</dd>
+        <dt>Form security and messages</dt><dd>Protects form submissions and shows short-lived notices after actions such as account creation.</dd>
+        <dt>Notice preference</dt><dd>Remembers that you dismissed the notice for up to 180 days.</dd>
+    </dl>
+    <form asp-action="CookieNotice" method="post">
+        <button class="button secondary" type="submit">Show the cookie notice again</button>
+    </form>
+    <p>You can clear or block cookies in your browser. Sign-in, shopping carts, and secure forms may stop working if essential cookies are blocked.</p>
+</article>

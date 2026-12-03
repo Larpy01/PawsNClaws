@@ -26,7 +26,8 @@ public sealed record InventoryCommand(Guid OperationId, InventoryAction Action, 
     string? Reason, string? InputUnit = null);
 
 public sealed record StockLine(Guid ProductId, string Sku, string Name, string Unit,
-    decimal OnHand, decimal Usable, decimal Quarantined, decimal ReorderLevel, decimal? RetailPrice);
+    decimal OnHand, decimal Usable, decimal Quarantined, decimal ReorderLevel, decimal? RetailPrice,
+    bool IsVisibleOnline);
 public sealed record BatchLine(Guid Id, Guid ProductId, string? Lot, DateOnly? Expiry,
     decimal OnHand, decimal Quarantined);
 public sealed record EvidenceLink(Guid Id, string Source);
@@ -59,13 +60,15 @@ public sealed record VisitSupplies(Guid VisitId, Guid Revision, string Pet, bool
 public sealed record InventoryLedgerFilter(string? Search, InventoryMovementType? Movement,
     DateTime? FromUtc, DateTime? UntilUtc, string? Sort);
 
+public enum InventorySection { All, Stock, Receive, Adjust, Ledger }
+
 public interface IInventoryService
 {
     Task<VisitSupplies?> GetVisitSuppliesAsync(ClaimsPrincipal actor, Guid visitId, CancellationToken ct);
     Task PostVisitSupplyAsync(ClaimsPrincipal actor, Guid visitId, Guid revision, Guid productId, decimal quantity,
         string? reason, CancellationToken ct);
     Task<InventoryOverview> GetOverviewAsync(ClaimsPrincipal actor, int requestPage, int movementPage, int receiptPage,
-        CancellationToken cancellationToken, InventoryLedgerFilter? filter = null);
+        CancellationToken cancellationToken, InventoryLedgerFilter? filter = null, InventorySection section = InventorySection.All);
     Task<InventoryAlerts> GetAlertsAsync(ClaimsPrincipal actor, CancellationToken cancellationToken);
     Task<CatalogSettings?> GetCatalogAsync(ClaimsPrincipal actor, Guid productId, CancellationToken cancellationToken);
     Task<RequestLine?> GetRequestAsync(ClaimsPrincipal actor, Guid id, CancellationToken cancellationToken);

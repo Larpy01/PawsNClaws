@@ -24,18 +24,19 @@ public sealed class PickupOrders(CloudDbContext db)
         return new CartPage(lines, input);
     }
 
-    public async Task<(Guid? Id, string? Error)> SubmitAsync(Guid customerId, Dictionary<Guid, int> cart,
-        PickupOrderForm input, CancellationToken token)
+    public async Task<(Guid? Id, string? Error, bool Created)> SubmitAsync(Guid customerId, Dictionary<Guid, int> cart,
+        PickupOrderReview review, CancellationToken token)
     {
-        var id = CustomerPortal.SubmissionKey(customerId, input.SubmissionId);
-        if (await ExistsAsync(id, customerId, token)) return (id, null);
-        var page = await CartAsync(cart, input, token);
-        if (!page.CanOrder) return (null, "Remove unavailable products or reduce their quantities before ordering.");
-        if (input.ExpectedTotal != page.Total) return (null, "Prices changed. Review the current total before submitting the order.");
-        var lines = page.Items.Select(item => new WebsiteOrderLine(item.ProductId, item.Name, item.Quantity, item.UnitPrice));
+        var id = CustomerPortal.SubmissionKey(customerId, review.SubmissionId);
+        if (await ExistsAsync(id, customerId, token)) return (id, null, false);
+        var page = await CartAsync(cart, new(), token);
+        if (!page.CanOrder) return (null, "Remove unavailable products or reduce their quantities before ordering.", false);
+        var lines = page.OrderLines();
+        if (review.Total != page.Total || !review.Items.SequenceEqual(lines))
+            return (null, "Your cart or prices changed. Review the updated order before placing it.", false);
         var order = new WebsiteOrder
         {
-            Id = id, CustomerId = customerId, Phone = input.Phone, Total = page.Total,
+            Id = id, CustomerId = customerId, Phone = review.Phone, Total = page.Total,
             ItemsJson = JsonSerializer.Serialize(lines)
         };
         db.WebsiteOrders.Add(order);
@@ -47,8 +48,9 @@ public sealed class PickupOrders(CloudDbContext db)
         {
             db.Entry(order).State = EntityState.Detached;
             if (!await ExistsAsync(id, customerId, token)) throw;
+            return (id, null, false);
         }
-        return (id, null);
+        return (id, null, true);
     }
 
     public Task<WebsiteOrder?> FindAsync(Guid customerId, Guid id, CancellationToken token) =>

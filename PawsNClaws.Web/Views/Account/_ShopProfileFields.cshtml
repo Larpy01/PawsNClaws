@@ -1,0 +1,11 @@
+@model ShopProfileForm
+<fieldset class="shop-profile-fields">
+    <legend>Shop customer record</legend>
+    <label class="check-option">
+        <input asp-for="ShareWithShop" /> Share my name, email, and optional mobile number with shop staff.
+    </label>
+    <label asp-for="Phone"></label>
+    <input asp-for="Phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="[0-9]{11}" />
+    <span asp-validation-for="Phone"></span>
+    <small>Sharing lets staff create a shop record for you. Turning it off stops future profile imports. Existing shop records can be reviewed through a data deletion request.</small>
+</fieldset>

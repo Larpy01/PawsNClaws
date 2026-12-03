@@ -11,4 +11,14 @@ public class Customer
     public string Email { get; set; } = string.Empty;
 
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+
+    public DateTime? TermsAcceptedAtUtc { get; set; }
+
+    public string? TermsVersion { get; set; }
+
+    public DateTime? DataDeletionRequestedAtUtc { get; set; }
+
+    public string? ShopPhone { get; set; }
+    public Guid? ShopProfileRevision { get; set; }
+    public Guid? PublishedShopProfileRevision { get; set; }
 }

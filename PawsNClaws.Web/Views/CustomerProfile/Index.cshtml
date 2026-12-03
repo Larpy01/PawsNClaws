@@ -1,0 +1,45 @@
+@model CustomerProfilePage
+@{ ViewData["Title"] = "Profile"; }
+
+<h1>Profile</h1>
+<partial name="_CustomerAccountNavigation" model='@("Profile")' />
+
+<div class="columns customer-account-panels">
+    <section class="panel form-panel" aria-labelledby="customer-details">
+        <h2 id="customer-details">Personal details</h2>
+        <form asp-action="SaveDetails" method="post">
+            <span asp-validation-for="Details" role="alert"></span>
+            <label asp-for="Details.FirstName"></label>
+            <input asp-for="Details.FirstName" autocomplete="given-name" maxlength="100" required />
+            <span asp-validation-for="Details.FirstName"></span>
+            <label asp-for="Details.LastName"></label>
+            <input asp-for="Details.LastName" autocomplete="family-name" maxlength="100" required />
+            <span asp-validation-for="Details.LastName"></span>
+            <label asp-for="Details.Email"></label>
+            <input asp-for="Details.Email" type="email" autocomplete="email" maxlength="256" required />
+            <span asp-validation-for="Details.Email"></span>
+            <label asp-for="Details.CurrentPassword"></label>
+            <input asp-for="Details.CurrentPassword" autocomplete="current-password" maxlength="256" aria-describedby="email-change-help" />
+            <span asp-validation-for="Details.CurrentPassword"></span>
+            <small id="email-change-help">Enter your current password to change your email. You’ll sign in again with the new address.</small>
+            <button class="button" type="submit">Save personal details</button>
+        </form>
+    </section>
+    <section class="panel form-panel" aria-labelledby="customer-password">
+        <h2 id="customer-password">Change password</h2>
+        <form asp-action="ChangePassword" method="post">
+            <span asp-validation-for="Password" role="alert"></span>
+            <label asp-for="Password.CurrentPassword"></label>
+            <input asp-for="Password.CurrentPassword" autocomplete="current-password" maxlength="256" required />
+            <span asp-validation-for="Password.CurrentPassword"></span>
+            <label asp-for="Password.NewPassword"></label>
+            <input asp-for="Password.NewPassword" autocomplete="new-password" minlength="8" maxlength="256" required />
+            <span asp-validation-for="Password.NewPassword"></span>
+            <label asp-for="Password.ConfirmPassword"></label>
+            <input asp-for="Password.ConfirmPassword" autocomplete="new-password" maxlength="256" required />
+            <span asp-validation-for="Password.ConfirmPassword"></span>
+            <small>You’ll sign in again after changing your password.</small>
+            <button class="button" type="submit">Change password</button>
+        </form>
+    </section>
+</div>

@@ -1,5 +1,4 @@
-@using PawsNClaws.Domain.Entities
-@model IReadOnlyList<WebsiteProduct>
+@using Microsoft.AspNetCore.Components
 @{
     ViewData["Title"] = "Pet grooming in Davao City";
     ViewData["FullWidth"] = true;
@@ -16,7 +15,7 @@
         </div>
     </div>
     <div class="hero-photo">
-        <img src="~/images/paws-hero.webp" asp-append-version="true" alt="A freshly groomed golden retriever" width="900" height="900" fetchpriority="high" />
+        <img src="~/images/paws-hero.webp" asp-append-version="true" alt="A smiling golden retriever" width="1150" height="1150" fetchpriority="high" />
     </div>
 </section>
 
@@ -60,23 +59,21 @@
 
 <section class="wrap storefront-section" aria-labelledby="products-title">
     <div class="storefront-heading">
-        <div><p class="eyebrow">The pet shop</p><h2 id="products-title">Picked for happy, healthy days.</h2></div>
+        <div><p class="eyebrow">The pet shop</p><h2 id="products-title">Pet supplies for pickup.</h2></div>
         <a class="text-link" asp-controller="Shop" asp-action="Index">Shop all products <span aria-hidden="true">→</span></a>
     </div>
-    @if (Model.Count == 0)
-    {
-        <p class="notice">Featured products will appear here when the shop has items available for pickup.</p>
-    }
-    else
-    {
-        <div class="product-grid">
-            @foreach (var product in Model)
-            {
-                <partial name="_ProductCard" model="product" />
-            }
-        </div>
-    }
+    <div data-featured-products-url="@Url.Action("FeaturedProducts", "Home")">
+        <template><partial name="_ProductSkeleton" /></template>
+    </div>
 </section>
+
+@section Scripts {
+    @{
+        var assets = Context.GetEndpoint()?.Metadata.GetMetadata<ResourceAssetCollection>() ?? ResourceAssetCollection.Empty;
+        var scriptUrl = Url.Content($"~/{assets["js/featured-products.js"]}");
+    }
+    <script src="@scriptUrl" defer></script>
+}
 
 <section class="wrap booking-banner" aria-labelledby="banner-title">
     <div><h2 id="banner-title">Let’s make their day.</h2><p>Choose a preferred day for your pet’s grooming visit.</p></div>

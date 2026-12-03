@@ -11,7 +11,8 @@
     <div class="shell-account-menu">
         <a asp-controller="Profile" asp-action="@(Model.Account.IsTechnical ? "Technical" : "Index")">Profile</a>
         <a asp-controller="Settings" asp-action="@(Model.Account.IsTechnical ? "Technical" : "Index")">Settings</a>
-        <form asp-controller="@(Model.Account.IsTechnical ? "TechnicalAccount" : "Account")" asp-action="Logout" method="post" data-confirm="Log out of this session?">
+        <form asp-controller="@(Model.Account.IsTechnical ? "TechnicalAccount" : "Account")" asp-action="Logout" method="post"
+              data-confirm="Log out of this session?" data-confirm-danger>
             <button type="submit">Log out</button>
         </form>
     </div>

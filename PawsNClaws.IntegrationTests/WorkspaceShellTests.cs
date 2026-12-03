@@ -48,7 +48,7 @@ public sealed class WorkspaceShellTests(LocalAppFactory app) : IClassFixture<Loc
         var scope = System.Text.RegularExpressions.Regex.Match(initial, "data-appearance-scope=\"([a-f0-9]{32})\"").Groups[1].Value;
         Assert.NotEmpty(scope);
         using var request = new HttpRequestMessage(HttpMethod.Get, "/Dashboard");
-        request.Headers.Add("Cookie", $"sidebar_state=true; paws_theme_{scope}=dark");
+        request.Headers.Add("Cookie", $"paws_sidebar_{scope}=true; paws_theme_{scope}=dark");
         using var response = await client.SendAsync(request, token);
         response.EnsureSuccessStatusCode();
         Assert.True(response.Headers.CacheControl?.NoStore);
@@ -70,6 +70,33 @@ public sealed class WorkspaceShellTests(LocalAppFactory app) : IClassFixture<Loc
         using var cashierLogin = await LocalAppFactory.SignInAsync(cashierClient, cashier);
         var cashierDashboard = await cashierClient.GetStringAsync("/Dashboard", token);
         Assert.DoesNotContain("Grooming activity", cashierDashboard);
+    }
+
+    [Fact]
+    public async Task Saved_defaults_follow_the_employee_to_a_new_browser()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var manager = await app.CreateEmployeeAsync(LocalRoles.Manager);
+        using var client = app.CreateBrowser();
+        using var login = await LocalAppFactory.SignInAsync(client, manager);
+        using var form = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["theme"] = "dark", ["contrast"] = "high", ["sidebarExpanded"] = "true",
+            ["__RequestVerificationToken"] = await LocalAppFactory.GetAntiforgeryTokenAsync(client, "/Settings")
+        });
+        using var saved = await client.PostAsync("/Settings/defaults", form, token);
+        Assert.Equal(System.Net.HttpStatusCode.Redirect, saved.StatusCode);
+
+        using var newBrowser = app.CreateBrowser();
+        using var newLogin = await LocalAppFactory.SignInAsync(newBrowser, manager);
+        var home = await newBrowser.GetStringAsync("/Dashboard", token);
+        Assert.Contains("data-theme=\"dark\"", home);
+        Assert.Contains("data-contrast=\"high\"", home);
+        Assert.Contains("data-sidebar-expanded=\"true\"", home);
+        var other = await app.CreateEmployeeAsync(LocalRoles.Manager);
+        using var otherBrowser = app.CreateBrowser();
+        using var otherLogin = await LocalAppFactory.SignInAsync(otherBrowser, other);
+        Assert.Contains("data-theme=\"light\"", await otherBrowser.GetStringAsync("/Dashboard", token));
     }
 
     [Theory]

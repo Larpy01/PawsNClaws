@@ -1,0 +1,30 @@
+@model PickupOrderReviewPage
+@{
+    ViewData["Title"] = "Review pickup order";
+    var culture = System.Globalization.CultureInfo.InvariantCulture;
+}
+
+<section class="panel form-panel" aria-labelledby="review-heading">
+    <h1 id="review-heading">Review pickup order</h1>
+    <p>Check the items, total, and mobile number before placing your order.</p>
+    <ul class="records" aria-label="Items to order">
+        @foreach (var item in Model.Order.Items)
+        {
+            <li><span>@item.Name × @item.Quantity</span><strong>₱@((item.Quantity * item.UnitPrice).ToString("N2", culture))</strong></li>
+        }
+    </ul>
+    <dl class="order-review-details">
+        <dt>Total due at pickup</dt>
+        <dd>₱@Model.Order.Total.ToString("N2", culture)</dd>
+        <dt>Mobile number</dt>
+        <dd>@Model.Order.Phone</dd>
+    </dl>
+    <p>Pay at the shop when you collect your order.</p>
+    <form asp-action="Checkout" method="post">
+        <input type="hidden" name="confirmation" value="@Model.Confirmation" />
+        <div class="actions">
+            <a class="button secondary" asp-action="Index">Back to cart</a>
+            <button class="button" type="submit">Place pickup order</button>
+        </div>
+    </form>
+</section>

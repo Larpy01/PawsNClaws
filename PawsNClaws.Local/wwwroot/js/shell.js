@@ -2,7 +2,7 @@
     const frame = document.querySelector(".shell-frame");
     const mobile = matchMedia("(max-width: 767px)");
     const overlayViewport = matchMedia("(max-width: 1023px)");
-    const sidebarPreferences = [...document.querySelectorAll('input[name="shell-sidebar-style"]')];
+    const sidebarPreferences = [...document.querySelectorAll('input[name="sidebarExpanded"]')];
     const headerToggle = frame?.querySelector(".shell-header [data-sidebar-toggle]");
     const sidebar = frame?.querySelector(".shell-sidebar");
     const overlayClose = sidebar?.querySelector(".shell-overlay-close");
@@ -22,10 +22,36 @@
     let preferredExpanded = frame?.dataset.sidebarExpanded === "true";
     let overlayOpen = false;
     let flyout;
+    const syncStatus = header?.querySelector("[data-sync-status-url]");
 
-    function saveCookie(name, value) {
+    if (syncStatus) {
+        async function refreshSyncStatus() {
+            let online = false;
+            if (navigator.onLine) {
+                try {
+                    const response = await fetch(syncStatus.dataset.syncStatusUrl, {
+                        cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000)
+                    });
+                    online = response.ok && (await response.json()).online === true;
+                } catch {
+                    // The status is unavailable if the staff host cannot be reached.
+                }
+            }
+            const label = online ? "Website sync online" : "Website sync offline";
+            if (syncStatus.textContent !== label) syncStatus.textContent = label;
+            syncStatus.dataset.online = String(online);
+        }
+        void refreshSyncStatus();
+        setInterval(refreshSyncStatus, 30000);
+        window.addEventListener("online", refreshSyncStatus);
+        window.addEventListener("offline", refreshSyncStatus);
+    }
+
+    function saveSidebarPreference(value) {
+        const scope = document.documentElement.dataset.appearanceScope;
+        if (!scope) return;
         const secure = location.protocol === "https:" ? "; Secure" : "";
-        document.cookie = `${name}=${value}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+        document.cookie = `paws_sidebar_${scope}=${value}; Path=/; SameSite=Lax${secure}`;
     }
 
     function closeFlyout() {
@@ -71,7 +97,7 @@
             overlayOpen = !overlayOpen;
         } else {
             preferredExpanded = !preferredExpanded;
-            saveCookie("sidebar_state", preferredExpanded);
+            saveSidebarPreference(preferredExpanded);
         }
         renderSidebar();
         if (!backdrop.hidden) overlayClose.focus();
@@ -179,7 +205,7 @@
     for (const input of sidebarPreferences) {
         input.addEventListener("change", () => {
             preferredExpanded = input.value === "true";
-            saveCookie("sidebar_state", preferredExpanded);
+            saveSidebarPreference(preferredExpanded);
             renderSidebar();
         });
     }

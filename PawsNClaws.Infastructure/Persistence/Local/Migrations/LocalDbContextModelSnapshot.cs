@@ -2052,6 +2052,10 @@ namespace PawsNClaws.Infastructure.Persistence.Local.Migrations
                     b.Property<DateTime?>("AppointmentStartsAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("CustomerName")
                         .IsRequired()
                         .HasMaxLength(201)
@@ -2089,6 +2093,9 @@ namespace PawsNClaws.Infastructure.Persistence.Local.Migrations
 
                     b.Property<Guid?>("PublishedRevision")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("RequestCancelled")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime>("SubmittedAtUtc")
                         .HasColumnType("datetime2");
@@ -2149,6 +2156,22 @@ namespace PawsNClaws.Infastructure.Persistence.Local.Migrations
                     b.HasIndex("SubmittedAtUtc", "Id");
 
                     b.ToTable("WebsiteOrderInbox");
+                });
+
+            modelBuilder.Entity("PawsNClaws.Domain.Entities.WebsiteSyncStatus", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CheckedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Succeeded")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("WebsiteSyncStatus", (string)null);
                 });
 
             modelBuilder.Entity("PawsNClaws.Infastructure.Identity.Local.LocalApplicationUser", b =>

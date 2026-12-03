@@ -1,10 +1,26 @@
+@using Microsoft.AspNetCore.Components
+@{
+    var assets = Context.GetEndpoint()?.Metadata.GetMetadata<ResourceAssetCollection>() ?? ResourceAssetCollection.Empty;
+    var iconUrl = Url.Content($"~/{assets["favicon.ico"]}");
+    var stylesheetUrl = Url.Content($"~/{assets["css/site.css"]}");
+    var display = CustomerSettingsForm.FromClaims(User.Claims);
+}
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="@display.Theme.ToString().ToLowerInvariant()"
+      data-text-size="@display.TextSize.ToString().ToLowerInvariant()"
+      data-high-contrast="@(display.HighContrast ? "true" : null)"
+      data-underline-links="@(display.UnderlineLinks ? "true" : null)"
+      data-customer-reduced-motion="@(display.ReduceMotion ? "true" : null)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] | Paws N’ Claws</title>
-    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="icon" href="@iconUrl" />
+    <link rel="stylesheet" href="@stylesheetUrl" />
+    @if (ViewData["AccountTransition"] is true)
+    {
+        <link rel="stylesheet" href="@Url.Content($"~/{assets["css/account-transition.css"]}")" />
+    }
 </head>
 <body>
     <a class="skip" href="#content">Skip to content</a>
@@ -23,20 +39,52 @@
             </nav>
         </div>
     </header>
-    <main id="content" class="page @(ViewData["FullWidth"] is true ? "page-full" : "wrap")">
+    <main id="content" tabindex="-1" class="page @(ViewData["FullWidth"] is true ? "page-full" : "wrap")">
+        @if (!Context.Request.Cookies.ContainsKey(PawsNClaws.Web.Controllers.HomeController.CookieNoticeName))
+        {
+            <aside class="wrap cookie-notice" aria-labelledby="cookie-notice-title">
+                <div>
+                    <h2 id="cookie-notice-title">Cookies on this site</h2>
+                    <p>We use essential cookies for sign-in, your cart, and form security. <a asp-controller="Home" asp-action="Cookies">Read the cookie policy</a>.</p>
+                </div>
+                <form asp-controller="Home" asp-action="CookieNotice" method="post">
+                    <input type="hidden" name="dismiss" value="true" />
+                    @if (Context.Request.Method == "GET")
+                    {
+                        <input type="hidden" name="returnUrl" value="@($"{Context.Request.PathBase}{Context.Request.Path}{Context.Request.QueryString}")" />
+                    }
+                    <button class="button secondary" type="submit">Dismiss notice</button>
+                </form>
+            </aside>
+        }
         @if (TempData["PortalMessage"] is string message) { <div class="@(ViewData["FullWidth"] is true ? "wrap" : null)"><p class="notice" role="status">@message</p></div> }
         @RenderBody()
     </main>
     <footer class="site-footer">
         <div class="wrap footer-grid">
-            <div><a class="footer-brand" asp-controller="Home" asp-action="Index">Paws N’ Claws</a>
-                <p>Pet grooming and everyday essentials in Davao City.</p></div>
+            <div><a class="footer-brand" asp-controller="Home" asp-action="Index">Paws N' Claws</a>
+                <partial name="_BusinessDetails" /></div>
             <div><h2>Explore</h2><a asp-controller="Home" asp-action="Index" asp-fragment="services">Care services</a>
                 <a asp-controller="Shop" asp-action="Index">Pet shop</a></div>
             <div><h2>Customer care</h2><a asp-controller="Book" asp-action="Index">Book a visit</a>
-                <a asp-controller="Home" asp-action="Privacy">Privacy</a></div>
+                <a asp-controller="Home" asp-action="Contact">Contact and complaints</a>
+                <a asp-controller="Home" asp-action="Refunds">Refund policy</a>
+                <a asp-controller="Home" asp-action="Terms">Terms of service</a>
+                <a asp-controller="Home" asp-action="Privacy">Privacy policy</a>
+                <a asp-controller="Home" asp-action="Cookies">Cookie policy</a></div>
         </div>
     </footer>
+    <div class="page-skeleton" data-page-skeleton hidden>
+        <div class="wrap">
+            <p role="status">Loading page…</p>
+            <div aria-hidden="true">
+                <div class="skeleton-block skeleton-heading"></div>
+                <div class="skeleton-block skeleton-line"></div>
+                <partial name="_ProductSkeleton" />
+            </div>
+        </div>
+    </div>
+    <script src="~/js/page-skeleton.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

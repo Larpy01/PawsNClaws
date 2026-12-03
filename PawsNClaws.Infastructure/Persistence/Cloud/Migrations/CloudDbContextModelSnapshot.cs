@@ -162,6 +162,9 @@ namespace PawsNClaws.Infastructure.Persistence.Cloud.Migrations
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("DataDeletionRequestedAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(256)
@@ -176,6 +179,24 @@ namespace PawsNClaws.Infastructure.Persistence.Cloud.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("PublishedShopProfileRevision")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ShopPhone")
+                        .HasMaxLength(11)
+                        .HasColumnType("nvarchar(11)");
+
+                    b.Property<Guid?>("ShopProfileRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("TermsAcceptedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("TermsVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.HasKey("Id");
 
@@ -197,6 +218,10 @@ namespace PawsNClaws.Infastructure.Persistence.Cloud.Migrations
                     b.Property<DateTime?>("AppointmentStartsAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("CancellationReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<Guid>("CustomerId")
                         .HasColumnType("uniqueidentifier");
 
@@ -217,6 +242,9 @@ namespace PawsNClaws.Infastructure.Persistence.Cloud.Migrations
 
                     b.Property<DateOnly>("PreferredDate")
                         .HasColumnType("date");
+
+                    b.Property<bool>("RequestCancelled")
+                        .HasColumnType("bit");
 
                     b.Property<DateTime>("SubmittedAtUtc")
                         .HasColumnType("datetime2");

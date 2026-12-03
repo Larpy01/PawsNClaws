@@ -131,6 +131,8 @@
         </button>
     </div>
     <div class="shell-header-side">
+        <span class="shell-sync-status" role="status"
+              data-sync-status-url="@Url.Action(technical ? "Technical" : "Index", "SyncStatus")">Checking website sync</span>
         <partial name="_WorkspaceAccountMenu" model='(account, "header")' />
     </div>
 </header>

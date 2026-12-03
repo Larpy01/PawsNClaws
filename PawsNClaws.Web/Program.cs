@@ -16,7 +16,12 @@ if (builder.Environment.IsDevelopment() && OperatingSystem.IsWindows())
         .ProtectKeysWithDpapi();
 }
 
-builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+builder.Services.AddControllersWithViews(options =>
+{
+    options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    options.Filters.Add(new ResponseCacheAttribute { NoStore = true, Location = ResponseCacheLocation.None });
+});
+builder.Services.AddMemoryCache();
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
 {
@@ -47,7 +52,9 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/Login";
 });
 builder.Services.AddScoped<CustomerPortal>();
+builder.Services.AddScoped<CustomerProfileService>();
 builder.Services.AddScoped<PickupOrders>();
+builder.Services.AddScoped<StorefrontCatalog>();
 
 var app = builder.Build();
 
@@ -66,12 +73,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseSession();
 
-app.MapStaticAssets();
+app.MapStaticAssets().ShortCircuit();
 
-app.MapControllerRoute(
-    name: "default",
-    pattern: "{controller=Home}/{action=Index}/{id?}")
-    .WithStaticAssets();
+app.MapControllers().WithStaticAssets();
+app.MapDefaultControllerRoute();
 
 
 app.Run();

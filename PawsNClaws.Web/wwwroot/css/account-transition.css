@@ -1,0 +1,24 @@
+@view-transition {
+    navigation: auto;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html:not([data-customer-reduced-motion="true"]) .split-panel { view-transition-name: account-form; }
+    html:not([data-customer-reduced-motion="true"]) .account-tabs a[aria-current="page"] { view-transition-name: active-account-tab; }
+
+    ::view-transition-old(root),
+    ::view-transition-new(root) { animation: none; }
+
+    ::view-transition-group(account-form),
+    ::view-transition-group(active-account-tab),
+    ::view-transition-old(account-form),
+    ::view-transition-new(account-form) {
+        animation-duration: 220ms;
+        animation-timing-function: ease-out;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root),
+    ::view-transition-new(root) { animation: none; }
+}

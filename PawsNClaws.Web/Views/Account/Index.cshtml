@@ -2,8 +2,9 @@
 @{ ViewData["Title"] = "My account"; }
 <div class="section-heading">
     <h1>My account</h1>
-    <form asp-action="Logout" method="post"><button class="button secondary">Sign out</button></form>
+    <a class="button secondary" asp-action="ConfirmSignOut">Sign out</a>
 </div>
+<partial name="_CustomerAccountNavigation" model='@("Overview")' />
 <p>Welcome, @Model.FirstName.</p>
 <div class="columns">
     <section class="panel">
@@ -25,12 +26,22 @@
         <ul class="records">
         @foreach (var request in Model.Requests)
         {
-            var status = request.AppointmentCancelled ? "Appointment cancelled" :
+            var status = request.RequestCancelled ? "Request cancelled" :
+                request.AppointmentCancelled ? "Appointment cancelled" :
                 request.AppointmentStartsAtUtc.HasValue ? "Appointment confirmed" :
                 request.DeliveredToShop ? "Received by shop · Pending confirmation" : "Pending delivery to shop";
             var date = request.AppointmentStartsAtUtc?.AddHours(8).ToString("MM/dd/yyyy hh:mm tt",
                 System.Globalization.CultureInfo.InvariantCulture) ?? request.PreferredDate.ToString("MM/dd/yyyy");
-            <li><span><strong>@request.Pet</strong> · @date</span><span class="badge">@status</span></li>
+            <li>
+                <span>
+                    <strong>@request.Pet</strong> · @date
+                    @if ((request.RequestCancelled || request.AppointmentCancelled) && request.CancellationReason is { Length: > 0 } reason)
+                    {
+                        <br /><span>Reason: @reason</span>
+                    }
+                </span>
+                <span class="badge">@status</span>
+            </li>
         }
         </ul>
     </section>
@@ -48,4 +59,30 @@
         </li>
     }
     </ul>
+</section>
+<section class="panel account-orders" aria-labelledby="account-privacy">
+    <h2 id="account-privacy">Your personal data</h2>
+    @if (!Model.DataDeletionRequestedAtUtc.HasValue)
+    {
+        <form asp-action="ShopProfile" method="post" class="shop-profile-form">
+            <span asp-validation-for="ShopProfile" role="alert"></span>
+            <partial name="_ShopProfileFields" for="ShopProfile" />
+            <button class="button secondary" type="submit">Save shop profile preferences</button>
+        </form>
+    }
+    @if (Model.DataDeletionRequestedAtUtc.HasValue)
+    {
+        <p>Your data deletion request was recorded on @Model.DataDeletionRequestedAtUtc.Value.AddHours(8).ToString("MM/dd/yyyy").</p>
+    }
+    else
+    {
+        <details>
+            <summary>Request data deletion</summary>
+            <p>The shop will review your request and tell you what can be deleted or what needs to be kept for legal obligations or open transactions.</p>
+            <form asp-action="RequestDataDeletion" method="post">
+                <button class="button secondary" type="submit">Submit deletion request</button>
+            </form>
+        </details>
+    }
+    <p><a asp-controller="Home" asp-action="Privacy">Privacy policy and other data requests</a></p>
 </section>

@@ -84,10 +84,37 @@ public sealed class AccountController(CustomerPortal portal, SignInManager<Cloud
     }
 
     [HttpPost]
+    public async Task<IActionResult> ShopProfile([Bind(Prefix = "ShopProfile")] ShopProfileForm input, CancellationToken token)
+    {
+        if (await portal.CustomerIdAsync(User, token) is not Guid customerId) return Forbid();
+        if (ModelState.IsValid && await portal.SaveShopProfileAsync(customerId, input, token))
+        {
+            TempData["PortalMessage"] = "Shop profile preferences saved.";
+            return RedirectToAction(nameof(Index));
+        }
+        if (ModelState.IsValid)
+            ModelState.AddModelError("ShopProfile", "This profile changed or has a deletion request. Reload your account before trying again.");
+        return View(nameof(Index), await portal.GetPageAsync(customerId, token));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> RequestDataDeletion(CancellationToken token)
+    {
+        if (await portal.CustomerIdAsync(User, token) is not Guid customerId) return Forbid();
+        await portal.RequestDataDeletionAsync(customerId, token);
+        TempData["PortalMessage"] = "Your data deletion request is recorded for review.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public IActionResult ConfirmSignOut(bool fromSettings) => View(fromSettings);
+
+    [HttpPost]
     public async Task<IActionResult> Logout()
     {
         HttpContext.Session.Clear();
         await signIn.SignOutAsync();
+        TempData["PortalMessage"] = "You signed out.";
         return RedirectToAction("Index", "Home");
     }
 }

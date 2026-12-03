@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PawsNClaws.Application;
 using PawsNClaws.Application.Features.Customers;
+using PawsNClaws.Application.Features.Grooming;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Infastructure.Features;
 using PawsNClaws.Infastructure.Identity.Local;
@@ -45,6 +46,8 @@ public sealed class OnlineBookingsController(LocalDbContext db, ICustomerRecords
                 ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token) : null;
             var request = await db.WebsiteBookingInbox.SingleOrDefaultAsync(item => item.Id == id, token);
             if (request is null) return NotFound();
+            if (request.RequestCancelled)
+                return ShowProfileNotice(id, "This online request has been cancelled.");
             if (request.AppointmentId == appointmentId && !request.AppointmentCancelled)
                 return RedirectToAction(nameof(Index));
             var appointment = await Matches(request).SingleOrDefaultAsync(item => item.Id == appointmentId, token);
@@ -56,6 +59,7 @@ public sealed class OnlineBookingsController(LocalDbContext db, ICustomerRecords
             request.AppointmentId = appointment.Id;
             request.AppointmentStartsAtUtc = appointment.StartsAtUtc;
             request.AppointmentCancelled = false;
+            request.CancellationReason = null;
             request.DecisionRevision = Guid.NewGuid();
             await db.SaveChangesAsync(token);
             if (transaction is not null) await transaction.CommitAsync(token);
@@ -67,6 +71,23 @@ public sealed class OnlineBookingsController(LocalDbContext db, ICustomerRecords
             TempData["WebsiteBookingNotice"] = "The appointment changed. Review your selection and try again.";
             return RedirectToAction(nameof(Confirm), new { id });
         }
+    }
+
+    [HttpPost, Authorize(Policy = Permissions.GroomingCatalogManage)]
+    public async Task<IActionResult> Cancel(Guid id, Guid? revision, string? reason,
+        [FromServices] IGroomingAppointments appointments, CancellationToken token)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employee)) return Forbid();
+        var error = ModelState.IsValid
+            ? await appointments.CancelWebsiteRequestAsync(id, revision, employee, reason, token)
+            : "The request details are invalid. Review the current status and try again.";
+        if (error is null)
+            return ShowProfileNotice(id, "Request cancelled. The customer will see the reason after the next sync.");
+
+        var request = await db.WebsiteBookingInbox.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, token);
+        if (request is null) return NotFound();
+        ViewData["CancellationError"] = error;
+        return View(nameof(Confirm), await ConfirmPageAsync(request, token));
     }
 
     [HttpPost, Authorize(Policy = Permissions.GroomingCatalogManage)]
@@ -82,6 +103,8 @@ public sealed class OnlineBookingsController(LocalDbContext db, ICustomerRecords
                 ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token) : null;
             var request = await db.WebsiteBookingInbox.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, token);
             if (request is null) return NotFound();
+            if (request.RequestCancelled)
+                return ShowProfileNotice(id, "This online request has been cancelled.");
             if (!ModelState.IsValid || !consent || !InputFormats.IsPhone(request.Phone) ||
                 request.PetSpecies is not ("Cat" or "Dog") ||
                 (request.AppointmentId.HasValue && !request.AppointmentCancelled))
@@ -133,9 +156,9 @@ public sealed class OnlineBookingsController(LocalDbContext db, ICustomerRecords
 
     private async Task<WebsiteBookingConfirmation> ConfirmPageAsync(WebsiteBookingInboxItem request, CancellationToken token)
     {
-        if (request.AppointmentId.HasValue && !request.AppointmentCancelled)
+        if (request.RequestCancelled || (request.AppointmentId.HasValue && !request.AppointmentCancelled))
             return new(request, [], [], [], []);
-        var pets = await MatchingPets(request).OrderBy(pet => pet.Owner).ThenBy(pet => pet.Id).Take(50).ToListAsync(token);
+        var pets = await MatchingPets(request).Take(50).ToListAsync(token);
         var owners = pets.Count == 0 ? await Owners(request).OrderBy(owner => owner.LastName).ThenBy(owner => owner.Id)
             .Select(owner => new WebsiteBookingOwner(owner.Id, owner.FirstName + " " + owner.LastName)).Take(50).ToListAsync(token) : [];
         IReadOnlyList<AppointmentLookup> estimates = pets.Count == 0
@@ -147,11 +170,13 @@ public sealed class OnlineBookingsController(LocalDbContext db, ICustomerRecords
     private IQueryable<CustomerRecord> Owners(WebsiteBookingInboxItem request) =>
         db.Set<CustomerRecord>().AsNoTracking().Where(owner => owner.Phone == request.Phone);
 
-    private IQueryable<WebsiteBookingPet> MatchingPets(WebsiteBookingInboxItem request) =>
+    internal IQueryable<WebsiteBookingPet> MatchingPets(WebsiteBookingInboxItem request) =>
         from pet in db.Set<PetRecord>().AsNoTracking()
         join owner in Owners(request) on pet.CustomerId equals owner.Id
+        let ownerName = owner.FirstName + " " + owner.LastName
         where pet.Name == request.PetName && pet.Species == request.PetSpecies
-        select new WebsiteBookingPet(pet.Id, owner.FirstName + " " + owner.LastName);
+        orderby ownerName, pet.Id
+        select new WebsiteBookingPet(pet.Id, ownerName);
 
     private IQueryable<GroomingAppointment> Matches(WebsiteBookingInboxItem request) =>
         from appointment in db.Set<GroomingAppointment>().AsNoTracking()

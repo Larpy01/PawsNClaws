@@ -26,6 +26,22 @@ public sealed class RegisterForm
 
     [Required, DataType(DataType.Password), StringLength(256, MinimumLength = 8)]
     public string Password { get; set; } = "";
+
+    [Range(typeof(bool), "true", "true", ErrorMessage = "An adult aged 18 or older must create the account.")]
+    public bool IsAdult { get; set; }
+
+    [Range(typeof(bool), "true", "true", ErrorMessage = "Accept the terms of service to create an account.")]
+    public bool AcceptTerms { get; set; }
+
+    public ShopProfileForm ShopProfile { get; set; } = new();
+}
+
+public sealed class ShopProfileForm
+{
+    [Display(Name = "Mobile number (optional)"), RegularExpression(InputFormats.PhonePattern, ErrorMessage = InputFormats.PhoneError)]
+    public string? Phone { get; set; }
+
+    public bool ShareWithShop { get; set; }
 }
 
 public sealed class PetForm
@@ -60,7 +76,7 @@ public sealed class BookingForm
 
 public sealed record BookingPage(BookingForm Input, IReadOnlyList<WebsitePet> Pets, DateOnly FirstDate, DateOnly LastDate);
 public sealed record BookingSummary(string Pet, DateOnly PreferredDate, bool DeliveredToShop,
-    DateTime? AppointmentStartsAtUtc, bool AppointmentCancelled);
+    DateTime? AppointmentStartsAtUtc, bool AppointmentCancelled, bool RequestCancelled, string? CancellationReason);
 public sealed record PortalPage(string FirstName, IReadOnlyList<WebsitePet> Pets, IReadOnlyList<BookingSummary> Requests,
-    IReadOnlyList<WebsiteOrder> Orders);
+    IReadOnlyList<WebsiteOrder> Orders, DateTime? DataDeletionRequestedAtUtc, ShopProfileForm ShopProfile);
 public sealed record ShopPage(string? Query, IReadOnlyList<WebsiteProduct> Products, int Page, bool HasMore);

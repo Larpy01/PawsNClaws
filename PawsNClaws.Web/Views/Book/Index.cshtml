@@ -27,6 +27,8 @@
             <label asp-for="Input.Phone"></label><input asp-for="Input.Phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="[0-9]{11}" aria-describedby="phone-help" required />
             <small id="phone-help">Enter 11 digits, such as 09171234567.</small><span asp-validation-for="Input.Phone"></span>
             <label asp-for="Input.Notes">Care notes (optional)</label><textarea asp-for="Input.Notes" maxlength="500" rows="4"></textarea><span asp-validation-for="Input.Notes"></span>
+            <small>Share only information about your pet’s care. Staff use your mobile number to arrange the visit. See our <a asp-controller="Home" asp-action="Privacy">privacy policy</a>.</small>
+            <p>Submitting a request is free. Review the grooming estimate and any add-ons with the shop before agreeing to service.</p>
             <button class="button coral wide">Send grooming request</button>
         </form>
     }

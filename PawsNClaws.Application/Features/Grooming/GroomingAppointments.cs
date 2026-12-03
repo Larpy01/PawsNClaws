@@ -9,4 +9,5 @@ public interface IGroomingAppointments
     Task<string?> ScheduleAsync(Guid estimateId, int version, Guid groomerId, DateTime startsAtUtc,
         int durationMinutes, Guid employeeId, CancellationToken token, Guid? websiteRequestId = null);
     Task<string?> CancelAsync(Guid id, Guid revision, Guid employeeId, string? reason, CancellationToken token);
+    Task<string?> CancelWebsiteRequestAsync(Guid id, Guid? revision, Guid employeeId, string? reason, CancellationToken token);
 }

@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="PawsNClaws.IntegrationTests" />
     <ProjectReference Include="..\PawsNClaws.Application\PawsNClaws.Application.csproj" />
     <ProjectReference Include="..\PawsNClaws.Domain\PawsNClaws.Domain.csproj" />
   </ItemGroup>

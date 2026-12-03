@@ -7,8 +7,6 @@ namespace PawsNClaws.Web.Models;
 public sealed class PickupOrderForm
 {
     public Guid SubmissionId { get; set; }
-    public decimal? ExpectedTotal { get; set; }
-
     [Required, Display(Name = "Mobile number"), RegularExpression(InputFormats.PhonePattern, ErrorMessage = InputFormats.PhoneError)]
     public string Phone { get; set; } = "";
 }
@@ -18,7 +16,12 @@ public sealed record CartPage(IReadOnlyList<CartLine> Items, PickupOrderForm Inp
 {
     public decimal Total => Items.Sum(item => item.Quantity * item.UnitPrice);
     public bool CanOrder => Items.Count > 0 && Items.All(item => item.Available >= item.Quantity);
+    public WebsiteOrderLine[] OrderLines() =>
+        Items.Select(item => new WebsiteOrderLine(item.ProductId, item.Name, item.Quantity, item.UnitPrice)).ToArray();
 }
+
+public sealed record PickupOrderReview(Guid SubmissionId, string Phone, decimal Total, WebsiteOrderLine[] Items);
+public sealed record PickupOrderReviewPage(PickupOrderReview Order, string Confirmation);
 
 public sealed record PickupOrderPage(WebsiteOrder Order, IReadOnlyList<WebsiteOrderLine> Items)
 {

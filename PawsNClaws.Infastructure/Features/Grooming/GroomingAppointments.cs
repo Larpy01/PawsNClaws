@@ -45,6 +45,8 @@ public sealed class GroomingAppointments(LocalDbContext db, IGroomingVisits visi
             websiteRequest = await db.WebsiteBookingInbox.SingleOrDefaultAsync(item => item.Id == websiteRequestId, token);
             if (websiteRequest is null)
                 return "The online request is no longer available.";
+            if (websiteRequest.RequestCancelled)
+                return "This online request has been cancelled.";
             if (websiteRequest.AppointmentId.HasValue && !websiteRequest.AppointmentCancelled)
                 return "This online request already has a confirmed appointment.";
             var matches = await (from pet in db.Set<PetRecord>()
@@ -118,6 +120,7 @@ public sealed class GroomingAppointments(LocalDbContext db, IGroomingVisits visi
             websiteRequest.AppointmentId = appointment.Id;
             websiteRequest.AppointmentStartsAtUtc = appointment.StartsAtUtc;
             websiteRequest.AppointmentCancelled = false;
+            websiteRequest.CancellationReason = null;
             websiteRequest.DecisionRevision = Guid.NewGuid();
         }
         SmsOutbox.Enqueue(db, SmsNotificationKind.AppointmentConfirmed, appointment.Id);
@@ -133,20 +136,58 @@ public sealed class GroomingAppointments(LocalDbContext db, IGroomingVisits visi
                 .SingleOrDefaultAsync(x => x.Id == id && x.Revision == revision && x.CancelledAtUtc == null, token);
             if (appointment is null)
                 return "The appointment changed. Review the schedule and try again.";
-            if (await db.Set<GroomingVisit>().AnyAsync(x => x.EstimateId == appointment.EstimateId, token))
-                return "A grooming visit has already started for this appointment.";
-            appointment.CancelledAtUtc = DateTime.UtcNow;
-            appointment.CancelledBy = employeeId;
-            appointment.CancellationReason = reason.Trim();
-            appointment.Revision = Guid.NewGuid();
             var websiteRequest = await db.WebsiteBookingInbox.SingleOrDefaultAsync(item => item.AppointmentId == id, token);
-            if (websiteRequest is not null)
+            return await CancelAppointmentAsync(appointment, websiteRequest, employeeId, reason.Trim(), token);
+        }, token);
+
+    public Task<string?> CancelWebsiteRequestAsync(Guid id, Guid? revision, Guid employeeId, string? reason, CancellationToken token) =>
+        WriteAsync(async () =>
+        {
+            if (string.IsNullOrWhiteSpace(reason) || reason.Trim().Length > 500)
+                return "Enter a reason for cancelling (up to 500 characters).";
+            var request = await db.WebsiteBookingInbox.SingleOrDefaultAsync(item => item.Id == id, token);
+            if (request is null)
+                return "The online request is no longer available.";
+            if (request.RequestCancelled)
+                return null;
+            if (request.DecisionRevision != revision)
+                return "The request changed. Review the current status and try again.";
+
+            var customerReason = reason.Trim();
+            if (request.AppointmentId is Guid appointmentId && !request.AppointmentCancelled)
             {
-                websiteRequest.AppointmentCancelled = true;
-                websiteRequest.DecisionRevision = Guid.NewGuid();
+                var appointment = await db.Set<GroomingAppointment>().SingleOrDefaultAsync(item => item.Id == appointmentId, token);
+                if (appointment is null)
+                    return "The linked appointment is no longer available. Review the schedule and try again.";
+                var error = await CancelAppointmentAsync(appointment, request, employeeId, customerReason, token);
+                if (error is not null) return error;
             }
+            else
+            {
+                request.CancellationReason = customerReason;
+                request.DecisionRevision = Guid.NewGuid();
+            }
+            request.RequestCancelled = true;
             return null;
         }, token);
+
+    private async Task<string?> CancelAppointmentAsync(GroomingAppointment appointment, WebsiteBookingInboxItem? request,
+        Guid employeeId, string reason, CancellationToken token)
+    {
+        if (await db.Set<GroomingVisit>().AnyAsync(item => item.EstimateId == appointment.EstimateId, token))
+            return "A grooming visit has already started for this appointment.";
+        appointment.CancelledAtUtc = DateTime.UtcNow;
+        appointment.CancelledBy = employeeId;
+        appointment.CancellationReason = reason;
+        appointment.Revision = Guid.NewGuid();
+        if (request is not null)
+        {
+            request.AppointmentCancelled = true;
+            request.CancellationReason = reason;
+            request.DecisionRevision = Guid.NewGuid();
+        }
+        return null;
+    }
 
     private static TimeOnly? ReadTime(string? value) =>
         TimeOnly.TryParseExact(value, "HH:mm", System.Globalization.CultureInfo.InvariantCulture,

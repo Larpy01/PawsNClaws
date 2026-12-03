@@ -21,6 +21,8 @@ public sealed class WebsiteGroomingRequest
     public DateTime? DeliveredToShopAtUtc { get; set; }
     public DateTime? AppointmentStartsAtUtc { get; set; }
     public bool AppointmentCancelled { get; set; }
+    public bool RequestCancelled { get; set; }
+    public string? CancellationReason { get; set; }
 }
 
 public sealed class WebsiteProduct
@@ -47,6 +49,8 @@ public sealed class WebsiteBookingInboxItem
     public Guid? AppointmentId { get; set; }
     public DateTime? AppointmentStartsAtUtc { get; set; }
     public bool AppointmentCancelled { get; set; }
+    public bool RequestCancelled { get; set; }
+    public string? CancellationReason { get; set; }
     public Guid? DecisionRevision { get; set; }
     public Guid? PublishedRevision { get; set; }
 }

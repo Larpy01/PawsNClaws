@@ -1,5 +1,5 @@
 @model RegisterForm
-@{ ViewData["Title"] = "Create an account"; }
+@{ ViewData["Title"] = "Create an account"; ViewData["AccountTransition"] = true; }
 <section class="split-page" aria-labelledby="account-title">
     <partial name="_AccountIntro" />
     <div class="panel form-panel split-panel">
@@ -12,6 +12,13 @@
             <label asp-for="Email">Email address</label><input asp-for="Email" type="email" autocomplete="email" required /><span asp-validation-for="Email"></span>
             <label asp-for="Password"></label><input asp-for="Password" autocomplete="new-password" aria-describedby="password-help" minlength="8" required /><span asp-validation-for="Password"></span>
             <small id="password-help">Use at least 8 characters, including uppercase and lowercase letters, a number, and a symbol.</small>
+            <p>We use your name and email to create and manage your account. Read the <a asp-controller="Home" asp-action="Privacy">privacy policy</a>.</p>
+            <label class="check-option"><input asp-for="IsAdult" required /> I am 18 or older.</label>
+            <span asp-validation-for="IsAdult"></span>
+            <small>If you’re under 18, ask a parent or guardian to use their own account.</small>
+            <label class="check-option"><input asp-for="AcceptTerms" required /> I agree to the <a asp-controller="Home" asp-action="Terms">terms of service</a>.</label>
+            <span asp-validation-for="AcceptTerms"></span>
+            <partial name="_ShopProfileFields" for="ShopProfile" />
             <button class="button coral wide">Create my account</button>
         </form>
     </div>
