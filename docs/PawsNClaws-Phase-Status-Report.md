@@ -1,7 +1,7 @@
 # Paws N’ Claws project phase and status report
 
 **As of December 3, 2026, Philippine time**  
-**Current phase: Phase 9 - Customer Website and Shop Integration.** The project owner confirmed the database migrations and shop workflows. The Release build and standard automated suites passed. The isolated SQL Server tests and final release acceptance remain open.
+**Current phase: Phase 9 - Customer Website and Shop Integration.** The project owner confirmed the database migrations and shop workflows. The Release build, standard automated suites, and isolated SQL Server tests passed. Final release acceptance remains open.
 
 ## Phase overview
 
@@ -72,6 +72,8 @@ The Local POS records retail purchases, cash drawer activity, stock deductions a
 
 The Release solution build completed with zero warnings and errors. All 11 unit tests passed. The integration suite ran 122 cases, with 119 passed, zero failed, and three skipped. The three skipped tests require the dedicated `PawsNClawsPhase2RTests` LocalDB instance. Windows denied access to its registry configuration when checking and starting that instance.
 
+In a later Windows run, the project owner started `PawsNClawsPhase2RTests` and ran the three SQL Server regression tests. The screenshots confirm a successful Release build and three passes with zero failures or skips. See [IT14 test plan and results](IT14-Test-Plan-and-Results.md) for the component and integration counts from the later QA pass.
+
 The pickup integration test initially exposed a stylesheet cache regression. The MVC endpoints now generate the fingerprinted stylesheet URL. The pickup test passed on rerun, including the assertion for immutable static assets and the separate no-store assertion for HTML. The published build also returned the immutable cache header locally in Production mode. This verifies origin behavior. Verification at an edge CDN requires the live release URL.
 
 The project owner confirmed database migrations and end-to-end shop workflow checks. The public website smoke check passed at 1280 px. The browser probe could not finish loading the home page at 390 px, so mobile and accessibility acceptance remain pending. The Windows working tree contains Phase 9 changes beyond the latest local commit. A fresh recovery drill and final release sign-off have not been recorded in this acceptance run.
@@ -88,7 +90,7 @@ The project owner confirmed database migrations and end-to-end shop workflow che
 
 Matching Release publishes of the customer website, staff app, and SyncWorker were produced from the current Windows checkout of `Test_Customer_Web` on December 3, 2026, Philippine time. The checkout includes working-tree changes beyond commit `bbb2746`. The candidate is in `PawsNClaws.Web/bin/rollout-candidate-20261203-111550`. Each publish contains its executable assembly, dependency manifest, and runtime configuration. The website assets include the latest accessibility settings and order and sign-out confirmation flows. These website changes require no new migration.
 
-The QA IIS folder exists. The current Windows session could not read the IIS site bindings or connect to the local SQL Server and dedicated test LocalDB instance. The candidate has not been deployed. Record the intended production hosts and database pair, finish the SQL Server and browser acceptance checks, and retain the previous application builds and verified backups for rollback before cutover.
+The QA IIS folder exists. The rollout preparation session could not read the IIS site bindings or connect to the local SQL Server. The candidate has not been deployed. Record the intended production hosts and database pair, finish browser acceptance, and retain the previous application builds and verified backups for rollback before cutover.
 
 ## Additional workstreams
 

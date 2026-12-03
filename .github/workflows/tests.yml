@@ -1,0 +1,60 @@
+name: Release regression
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Build release
+        run: dotnet build PawsNClaws.slnx --configuration Release
+      - name: Component tests
+        run: dotnet PawsNClaws.UnitTests/bin/Release/net10.0/PawsNClaws.UnitTests.dll -xml unit-results.xml
+      - name: Website smoke and workflow tests
+        run: dotnet PawsNClaws.IntegrationTests/bin/Release/net10.0/PawsNClaws.IntegrationTests.dll -class '*WebsiteBookingTests' -xml website-results.xml
+      - name: Integration and regression tests
+        run: dotnet PawsNClaws.IntegrationTests/bin/Release/net10.0/PawsNClaws.IntegrationTests.dll -xml integration-results.xml
+      - name: Start dedicated SQL Server LocalDB instance
+        shell: pwsh
+        run: |
+          $localDb = (Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue).Source
+          if (-not $localDb) {
+            $localDb = Get-ChildItem -Path "$env:ProgramFiles\Microsoft SQL Server\*\Tools\Binn\SqlLocalDB.exe" -File |
+              Sort-Object { [version]$_.VersionInfo.FileVersionRaw } -Descending |
+              Select-Object -First 1 -ExpandProperty FullName
+          }
+          if (-not $localDb) { throw 'SQL Server LocalDB is missing from the Windows runner.' }
+          & $localDb create PawsNClawsPhase2RTests -s
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create and start the dedicated LocalDB instance.' }
+      - name: SQL Server regression tests
+        shell: pwsh
+        env:
+          PAWSNCLAWS_RUN_SQLSERVER_TESTS: '1'
+        run: |
+          dotnet PawsNClaws.IntegrationTests/bin/Release/net10.0/PawsNClaws.IntegrationTests.dll -class '*SqlServerRegressionTests' -xml sqlserver-results.xml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          [xml]$results = Get-Content sqlserver-results.xml -Raw
+          $assembly = $results.assemblies.assembly
+          if ($assembly.total -ne '3' -or $assembly.passed -ne '3' -or
+              $assembly.failed -ne '0' -or $assembly.skipped -ne '0' -or $assembly.errors -ne '0' -or
+              $assembly.'not-run' -ne '0') {
+            throw 'Expected three SQL Server regression tests to pass with zero failures or skips.'
+          }
+      - name: Publish test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xunit-results
+          path: '*-results.xml'
+          if-no-files-found: ignore

@@ -24,6 +24,43 @@ namespace PawsNClaws.IntegrationTests;
 
 public sealed class WebsiteBookingTests
 {
+    [Theory]
+    [InlineData("0", false)]
+    [InlineData("1", true)]
+    [InlineData("2", true)]
+    [InlineData("98", true)]
+    [InlineData("99", true)]
+    [InlineData("100", false)]
+    [InlineData("1.5", false)]
+    public async Task Cart_quantity_boundaries_apply_to_session_and_rendered_cart(string quantity, bool accepted)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var website = new WebsiteFactory();
+        using var browser = website.CreateBrowser();
+        await using var scope = website.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        var product = new WebsiteProduct
+        {
+            Id = Guid.NewGuid(), Name = "QA_MARK Boundary brush", Price = 100m, AvailableQuantity = 100
+        };
+        db.WebsiteProducts.Add(product);
+        await db.SaveChangesAsync(token);
+
+        using var response = await PostAsync(browser, "/Cart/Set", new()
+        {
+            ["productId"] = product.Id.ToString(), ["quantity"] = quantity
+        }, "/Cart");
+        Assert.Equal(accepted ? HttpStatusCode.Redirect : HttpStatusCode.BadRequest, response.StatusCode);
+        var cart = await browser.GetStringAsync("/Cart", token);
+        if (accepted)
+        {
+            Assert.Contains(product.Name, cart);
+            Assert.Contains($"value=\"{quantity}\"", cart);
+        }
+        else
+            Assert.Contains("Your cart is empty.", cart);
+    }
+
     [Fact]
     public async Task Customer_can_open_profile_and_settings_from_my_account_and_save_account_changes()
     {
