@@ -105,7 +105,7 @@ else
                 <label for="reason" class="form-label">Reason for cancelling check-in</label>
                 <textarea id="reason" name="reason" class="form-control mb-3" maxlength="500" required></textarea>
             }
-        <button type="submit" class="btn btn-outline-primary" data-confirm="@(hasCheckIn ? "Cancel the current check-in and switch to the selected estimate version?" : "Switch this visit to the selected estimate version?")">@(hasCheckIn ? "Cancel check-in and change version" : "Change version")</button>
+        <button type="submit" class="btn @(hasCheckIn ? "btn-danger" : "btn-outline-primary")" data-confirm="@(hasCheckIn ? "Cancel the current check-in and switch to the selected estimate version?" : "Switch this visit to the selected estimate version?")">@(hasCheckIn ? "Cancel check-in and change version" : "Change version")</button>
         </form>
     </details>
 }

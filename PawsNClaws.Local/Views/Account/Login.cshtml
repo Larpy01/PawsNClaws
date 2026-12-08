@@ -24,18 +24,18 @@
 
                         @Html.AntiForgeryToken()
 
-                        <div asp-validation-summary="ModelOnly"
+                        <div role="alert" asp-validation-summary="ModelOnly"
                              class="text-danger mb-3"></div>
 
                         <div class="mb-3">
                             <label asp-for="Email"
                                    class="form-label"></label>
 
-                            <input asp-for="Email"
+                            <input aria-describedby="Email-error" asp-for="Email"
                                    class="form-control"
                                    autocomplete="username" maxlength="256" required />
 
-                            <span asp-validation-for="Email"
+                            <span id="Email-error" asp-validation-for="Email"
                                   class="text-danger"></span>
                         </div>
 
@@ -43,11 +43,11 @@
                             <label asp-for="Password"
                                    class="form-label"></label>
 
-                            <input asp-for="Password"
+                            <input aria-describedby="Password-error" asp-for="Password"
                                    class="form-control"
                                    autocomplete="current-password" maxlength="256" required />
 
-                            <span asp-validation-for="Password"
+                            <span id="Password-error" asp-validation-for="Password"
                                   class="text-danger"></span>
                         </div>
 

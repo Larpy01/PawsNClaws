@@ -16,6 +16,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] | Paws N’ Claws</title>
     <link rel="icon" href="@iconUrl" />
+    <script src="~/js/customer-theme.js" asp-append-version="true"></script>
     <link rel="stylesheet" href="@stylesheetUrl" />
     @if (ViewData["AccountTransition"] is true)
     {
@@ -36,6 +37,10 @@
                 <a asp-controller="Cart" asp-action="Index">Cart</a>
                 <a asp-controller="Account" asp-action="@(User.Identity?.IsAuthenticated == true ? "Index" : "Login")">@(User.Identity?.IsAuthenticated == true ? "My account" : "Sign in")</a>
                 <a class="button" asp-controller="Book" asp-action="Index">Book a visit</a>
+                <button class="button secondary theme-toggle" type="button" data-theme-toggle hidden
+                        aria-label="Switch color theme">
+                    <span data-theme-icon aria-hidden="true"></span>
+                </button>
             </nav>
         </div>
     </header>
@@ -74,16 +79,7 @@
                 <a asp-controller="Home" asp-action="Cookies">Cookie policy</a></div>
         </div>
     </footer>
-    <div class="page-skeleton" data-page-skeleton hidden>
-        <div class="wrap">
-            <p role="status">Loading page…</p>
-            <div aria-hidden="true">
-                <div class="skeleton-block skeleton-heading"></div>
-                <div class="skeleton-block skeleton-line"></div>
-                <partial name="_ProductSkeleton" />
-            </div>
-        </div>
-    </div>
+    <partial name="_PageSkeletons" />
     <script src="~/js/page-skeleton.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>

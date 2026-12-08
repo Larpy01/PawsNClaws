@@ -13,13 +13,16 @@
     }
 </ul>
 <p><strong>Total @PhilippineMoney.Format(Model.Order.Total)</strong></p>
+@if (!ViewData.ModelState.IsValid)
+{
+    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
+}
 @if (Model.Order.Status is WebsiteOrderStatus.Completed or WebsiteOrderStatus.Refunded)
 {
     <a asp-controller="RetailCheckout" asp-action="Details" asp-route-id="@Model.Order.Id">View POS receipt</a>
 }
 @if (Model.Order.Status == WebsiteOrderStatus.Pending && InventoryAccess.Has(User, Permissions.PosCreateSale))
 {
-    <div asp-validation-summary="All" class="text-danger" role="alert"></div>
     <section class="module-panel mb-3">
         <h2>Collect at the cash drawer</h2>
         <form asp-action="Collect" asp-route-id="@Model.Order.Id" method="post" data-confirm="Confirm the cash received and record the pickup sale?">

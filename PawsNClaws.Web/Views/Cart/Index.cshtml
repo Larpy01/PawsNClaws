@@ -1,7 +1,8 @@
 @using PawsNClaws.Web.Services
 @model CartPage
 @{ ViewData["Title"] = "Cart"; }
-<div class="section-heading"><h1>Cart</h1><a asp-controller="Shop" asp-action="Index">Continue shopping</a></div>
+<div class="section-heading"><h1>Cart</h1><a class="button secondary" asp-controller="Shop" asp-action="Index">Continue shopping</a></div>
+<div asp-validation-summary="ModelOnly" role="alert"></div>
 @if (Model.Items.Count == 0)
 {
     <p class="notice">Your cart is empty.</p>
@@ -19,14 +20,14 @@ else
                         <br /><span>@(item.Available > 0 ? $"{item.Available:N0} in stock" : "Out of stock")</span>
                         @if (item.Available < item.Quantity) { <br /><span class="field-validation-error">Quantity unavailable</span> }
                     </div>
-                    <form asp-action="Set" method="post" class="actions">
+                    <form asp-action="Set" method="post" class="actions cart-item-actions">
                         <input type="hidden" name="productId" value="@item.ProductId" />
-                        <label class="cart-quantity">Qty
+                        <label class="cart-quantity">Quantity
                             <input name="quantity" type="number" min="1" max="@Math.Min(item.Available, PickupOrders.MaxQuantity)"
                                    value="@item.Quantity" disabled="@(item.Available <= 0)" required />
                         </label>
                         <button class="button secondary" disabled="@(item.Available <= 0)">Update</button>
-                        <button class="button secondary" formaction="@Url.Action("Remove")" formnovalidate>Remove</button>
+                        <button class="button danger-outline" formaction="@Url.Action("Remove")" formnovalidate>Remove</button>
                     </form>
                 </li>
             }
@@ -36,16 +37,16 @@ else
             <h2>Pay at pickup</h2>
             <p><strong>Total ₱@Model.Total.ToString("N2", System.Globalization.CultureInfo.InvariantCulture)</strong></p>
             <p>Pay this item total at pickup. It includes applicable tax, with no delivery or checkout fee. If the price changes, the shop will ask you to review it before payment.</p>
-            <div asp-validation-summary="ModelOnly" role="alert"></div>
             @if (Model.CanOrder && User.Identity?.IsAuthenticated == true)
             {
-                <form asp-action="Review" method="post">
+                <form asp-action="Review" method="post" class="customer-task-form">
                     <input asp-for="Input.SubmissionId" type="hidden" />
                     <label asp-for="Input.Phone"></label>
-                    <input asp-for="Input.Phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="[0-9]{11}" required />
-                    <span asp-validation-for="Input.Phone"></span>
-                    <small>We use your mobile number to contact you about this pickup. See our <a asp-controller="Home" asp-action="Privacy">privacy policy</a> and <a asp-controller="Home" asp-action="Refunds">refund policy</a>.</small>
-                    <button class="button">Review pickup order</button>
+                    <input asp-for="Input.Phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="[0-9]{11}" aria-describedby="pickup-phone-help pickup-phone-error" required />
+                    <small id="pickup-phone-help">Enter 11 digits, such as 09171234567. We use this number to contact you about pickup.</small>
+                    <span id="pickup-phone-error" asp-validation-for="Input.Phone"></span>
+                    <small>See our <a asp-controller="Home" asp-action="Privacy">privacy policy</a> and <a asp-controller="Home" asp-action="Refunds">refund policy</a>.</small>
+                    <button class="button" type="submit">Review pickup order</button>
                 </form>
             }
             else if (!Model.CanOrder)

@@ -2,7 +2,7 @@
 @{ ViewData["Title"] = "My account"; }
 <div class="section-heading">
     <h1>My account</h1>
-    <a class="button secondary" asp-action="ConfirmSignOut">Sign out</a>
+    <a class="button danger" asp-action="ConfirmSignOut">Sign out</a>
 </div>
 <partial name="_CustomerAccountNavigation" model='@("Overview")' />
 <p>Welcome, @Model.FirstName.</p>
@@ -80,7 +80,7 @@
             <summary>Request data deletion</summary>
             <p>The shop will review your request and tell you what can be deleted or what needs to be kept for legal obligations or open transactions.</p>
             <form asp-action="RequestDataDeletion" method="post">
-                <button class="button secondary" type="submit">Submit deletion request</button>
+                <button class="button danger" type="submit">Submit deletion request</button>
             </form>
         </details>
     }

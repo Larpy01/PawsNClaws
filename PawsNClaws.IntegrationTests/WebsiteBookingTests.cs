@@ -61,6 +61,46 @@ public sealed class WebsiteBookingTests
             Assert.Contains("Your cart is empty.", cart);
     }
 
+    [Theory]
+    [InlineData(98, false)]
+    [InlineData(99, true)]
+    public async Task Cart_add_applies_the_limit_to_the_combined_quantity(int initialQuantity, bool rejected)
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var website = new WebsiteFactory();
+        using var browser = website.CreateBrowser();
+        await using var scope = website.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        var product = new WebsiteProduct
+        {
+            Id = Guid.NewGuid(), Name = "QA_MARK Combined cart quantity", Price = 100m, AvailableQuantity = 100
+        };
+        db.WebsiteProducts.Add(product);
+        await db.SaveChangesAsync(token);
+
+        using var set = await PostAsync(browser, "/Cart/Set", new()
+        {
+            ["productId"] = product.Id.ToString(), ["quantity"] = initialQuantity.ToString()
+        }, "/Cart");
+        Assert.Equal(HttpStatusCode.Redirect, set.StatusCode);
+        var initialCart = await browser.GetStringAsync("/Cart", token);
+        Assert.Contains($"value=\"{initialQuantity}\"", initialCart);
+
+        using var add = await PostAsync(browser, "/Cart/Set", new()
+        {
+            ["productId"] = product.Id.ToString(), ["quantity"] = "1", ["add"] = "true"
+        }, "/Cart");
+        Assert.Equal(HttpStatusCode.Redirect, add.StatusCode);
+        var finalCart = await browser.GetStringAsync("/Cart", token);
+        Assert.Contains(product.Name, finalCart);
+        Assert.Contains("value=\"99\"", finalCart);
+        Assert.DoesNotContain("value=\"100\"", finalCart);
+        if (rejected)
+            Assert.Contains("Choose an available quantity and keep the cart to ten different products.", finalCart);
+        else
+            Assert.DoesNotContain("Choose an available quantity and keep the cart to ten different products.", finalCart);
+    }
+
     [Fact]
     public async Task Customer_can_open_profile_and_settings_from_my_account_and_save_account_changes()
     {
@@ -79,6 +119,11 @@ public sealed class WebsiteBookingTests
         Assert.Contains("href=\"/Account/Profile\"", overview);
         Assert.Contains("href=\"/Account/Settings\"", overview);
         Assert.Contains("data-page-skeleton hidden", overview);
+        Assert.Contains("data-skeleton=\"home\"", overview);
+        Assert.Contains("data-skeleton=\"shop\"", overview);
+        Assert.Contains("data-skeleton=\"booking\"", overview);
+        Assert.Contains("data-skeleton=\"account-settings\"", overview);
+        Assert.Contains("data-theme-toggle", overview);
         using var settings = await PostAsync(browser, "/Account/Settings", new()
         {
             ["Theme"] = "Dark", ["TextSize"] = "ExtraLarge", ["HighContrast"] = "true",
@@ -523,9 +568,7 @@ public sealed class WebsiteBookingTests
         Assert.Contains("Back to cart", reviewHtml);
         await using var websiteScope = website.Services.CreateAsyncScope();
         Assert.False(await websiteScope.ServiceProvider.GetRequiredService<CloudDbContext>().WebsiteOrders.AnyAsync(token));
-        var confirmation = System.Text.RegularExpressions.Regex.Match(reviewHtml, "name=\"confirmation\" value=\"([^\"]+)\"");
-        Assert.True(confirmation.Success);
-        var confirmFields = new Dictionary<string, string> { ["confirmation"] = WebUtility.HtmlDecode(confirmation.Groups[1].Value) };
+        var confirmFields = PickupConfirmationFields(reviewHtml);
         using var crossAccount = await PostAsync(other, "/Cart/Checkout", new(confirmFields), "/Account");
         Assert.Equal("/Cart", crossAccount.Headers.Location?.OriginalString);
         using var quantityChanged = await PostAsync(buyer, "/Cart/Set", new()
@@ -535,11 +578,18 @@ public sealed class WebsiteBookingTests
         Assert.Equal(HttpStatusCode.Redirect, quantityChanged.StatusCode);
         using var staleReview = await PostAsync(buyer, "/Cart/Checkout", new(confirmFields), "/Cart");
         Assert.Contains("Your cart or prices changed", await staleReview.Content.ReadAsStringAsync(token));
+        using var removed = await PostAsync(buyer, "/Cart/Remove", new() { ["productId"] = product.Id.ToString() }, "/Cart");
+        Assert.Equal(HttpStatusCode.Redirect, removed.StatusCode);
+        using var emptyCartReview = await PostAsync(buyer, "/Cart/Checkout", new(confirmFields), "/Account");
+        Assert.Equal(HttpStatusCode.OK, emptyCartReview.StatusCode);
+        var emptyCartHtml = await emptyCartReview.Content.ReadAsStringAsync(token);
+        Assert.Contains("Your cart is empty.", emptyCartHtml);
+        Assert.Contains("Your cart changed after review. Add products and review the order again.", emptyCartHtml);
         Assert.False(await websiteScope.ServiceProvider.GetRequiredService<CloudDbContext>().WebsiteOrders.AnyAsync(token));
         using var quantityRestored = await PostAsync(buyer, "/Cart/Set", new()
         {
             ["productId"] = product.Id.ToString(), ["quantity"] = "2"
-        }, "/Cart");
+        }, "/Shop");
         Assert.Equal(HttpStatusCode.Redirect, quantityRestored.StatusCode);
         using var created = await PostAsync(buyer, "/Cart/Checkout", new(confirmFields), "/Cart");
         Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
@@ -587,6 +637,49 @@ public sealed class WebsiteBookingTests
         var cashEntries = await shop.Set<CashDrawerEntry>().Where(entry => entry.ReferenceId == orderId)
             .Select(entry => entry.Amount).OrderBy(amount => amount).ToArrayAsync(token);
         Assert.Equal(new[] { -200m, 200m }, cashEntries);
+
+        var movementCount = await shop.InventoryMovements.CountAsync(token);
+        using var addedAgain = await PostAsync(buyer, "/Cart/Set", new()
+        {
+            ["productId"] = product.Id.ToString(), ["quantity"] = "2"
+        }, "/Shop");
+        Assert.Equal(HttpStatusCode.Redirect, addedAgain.StatusCode);
+        orderFields["Input.SubmissionId"] = Guid.NewGuid().ToString();
+        using var secondReview = await PostAsync(buyer, "/Cart/Review", orderFields, "/Cart");
+        secondReview.EnsureSuccessStatusCode();
+        var secondConfirmation = PickupConfirmationFields(await secondReview.Content.ReadAsStringAsync(token));
+        using var secondOrder = await PostAsync(buyer, "/Cart/Checkout", secondConfirmation, "/Cart");
+        Assert.Equal(HttpStatusCode.Redirect, secondOrder.StatusCode);
+        var declinedOrderPath = secondOrder.Headers.Location!.OriginalString;
+        var declinedOrderId = Guid.Parse(declinedOrderPath.Split('/')[^1]);
+        await sync.SyncOnceAsync(token);
+
+        var declinePath = $"/PickupOrders/Decline/{declinedOrderId}";
+        var declineDetails = $"/PickupOrders/Details/{declinedOrderId}";
+        const string declineReason = "The item is no longer available for pickup.";
+        using var declined = await PostAsync(staff, declinePath, new() { ["note"] = declineReason }, declineDetails);
+        Assert.Equal(declineDetails, declined.Headers.Location?.OriginalString);
+        using var repeatedDecline = await PostAsync(staff, declinePath, new() { ["note"] = declineReason }, "/CashDrawer");
+        Assert.Equal(declineDetails, repeatedDecline.Headers.Location?.OriginalString);
+        using var declinedCollection = await PostAsync(staff, $"/PickupOrders/Collect/{declinedOrderId}", new(fields), "/CashDrawer");
+        Assert.Equal(HttpStatusCode.OK, declinedCollection.StatusCode);
+        Assert.Contains("This pickup order has already been processed.", await declinedCollection.Content.ReadAsStringAsync(token));
+        await sync.SyncOnceAsync(token);
+
+        var declinedHtml = await buyer.GetStringAsync(declinedOrderPath, token);
+        Assert.Contains("Declined", declinedHtml);
+        Assert.Contains(declineReason, declinedHtml);
+        Assert.False(await shop.Set<RetailSale>().AnyAsync(sale => sale.Id == declinedOrderId, token));
+        Assert.False(await shop.Set<CashDrawerEntry>().AnyAsync(entry => entry.ReferenceId == declinedOrderId, token));
+        Assert.Equal(movementCount, await shop.InventoryMovements.CountAsync(token));
+        Assert.Equal(startingStock, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
+    }
+
+    private static Dictionary<string, string> PickupConfirmationFields(string reviewHtml)
+    {
+        var confirmation = System.Text.RegularExpressions.Regex.Match(reviewHtml, "name=\"confirmation\" value=\"([^\"]+)\"");
+        Assert.True(confirmation.Success);
+        return new() { ["confirmation"] = WebUtility.HtmlDecode(confirmation.Groups[1].Value) };
     }
 
     private static ServiceProvider SyncServices(LocalAppFactory local, WebsiteFactory website) =>

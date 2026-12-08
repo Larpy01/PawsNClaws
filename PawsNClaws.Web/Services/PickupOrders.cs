@@ -29,6 +29,7 @@ public sealed class PickupOrders(CloudDbContext db)
     {
         var id = CustomerPortal.SubmissionKey(customerId, review.SubmissionId);
         if (await ExistsAsync(id, customerId, token)) return (id, null, false);
+        if (cart.Count == 0) return (null, "Your cart changed after review. Add products and review the order again.", false);
         var page = await CartAsync(cart, new(), token);
         if (!page.CanOrder) return (null, "Remove unavailable products or reduce their quantities before ordering.", false);
         var lines = page.OrderLines();

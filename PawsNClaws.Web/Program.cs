@@ -3,10 +3,14 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using PawsNClaws.Infastructure.Identity.Cloud;
+using PawsNClaws.Infastructure.Identity;
 using PawsNClaws.Infastructure.Persistence.Cloud;
+using PawsNClaws.Web;
 using PawsNClaws.Web.Services;
 
-var builder = WebApplication.CreateBuilder(args);
+var isQaProvisioningCommand = args.FirstOrDefault() == QaProvisioning.Command;
+var builder = WebApplication.CreateBuilder(isQaProvisioningCommand ? [] : args);
+var requireSecureCookies = !builder.Environment.IsDevelopment();
 
 if (builder.Environment.IsDevelopment() && OperatingSystem.IsWindows())
 {
@@ -21,6 +25,12 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
     options.Filters.Add(new ResponseCacheAttribute { NoStore = true, Location = ResponseCacheLocation.None });
 });
+if (requireSecureCookies)
+{
+    builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
+    builder.Services.Configure<CookieTempDataProviderOptions>(options =>
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
+}
 builder.Services.AddMemoryCache();
 builder.Services.AddDistributedMemoryCache();
 builder.Services.AddSession(options =>
@@ -28,6 +38,7 @@ builder.Services.AddSession(options =>
     options.Cookie.Name = "PawsNClaws.Web.Cart";
     options.Cookie.HttpOnly = true;
     options.Cookie.IsEssential = true;
+    if (requireSecureCookies) options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     options.IdleTimeout = TimeSpan.FromHours(2);
 });
 builder.Services.AddDbContext<CloudDbContext>(options =>
@@ -48,6 +59,7 @@ builder.Services.AddIdentity<CloudApplicationUser, IdentityRole<Guid>>(options =
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = "PawsNClaws.Web.Customer";
+    if (requireSecureCookies) options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/Login";
 });
@@ -57,6 +69,12 @@ builder.Services.AddScoped<PickupOrders>();
 builder.Services.AddScoped<StorefrontCatalog>();
 
 var app = builder.Build();
+
+if (isQaProvisioningCommand)
+{
+    await QaCustomerProvisioning.RunAsync(app, args);
+    return;
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())

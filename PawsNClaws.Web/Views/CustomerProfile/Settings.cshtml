@@ -7,7 +7,7 @@
 <div class="columns customer-account-panels">
     <section class="panel form-panel" aria-labelledby="customer-preferences">
         <h2 id="customer-preferences">Appearance and accessibility</h2>
-        <form asp-action="SaveSettings" method="post">
+        <form asp-action="SaveSettings" method="post" data-save-theme>
             <div asp-validation-summary="All" role="alert"></div>
             <label asp-for="Theme"></label>
             <select asp-for="Theme" asp-items="Html.GetEnumSelectList<WebsiteTheme>()"></select>
@@ -27,6 +27,6 @@
             <li><a asp-controller="Home" asp-action="Privacy">Privacy policy</a></li>
             <li><a asp-action="Index" asp-fragment="customer-password">Change your password</a></li>
         </ul>
-        <a class="button secondary" asp-controller="Account" asp-action="ConfirmSignOut" asp-route-fromSettings="true">Sign out</a>
+        <a class="button danger" asp-controller="Account" asp-action="ConfirmSignOut" asp-route-fromSettings="true">Sign out</a>
     </section>
 </div>

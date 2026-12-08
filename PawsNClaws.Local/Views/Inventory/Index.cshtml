@@ -296,7 +296,7 @@ else if (canReceive)
                     <form asp-action="Post" method="post" class="mt-2">
                         <input type="hidden" name="OperationId" value="@Guid.NewGuid()" />
                         <input type="hidden" name="RequestId" value="@request.Id" />
-                        <button class="btn btn-sm btn-outline-secondary" type="submit" name="Action" value="Cancel" data-confirm="Cancel this stock-out request?">Cancel request</button>
+                        <button class="btn btn-sm btn-danger" type="submit" name="Action" value="Cancel" data-confirm="Cancel this stock-out request?">Cancel request</button>
                     </form>
                 }
                 else if (canReview)

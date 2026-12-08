@@ -25,7 +25,7 @@
         <div class="workspace-page-actions">
             <form asp-controller="@(Model.IsTechnical ? "TechnicalAccount" : "Account")" asp-action="Logout" method="post"
                   data-confirm="Log out of this session?" data-confirm-danger>
-                <button class="btn btn-outline-secondary" type="submit">Log out</button>
+                <button class="btn btn-danger" type="submit">Log out</button>
             </form>
             <a class="btn btn-link" asp-controller="Home" asp-action="Privacy" target="_blank" rel="noopener">Privacy policy <span class="visually-hidden">(opens in a new tab)</span></a>
         </div>

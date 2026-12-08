@@ -20,9 +20,9 @@
         <dd>@Model.Order.Phone</dd>
     </dl>
     <p>Pay at the shop when you collect your order.</p>
-    <form asp-action="Checkout" method="post">
+    <form asp-action="Checkout" method="post" class="customer-task-form">
         <input type="hidden" name="confirmation" value="@Model.Confirmation" />
-        <div class="actions">
+        <div class="actions order-review-actions">
             <a class="button secondary" asp-action="Index">Back to cart</a>
             <button class="button" type="submit">Place pickup order</button>
         </div>

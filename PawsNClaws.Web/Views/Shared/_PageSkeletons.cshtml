@@ -1,0 +1,119 @@
+<div class="page-skeleton" data-page-skeleton hidden data-site-root="@Url.Content("~/")">
+    <div class="visually-hidden" role="status">Loading page…</div>
+    <div class="wrap" data-skeleton-content aria-hidden="true"></div>
+</div>
+
+<template data-skeleton="home">
+    <div class="hero">
+        <div class="hero-copy">
+            <div class="skeleton-block skeleton-line skeleton-short"></div>
+            <div class="skeleton-block skeleton-hero-heading"></div>
+            <div class="skeleton-block skeleton-line"></div>
+            <div class="skeleton-block skeleton-button"></div>
+        </div>
+        <div class="hero-photo skeleton-block"></div>
+    </div>
+</template>
+<template data-skeleton="shop">
+    <div class="skeleton-block skeleton-heading"></div>
+    <div class="skeleton-block skeleton-line"></div>
+    <div class="skeleton-block skeleton-field skeleton-search"></div>
+    <partial name="_ProductSkeleton" />
+</template>
+@foreach (var (layout, fields) in new[] { ("login", 2), ("register", 4), ("booking", User.Identity?.IsAuthenticated == true ? 4 : 0) })
+{
+    <template data-skeleton="@layout">
+        <div class="split-page">
+            <div>
+                <div class="skeleton-block skeleton-hero-heading"></div>
+                <div class="skeleton-block skeleton-line"></div>
+                <div class="skeleton-block skeleton-line skeleton-short"></div>
+            </div>
+            <div class="panel split-panel">
+                <div class="skeleton-block skeleton-heading"></div>
+                @for (var field = 0; field < fields; field++)
+                {
+                    <div class="skeleton-block skeleton-field"></div>
+                }
+                <div class="skeleton-block skeleton-button"></div>
+            </div>
+        </div>
+    </template>
+}
+<template data-skeleton="cart">
+    <div class="section-heading">
+        <div class="skeleton-block skeleton-heading"></div>
+        <div class="skeleton-block skeleton-button"></div>
+    </div>
+    <div class="columns">
+        <div class="panel">
+            <div class="skeleton-block skeleton-line"></div>
+            <div class="skeleton-block skeleton-field"></div>
+            <div class="skeleton-block skeleton-field"></div>
+        </div>
+        <div class="panel">
+            <div class="skeleton-block skeleton-line"></div>
+            <div class="skeleton-block skeleton-field"></div>
+            <div class="skeleton-block skeleton-button"></div>
+        </div>
+    </div>
+</template>
+<template data-skeleton="account">
+    <div class="section-heading">
+        <div class="skeleton-block skeleton-heading"></div>
+        <div class="skeleton-block skeleton-button"></div>
+    </div>
+    <div class="skeleton-block skeleton-line skeleton-account-nav"></div>
+    <div class="columns">
+        <div class="panel">
+            <div class="skeleton-block skeleton-line"></div>
+            <div class="skeleton-block skeleton-field"></div>
+        </div>
+        <div class="panel">
+            <div class="skeleton-block skeleton-line"></div>
+            <div class="skeleton-block skeleton-field"></div>
+        </div>
+    </div>
+</template>
+<template data-skeleton="account-settings">
+    <div class="skeleton-block skeleton-heading"></div>
+    <div class="skeleton-block skeleton-line skeleton-account-nav"></div>
+    <div class="columns customer-account-panels">
+        <div class="panel form-panel">
+            <div class="skeleton-block skeleton-heading"></div>
+            <div class="skeleton-block skeleton-field"></div>
+            <div class="skeleton-block skeleton-field"></div>
+            <div class="skeleton-block skeleton-button"></div>
+        </div>
+        <div class="panel form-panel">
+            <div class="skeleton-block skeleton-heading"></div>
+            <div class="skeleton-block skeleton-line"></div>
+            <div class="skeleton-block skeleton-line skeleton-short"></div>
+        </div>
+    </div>
+</template>
+@foreach (var (layout, content, actions) in new[] { ("pet", "field", 1), ("sign-out", "line", 2), ("order", "line", 0), ("review", "line", 2) })
+{
+    <template data-skeleton="@layout">
+        <div class="panel form-panel">
+            <div class="skeleton-block skeleton-heading"></div>
+            <div class="skeleton-block skeleton-@content"></div>
+            <div class="skeleton-block skeleton-@content"></div>
+            <div class="actions">
+                @for (var action = 0; action < actions; action++)
+                {
+                    <div class="skeleton-block skeleton-button"></div>
+                }
+            </div>
+        </div>
+    </template>
+}
+<template data-skeleton="policy">
+    <div class="panel policy-panel">
+        <div class="skeleton-block skeleton-heading"></div>
+        <div class="skeleton-block skeleton-line"></div>
+        <div class="skeleton-block skeleton-line skeleton-short"></div>
+        <div class="skeleton-block skeleton-line"></div>
+        <div class="skeleton-block skeleton-line skeleton-short"></div>
+    </div>
+</template>

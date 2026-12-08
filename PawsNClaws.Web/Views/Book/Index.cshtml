@@ -11,7 +11,7 @@
     }
     else
     {
-        <form asp-action="Index" method="post">
+        <form asp-action="Index" method="post" class="customer-task-form">
             <div asp-validation-summary="ModelOnly" role="alert"></div>
             <input asp-for="Input.SubmissionId" type="hidden" />
             <span asp-validation-for="Input.SubmissionId"></span>
@@ -24,8 +24,8 @@
             <label asp-for="Input.PreferredDate"></label>
             <input asp-for="Input.PreferredDate" type="date" min="@Model.FirstDate.ToString("yyyy-MM-dd")" max="@Model.LastDate.ToString("yyyy-MM-dd")" required />
             <span asp-validation-for="Input.PreferredDate"></span>
-            <label asp-for="Input.Phone"></label><input asp-for="Input.Phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="[0-9]{11}" aria-describedby="phone-help" required />
-            <small id="phone-help">Enter 11 digits, such as 09171234567.</small><span asp-validation-for="Input.Phone"></span>
+            <label asp-for="Input.Phone"></label><input asp-for="Input.Phone" type="tel" inputmode="numeric" autocomplete="tel-national" maxlength="11" pattern="[0-9]{11}" aria-describedby="phone-help phone-error" required />
+            <small id="phone-help">Enter 11 digits, such as 09171234567.</small><span id="phone-error" asp-validation-for="Input.Phone"></span>
             <label asp-for="Input.Notes">Care notes (optional)</label><textarea asp-for="Input.Notes" maxlength="500" rows="4"></textarea><span asp-validation-for="Input.Notes"></span>
             <small>Share only information about your pet’s care. Staff use your mobile number to arrange the visit. See our <a asp-controller="Home" asp-action="Privacy">privacy policy</a>.</small>
             <p>Submitting a request is free. Review the grooming estimate and any add-ons with the shop before agreeing to service.</p>

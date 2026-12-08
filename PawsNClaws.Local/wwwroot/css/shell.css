@@ -171,6 +171,8 @@
 .shell-account-header .shell-account-menu { top: 100%; right: 0; }
 .shell-account-sidebar .shell-account-menu { bottom: 100%; left: 0; }
 .shell-account-menu button { width: 100%; text-align: start; border: 0; background: transparent; }
+.shell-account-menu button.btn-danger { background: var(--bs-btn-bg); color: var(--bs-btn-color); }
+.shell-account-menu button.btn-danger:hover { background: var(--bs-btn-hover-bg); color: var(--bs-btn-hover-color); }
 .shell-header {
   grid-area: 1 / 2 / 2 / 3;
   position: sticky; top: 0;

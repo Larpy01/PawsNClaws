@@ -78,6 +78,15 @@ For an observed alpha session, have a shop supervisor process a grooming request
 | Deployed usability and recovery are unverified | Manual mobile and screen-reader checks, the fresh backup/restore drill, and shop sign-off still need evidence | Open |
 | GitHub-hosted CI run needs verification | Workflow now requires a passing SQL Server result | Pending first hosted run |
 
+## QA deployment smoke checks
+
+Record the release commit and artifact hash, the local and cloud migration IDs, the hosts tested, and the Philippine-time test timestamp with each run.
+
+- Open the staff booking inbox, pickup inbox, and retail checkout as the assigned QA roles. Expect the required pages to load on the deployed build.
+- Open the hosted customer account in a fresh anonymous session. Expect a sign-in redirect. On HTTPS, verify HSTS and that newly issued antiforgery cookies carry `Secure` and `HttpOnly`.
+- Check for a successful sync heartbeat less than three minutes old. Use a uniquely marked synthetic booking and verify that exactly one inbox row appears. Cancel the test request and confirm its reason appears in the customer account.
+- Record the expected result, observed result, and retest for each deviation. Capture live collection and refund outcomes only against an isolated QA cash drawer.
+
 ## Sources
 
 - [Lecture 6 — Software Quality and Software Quality Assurance](https://chatgpt.com/library?file_id=libfile_3a1778285878819194041b35276f0d5f&account_id=personal)

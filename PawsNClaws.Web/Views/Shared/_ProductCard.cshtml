@@ -21,7 +21,7 @@
         <form asp-controller="Cart" asp-action="Set" method="post" class="actions cart-action">
             <input type="hidden" name="productId" value="@Model.Id" />
             <input type="hidden" name="add" value="true" />
-            <label class="cart-quantity" for="@quantityId">Qty
+            <label class="cart-quantity" for="@quantityId">Quantity
                 <input id="@quantityId" name="quantity" type="number" min="1" max="@max" value="1" aria-label="Quantity for @Model.Name" required />
             </label>
             <button class="button" aria-label="Add @Model.Name to cart">Add to cart</button>

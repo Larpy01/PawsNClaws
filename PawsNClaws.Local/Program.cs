@@ -16,9 +16,11 @@ using PawsNClaws.Local;
 using PawsNClaws.Local.Controllers;
 using PawsNClaws.Local.Notifications;
 using PawsNClaws.Infastructure.Features.Notifications;
+using PawsNClaws.Infastructure.Identity;
 
 var isTechnicalCommand = args.FirstOrDefault() == TechnicalAccountCommands.ResetPassword;
-var builder = WebApplication.CreateBuilder(isTechnicalCommand ? [] : args);
+var isQaProvisioningCommand = args.FirstOrDefault() == QaProvisioning.Command;
+var builder = WebApplication.CreateBuilder(isTechnicalCommand || isQaProvisioningCommand ? [] : args);
 builder.Services.AddSingleton(services =>
     new RetailTax(services.GetRequiredService<IConfiguration>().GetValue<bool>("RetailTax:VatRegistered")));
 
@@ -63,6 +65,13 @@ builder.Services.Configure<IdentityOptions>(options =>
 
 builder.Services.AddControllersWithViews(options =>
     options.Filters.Add(new PawsNClaws.Local.Filters.RejectInvalidTextInputAttribute()));
+
+if (!builder.Environment.IsDevelopment())
+{
+    builder.Services.AddAntiforgery(options => options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
+    builder.Services.Configure<Microsoft.AspNetCore.Mvc.CookieTempDataProviderOptions>(options =>
+        options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
+}
 
 builder.Services.AddDbContext<LocalDbContext>(options =>
     options.UseSqlServer(
@@ -211,6 +220,12 @@ builder.Services.AddSingleton(_ => new InventoryEvidenceStore(Path.Combine(
 
 
 var app = builder.Build();
+
+if (isQaProvisioningCommand)
+{
+    await QaStaffProvisioning.RunAsync(app, args);
+    return;
+}
 
 if (isTechnicalCommand)
 {
