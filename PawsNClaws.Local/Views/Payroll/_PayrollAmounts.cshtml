@@ -64,7 +64,7 @@
     {
         <dt class="col-sm-5">Exempt portion included in basic pay</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.ExemptBasicPay)</dd>
     }
-    <dt class="col-sm-5">Monthly SSS salary credit</dt><dd class="col-sm-7">@PhilippineMoney.Format(amounts.SalaryCredit)</dd>
+    <dt class="col-sm-5">Monthly SSS salary credit <partial name="_InlineHelp" model='"payroll-msc"' /></dt><dd class="col-sm-7">@PhilippineMoney.Format(amounts.SalaryCredit)</dd>
     <dt class="col-sm-5">Taxable pay</dt><dd class="col-sm-7">@PhilippineMoney.Format(amounts.TaxablePay)</dd>
     <dt class="col-sm-5">Cash advance installment</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.CashAdvance) @input.AdvanceAuthorization</dd>
     <dt class="col-sm-5">Cash shortage deduction</dt><dd class="col-sm-7">@PhilippineMoney.Format(input.Shortage) @input.ShortageReference</dd>

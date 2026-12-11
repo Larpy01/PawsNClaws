@@ -1,27 +1,23 @@
 (() => {
     const species = document.getElementById("Species");
     const breed = document.getElementById("Breed");
-    const choices = Array.from(species.list.options);
-    const normalize = value => value.trim().toLowerCase();
-    let previousSpecies = normalize(species.value);
+    const groups = new Map([...breed.querySelectorAll("[data-species]")]
+        .map(group => [group.dataset.species.toLowerCase(), group]));
+    const recordedBreed = breed.querySelector("[data-recorded-breed]");
+    const originalSpecies = species.value;
 
-    function updateSuggestions() {
-        const selected = choices.find(option => normalize(option.value) === normalize(species.value));
-        if (selected) {
-            breed.setAttribute("list", selected.dataset.breeds);
-        } else {
-            breed.removeAttribute("list");
-        }
+    function filterBreeds(value) {
+        for (const group of groups.values()) group.remove();
+        recordedBreed?.remove();
+
+        const matchingGroup = groups.get(species.value.toLowerCase());
+        if (matchingGroup) breed.append(matchingGroup);
+        if (recordedBreed && species.value === originalSpecies) breed.append(recordedBreed);
+
+        breed.value = value;
+        if (breed.selectedIndex < 0) breed.value = "";
     }
 
-    species.addEventListener("input", updateSuggestions);
-    species.addEventListener("change", () => {
-        const currentSpecies = normalize(species.value);
-        if (currentSpecies !== previousSpecies) {
-            breed.value = "";
-        }
-        previousSpecies = currentSpecies;
-        updateSuggestions();
-    });
-    updateSuggestions();
+    species.addEventListener("change", () => filterBreeds(""));
+    filterBreeds(breed.value);
 })();

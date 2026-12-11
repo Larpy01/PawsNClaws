@@ -28,22 +28,29 @@ public sealed class CustomersController(ICustomerRecords records) : Controller
 
     [HttpGet("New")]
     [HttpGet("{id:guid}/Edit")]
-    public async Task<IActionResult> Owner([FromRoute] Guid? id, CancellationToken token)
+    public async Task<IActionResult> Owner([FromRoute] Guid? id, CancellationToken token, bool fromWalkIn = false)
     {
         if (!id.HasValue)
+        {
+            ViewData["FromWalkIn"] = fromWalkIn;
             return View(new CustomerForm());
+        }
         return await records.FindAsync(id.Value, token) is { } profile ? View(profile.Details) : NotFound();
     }
 
     [HttpPost("New")]
     [HttpPost("{id:guid}/Edit")]
-    public async Task<IActionResult> Owner([FromRoute] Guid? id, CustomerForm form, CancellationToken token)
+    public async Task<IActionResult> Owner([FromRoute] Guid? id, CustomerForm form, CancellationToken token,
+        bool fromWalkIn = false)
     {
+        ViewData["FromWalkIn"] = fromWalkIn && !id.HasValue;
         if (!ModelState.IsValid)
             return View(form);
         try
         {
             var saved = await records.SaveCustomerAsync(id, form, Actor, token);
+            if (saved.HasValue && fromWalkIn && !id.HasValue)
+                return RedirectToAction(nameof(Pet), new { ownerId = saved, fromWalkIn = true });
             return saved.HasValue ? RedirectToAction(nameof(Details), new { id = saved }) : NotFound();
         }
         catch (ProfileConflictException)
@@ -54,12 +61,14 @@ public sealed class CustomersController(ICustomerRecords records) : Controller
 
     [HttpGet("{ownerId:guid}/Pets/New")]
     [HttpGet("{ownerId:guid}/Pets/{petId:guid}/Edit")]
-    public async Task<IActionResult> Pet([FromRoute] Guid ownerId, [FromRoute] Guid? petId, CancellationToken token)
+    public async Task<IActionResult> Pet([FromRoute] Guid ownerId, [FromRoute] Guid? petId, CancellationToken token,
+        bool fromWalkIn = false)
     {
         var owner = await records.FindAsync(ownerId, token);
         if (owner is null)
             return NotFound();
         ViewData["Owner"] = owner.Details.FirstName + " " + owner.Details.LastName;
+        ViewData["FromWalkIn"] = fromWalkIn && !petId.HasValue;
         if (!petId.HasValue)
             return View(new PetForm());
         var pet = owner.Pets.FirstOrDefault(x => x.Id == petId);
@@ -68,8 +77,10 @@ public sealed class CustomersController(ICustomerRecords records) : Controller
 
     [HttpPost("{ownerId:guid}/Pets/New")]
     [HttpPost("{ownerId:guid}/Pets/{petId:guid}/Edit")]
-    public async Task<IActionResult> Pet([FromRoute] Guid ownerId, [FromRoute] Guid? petId, PetForm form, CancellationToken token)
+    public async Task<IActionResult> Pet([FromRoute] Guid ownerId, [FromRoute] Guid? petId, PetForm form,
+        CancellationToken token, bool fromWalkIn = false)
     {
+        ViewData["FromWalkIn"] = fromWalkIn && !petId.HasValue;
         if (!ModelState.IsValid)
         {
             var owner = await records.FindAsync(ownerId, token);
@@ -81,6 +92,8 @@ public sealed class CustomersController(ICustomerRecords records) : Controller
         try
         {
             var saved = await records.SavePetAsync(ownerId, petId, form, Actor, token);
+            if (saved.HasValue && fromWalkIn && !petId.HasValue)
+                return RedirectToAction("Index", "WalkInQueue", new { ownerId, selectedPetId = saved });
             return saved.HasValue ? RedirectToAction(nameof(Details), new { id = ownerId }) : NotFound();
         }
         catch (ProfileConflictException)

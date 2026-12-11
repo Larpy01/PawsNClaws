@@ -4,9 +4,12 @@
     const overlayViewport = matchMedia("(max-width: 1023px)");
     const sidebarPreferences = [...document.querySelectorAll('input[name="sidebarExpanded"]')];
     const headerToggle = frame?.querySelector(".shell-header [data-sidebar-toggle]");
+    const sidebarToggle = frame?.querySelector(".shell-sidebar [data-sidebar-toggle]");
+    const sidebarToggles = [sidebarToggle, headerToggle];
     const sidebar = frame?.querySelector(".shell-sidebar");
     const overlayClose = sidebar?.querySelector(".shell-overlay-close");
     const nav = sidebar?.querySelector(".shell-navigation");
+    const railTooltip = frame?.querySelector("[data-rail-tooltip]");
     const backdrop = frame?.querySelector(".shell-backdrop");
     const main = frame?.querySelector(".workspace-content");
     const header = frame?.querySelector(".shell-header");
@@ -61,8 +64,23 @@
         flyout = null;
     }
 
+    function hideRailTooltip() {
+        railTooltip.hidden = true;
+    }
+
+    function showRailTooltip(item) {
+        if (frame.dataset.sidebarExpanded === "true" || sidebar.inert) return;
+        const bounds = (item.querySelector(".shell-icon, .shell-avatar") ?? item).getBoundingClientRect();
+        railTooltip.textContent = item.getAttribute("aria-label");
+        railTooltip.hidden = false;
+        railTooltip.style.left = `${Math.max(4, Math.min(bounds.right + 4, innerWidth - railTooltip.offsetWidth - 4))}px`;
+        railTooltip.style.top = `${Math.max(8, Math.min(bounds.top + (bounds.height - railTooltip.offsetHeight) / 2,
+            innerHeight - railTooltip.offsetHeight - 8))}px`;
+    }
+
     function renderSidebar() {
         if (!frame || !sidebar) return;
+        hideRailTooltip();
         const expanded = overlayViewport.matches ? overlayOpen : preferredExpanded;
         const overlay = expanded && overlayViewport.matches;
         frame.dataset.sidebarExpanded = String(expanded);
@@ -78,7 +96,7 @@
         }
         header.inert = overlay;
         main.inert = overlay;
-        headerToggle.setAttribute("aria-expanded", String(expanded));
+        sidebarToggles.forEach(button => button.setAttribute("aria-expanded", String(expanded)));
         sidebarPreferences.forEach(input => {
             input.checked = input.value === String(preferredExpanded);
         });
@@ -100,8 +118,12 @@
             saveSidebarPreference(preferredExpanded);
         }
         renderSidebar();
-        if (!backdrop.hidden) overlayClose.focus();
-        else if (!headerToggle.matches(":focus")) headerToggle.focus();
+        if (!backdrop.hidden) {
+            requestAnimationFrame(() => {
+                if (!backdrop.hidden) overlayClose.focus();
+            });
+        }
+        else (mobile.matches ? headerToggle : sidebarToggle).focus();
     }
 
     function closeOverlay() {
@@ -194,10 +216,24 @@
     renderSidebar();
     mobile.addEventListener("change", renderSidebar);
     overlayViewport.addEventListener("change", () => { overlayOpen = false; renderSidebar(); });
-    headerToggle.addEventListener("click", toggleSidebar);
+    sidebarToggles.forEach(button => button.addEventListener("click", toggleSidebar));
     overlayClose.addEventListener("click", closeOverlay);
     backdrop.addEventListener("click", closeOverlay);
-    nav.addEventListener("scroll", () => { if (flyout && !flyout.contains(document.activeElement)) closeFlyout(); });
+    nav.addEventListener("scroll", () => {
+        hideRailTooltip();
+        if (flyout && !flyout.contains(document.activeElement)) closeFlyout();
+    });
+    for (const item of sidebar.querySelectorAll(".shell-nav-row[aria-label], .shell-account-trigger[aria-label]")) {
+        item.addEventListener("pointerenter", event => {
+            if (event.pointerType === "mouse") showRailTooltip(item);
+        });
+        item.addEventListener("pointerleave", hideRailTooltip);
+        item.addEventListener("focus", () => {
+            if (item.matches(":focus-visible")) showRailTooltip(item);
+        });
+        item.addEventListener("blur", hideRailTooltip);
+        item.addEventListener("click", hideRailTooltip);
+    }
     nav.querySelectorAll("a[href]").forEach(link => link.addEventListener("click", closeOverlay));
     nav.querySelectorAll("a.shell-nav-row").forEach(link => link.addEventListener("pointerenter", event => {
         if (event.pointerType === "mouse" && flyout && !flyout.contains(document.activeElement)) closeFlyout();
@@ -226,9 +262,22 @@
             item.querySelector(".shell-submenu-links a")?.focus();
         });
     });
-    document.querySelectorAll("[data-open-dialog]").forEach(button => button.addEventListener("click", () => openDialog(document.getElementById(button.dataset.openDialog), button)));
+    document.querySelectorAll("[data-open-dialog]").forEach(button => {
+        const dialog = document.getElementById(button.dataset.openDialog);
+        const fallback = document.querySelector(`[data-dialog-form="${button.dataset.openDialog}"]`);
+        if (dialog && fallback && typeof dialog.showModal === "function") {
+            const form = fallback.querySelector("form");
+            const closeButton = form.querySelector("[data-close-dialog]");
+            dialog.append(form);
+            closeButton.hidden = false;
+            form.querySelector("textarea")?.setAttribute("autofocus", "");
+            button.hidden = false;
+            fallback.hidden = true;
+        }
+        button.addEventListener("click", () => openDialog(dialog, button));
+    });
     document.querySelectorAll(".shell-dialog").forEach(dialog => {
-        dialog.querySelector("[data-close-dialog]").addEventListener("click", () => dialog.close());
+        dialog.querySelector("[data-close-dialog]")?.addEventListener("click", () => dialog.close());
         dialog.addEventListener("click", event => {
             if (event.target !== dialog) return;
             const bounds = dialog.getBoundingClientRect();
@@ -289,6 +338,7 @@
         }
         if (modal) return;
         if (event.key === "Escape") {
+            hideRailTooltip();
             if (flyout) {
                 const summary = flyout.querySelector("summary");
                 closeFlyout();

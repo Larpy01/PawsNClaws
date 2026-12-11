@@ -14,6 +14,8 @@
                 <option value="">Choose a day type</option>
             </select>
             <span asp-validation-for="DayType" class="text-danger"></span>
+            <p class="form-text mb-1" data-holiday-message role="status"></p>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-apply-holiday hidden>Use suggested type</button>
         </div>
         <div>
             <label asp-for="Hours" class="form-label"></label>

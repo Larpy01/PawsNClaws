@@ -1,37 +1,78 @@
 @using PawsNClaws.Application.Features.Grooming
+@using PawsNClaws.Application.Features.Customers
 @using PawsNClaws.Infastructure.Features
 @model WalkInBoard
 @{
     ViewData["Title"] = ViewData["PageHeading"] = "Walk-in queue";
     var term = (string)ViewData["PetQuery"]!;
     var pets = (IReadOnlyList<PetLookup>)ViewData["Pets"]!;
+    var customers = (IReadOnlyList<WalkInCustomerMatch>)ViewData["Customers"]!;
+    var owner = ViewData["SelectedOwner"] as CustomerProfile;
+    var selectedPet = ViewData["SelectedPet"] as Guid?;
+    var showEntry = ViewData["ShowEntry"] is true;
+    var error = TempData["QueueError"] as string;
 }
 @section PageActions {
-    <a href="#add-walk-in" class="btn btn-primary">Add walk-in</a>
+    <a asp-action="Index" asp-route-adding="true" asp-fragment="add-walk-in" data-walk-in-open
+       class="btn btn-primary action-with-icon">
+        <partial name="_WorkspaceIcon" model='"plus"' /> Add walk-in
+    </a>
 }
 @if (TempData["QueueSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
-@if (TempData["QueueError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
-<section class="module-panel" id="add-walk-in">
-    <h2>Add a walk-in</h2>
-    <form asp-action="Index" method="get" asp-fragment="add-walk-in" class="row g-2 align-items-end" data-pet-search="@Url.Action("Pets", "WorkspaceSearch")">
-        <div class="col-sm-6"><label class="form-label" for="walk-in-search">Pet, customer, or phone</label>
+@if (!showEntry && error is not null) { <p class="alert alert-danger" role="alert">@error</p> }
+<dialog class="shell-dialog" id="walk-in-entry-dialog" aria-labelledby="walk-in-entry-title"></dialog>
+<section class="module-panel" id="add-walk-in" hidden="@(!showEntry)">
+    <div class="shell-dialog-heading">
+        <h2 id="walk-in-entry-title">Add walk-in</h2>
+    </div>
+    @if (error is not null) { <p class="alert alert-danger" role="alert">@error</p> }
+    <form asp-action="Index" method="get" asp-fragment="add-walk-in" class="row g-2 align-items-end" data-pet-search="@Url.Action("Matches")">
+        <input type="hidden" name="adding" value="true" />
+        <div class="col-sm"><label class="form-label" for="walk-in-search">Pet, customer, or phone</label>
             <input class="form-control" id="walk-in-search" type="search" name="query" value="@term" minlength="2" maxlength="100" required />
         </div>
-        <div class="col-auto"><button class="btn btn-outline-primary">Find pets</button></div>
+        <div class="col-auto"><button class="btn btn-outline-primary">Search</button></div>
     </form>
+    @if (owner is not null)
+    {
+        <p class="mt-3" data-walk-in-customer>
+            @owner.Details.FirstName @owner.Details.LastName
+            <span aria-hidden="true">·</span>
+            <a asp-controller="Customers" asp-action="Pet" asp-route-ownerId="@owner.Id" asp-route-fromWalkIn="true">Add a pet</a>
+        </p>
+    }
     <form asp-action="Add" method="post" data-walk-in-picker hidden="@(pets.Count == 0)" class="mt-3">
-        <label for="walk-in-pet" class="form-label">Matching pets</label>
+        <input type="hidden" name="adding" value="true" />
+        <input type="hidden" name="query" value="@term" />
+        <input type="hidden" name="ownerId" value="@owner?.Id" />
+        <label for="walk-in-pet" class="form-label">Pet for this walk-in</label>
         <select class="form-select mb-2" id="walk-in-pet" name="petId" required>
             <option value="">Choose a pet</option>
-            @foreach (var pet in pets) { <option value="@pet.Id">@pet.Name · @pet.Owner</option> }
+            @foreach (var pet in pets) { <option value="@pet.Id" selected="@(selectedPet == pet.Id)">@pet.Name · @pet.Owner</option> }
         </select>
         <button class="btn btn-primary">Add to queue</button>
     </form>
-    <p class="mt-2 mb-0" role="status" data-pet-status>@(term.Length >= 2 && pets.Count == 0 ? "No matching pets." : "")</p>
-    <a asp-controller="Customers" asp-action="Owner">Register a new customer</a>
+    <p class="mt-2 mb-0" role="status" data-pet-status>
+        @(owner is not null && pets.Count == 0 ? "Add a pet to this customer before joining the queue." :
+          term.Length >= 2 && pets.Count == 0 && customers.Count == 0 ? "No matching pets or customers." : "")
+    </p>
+    <div class="mt-3" data-walk-in-customers hidden="@(customers.Count == 0)">
+        <h3 class="h6">Matching customers</h3>
+        <ul class="mb-0" data-walk-in-customer-results>
+            @foreach (var customer in customers) { <li><a href="@customer.Href">@customer.Name</a></li> }
+        </ul>
+    </div>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 border-top mt-3 pt-3">
+        <button type="button" class="btn btn-outline-danger" data-close-walk-in hidden>Cancel</button>
+        <a asp-controller="Customers" asp-action="Owner" asp-route-fromWalkIn="true">Register a new customer</a>
+    </div>
 </section>
-<p class="text-muted">Queue <span data-queue-updated>updated @PhilippineDateTime.FormatTimeUtc(DateTime.UtcNow)</span></p>
-<div data-queue-board="@Url.Action("Board")">
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <p class="text-muted mb-0">Queue <span data-queue-updated>updated @PhilippineDateTime.FormatTimeUtc(DateTime.UtcNow)</span></p>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-queue-refresh-toggle aria-controls="walk-in-board" hidden>Pause live updates</button>
+    <span class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-queue-announcement></span>
+</div>
+<div id="walk-in-board" data-queue-board="@Url.Action("Board")">
     <partial name="_Board" model="Model" />
 </div>
 @section Scripts {

@@ -5,21 +5,41 @@
 @{
     var entry = Model.Entry;
     var admin = User.IsInRole(LocalRoles.Admin);
+    var statusText = entry.Status switch
+    {
+        PayrollStatus.Pending => "Pending approval",
+        PayrollStatus.Returned => "Returned for correction",
+        _ => entry.Status.ToString()
+    };
     ViewData["Title"] = ViewData["PageHeading"] = $"Payroll for {entry.EmployeeName}";
-    ViewData["PageDescription"] = $"{entry.Month:MMMM yyyy} · Cutoff {entry.Cutoff} · {entry.Status}";
+    ViewData["PageDescription"] = $"{entry.Month:MMMM yyyy} · Cutoff {entry.Cutoff} · {statusText}";
 }
 @section PageActions {
     @if (entry.Status is PayrollStatus.Approved or PayrollStatus.Paid)
     {
-        <a asp-action="Payslip" asp-route-id="@entry.Id" class="btn btn-primary">Download payslip PDF</a>
+        <a asp-action="Payslip" asp-route-id="@entry.Id" class="btn gap-2 btn-primary"><partial name="_WorkspaceIcon" model='"download"' /> Download payslip PDF</a>
     }
     @if (!admin && entry.Status is PayrollStatus.Pending or PayrollStatus.Returned)
     {
-        <a asp-action="Form" asp-route-id="@entry.Id" class="btn btn-primary">Revise request</a>
+        <a asp-action="Form" asp-route-id="@entry.Id" class="btn gap-2 btn-primary"><partial name="_WorkspaceIcon" model='"edit"' /> Revise request</a>
     }
-    <a asp-action="Index" class="btn btn-outline-secondary">Back to payroll</a>
+    <a asp-action="Index" class="btn gap-2 btn-outline-secondary"><partial name="_WorkspaceIcon" model='"arrow-left"' /> Back to payroll</a>
 }
-@if (TempData["PayrollSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
+@if (TempData["PayrollSuccess"] is string success)
+{
+    if (admin && entry.Status == PayrollStatus.Approved)
+    {
+        <section class="module-panel" aria-labelledby="payroll-approval-complete">
+            <h2 id="payroll-approval-complete" class="h5">@success</h2>
+            <p role="status">The payslip is ready. Record the payment after the employee has received it.</p>
+            <a href="#payroll-payment-heading" class="btn btn-outline-primary">Go to payment recording</a>
+        </section>
+    }
+    else
+    {
+        <p class="alert alert-success" role="status">@success</p>
+    }
+}
 @if (TempData["PayrollError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
 @if (!string.IsNullOrWhiteSpace(entry.ReviewNote))
 {
@@ -37,34 +57,51 @@
 {
     <div class="module-grid">
         <section class="module-panel">
-            <h2>Approve payroll</h2>
+            <h2><partial name="_WorkspaceIcon" model='"check"' /> Approve payroll</h2>
             <form asp-action="Review" asp-route-id="@entry.Id" method="post"
+                  data-confirm-accept-label="Approve payroll"
                   data-confirm="Approve this payroll and confirm that deductions and any tax adjustments have supporting records?">
                 <input type="hidden" name="revision" value="@entry.Revision" />
                 <input type="hidden" name="approve" value="true" />
-                <button type="submit" class="btn btn-primary">Approve payroll</button>
+                <button type="submit" class="btn gap-2 btn-primary">Approve payroll</button>
             </form>
         </section>
         <section class="module-panel">
             <h2>Return for correction</h2>
-            <form asp-action="Review" asp-route-id="@entry.Id" method="post" data-confirm="Return this request to its Manager?">
-                <input type="hidden" name="revision" value="@entry.Revision" />
-                <input type="hidden" name="approve" value="false" />
-                <label class="form-label" for="payroll-return-note">What needs to be corrected?</label>
-                <textarea id="payroll-return-note" name="note" class="form-control mb-3" maxlength="500" required></textarea>
-                <button type="submit" class="btn btn-outline-danger">Return request</button>
-            </form>
+            <p>Send the request back to the Manager with a note explaining what to fix.</p>
+            <button type="button" class="btn btn-outline-secondary action-with-icon" data-open-dialog="payroll-return-dialog" aria-haspopup="dialog" hidden>
+                <partial name="_WorkspaceIcon" model='"undo"' /> Return request
+            </button>
+            <details data-dialog-form="payroll-return-dialog">
+                <summary>Enter correction note</summary>
+                <form asp-action="Review" asp-route-id="@entry.Id" method="post">
+                    <input type="hidden" name="revision" value="@entry.Revision" />
+                    <input type="hidden" name="approve" value="false" />
+                    <label class="form-label mt-2" for="payroll-return-note">What needs to be corrected?</label>
+                    <textarea id="payroll-return-note" name="note" class="form-control mb-3" rows="3" maxlength="500" required></textarea>
+                    <div class="d-flex flex-wrap justify-content-end gap-2">
+                        <button type="button" class="btn btn-outline-danger action-with-icon" data-close-dialog hidden><partial name="_WorkspaceIcon" model='"close"' /> Cancel</button>
+                        <button type="submit" class="btn btn-primary action-with-icon"><partial name="_WorkspaceIcon" model='"undo"' /> Return request</button>
+                    </div>
+                </form>
+            </details>
         </section>
     </div>
+    <dialog id="payroll-return-dialog" class="shell-dialog" aria-labelledby="payroll-return-heading">
+        <div class="shell-dialog-heading">
+            <h2 id="payroll-return-heading">Return payroll request</h2>
+        </div>
+    </dialog>
 }
 else if (admin && entry.Status == PayrollStatus.Approved)
 {
     <section class="module-panel module-form">
-        <h2>Record payroll payment</h2>
+        <h2 id="payroll-payment-heading">Record payroll payment</h2>
         <p>Mark payroll paid after the employee has received payment. A six-digit reference will appear on this record.</p>
-        <form asp-action="Paid" asp-route-id="@entry.Id" method="post" data-confirm="Confirm that the employee has received payment and mark this payroll paid?">
+        <form asp-action="Paid" asp-route-id="@entry.Id" method="post" data-confirm-accept-label="Mark paid"
+              data-confirm="Confirm that the employee has received payment and mark this payroll paid?">
             <input type="hidden" name="revision" value="@entry.Revision" />
-            <button type="submit" class="btn btn-outline-primary">Mark paid</button>
+            <button type="submit" class="btn gap-2 btn-outline-primary"><partial name="_WorkspaceIcon" model='"money"' /> Mark paid</button>
         </form>
     </section>
 }

@@ -12,6 +12,53 @@ namespace PawsNClaws.IntegrationTests;
 public sealed class OperationsReportsTests(LocalAppFactory app) : IClassFixture<LocalAppFactory>
 {
     [Fact]
+    public async Task Reports_show_the_selected_graph_and_table_and_export_only_the_selected_metrics()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var manager = await app.CreateEmployeeAsync(LocalRoles.Manager);
+        using var browser = app.CreateBrowser();
+        using var signIn = await LocalAppFactory.SignInAsync(browser, manager);
+        Assert.Equal(HttpStatusCode.Redirect, signIn.StatusCode);
+
+        const string reports = "/Reports/Operations";
+        var form = await browser.GetStringAsync(reports, token);
+        Assert.Contains("id=\"report-type\"", form);
+        Assert.Contains("id=\"report-from\"", form);
+        Assert.Contains("id=\"report-to\"", form);
+        Assert.DoesNotContain("operations-bars", form);
+        Assert.DoesNotContain("Download PDF", form);
+
+        const string selection = "?reportType=RetailPayments&from=2026-11-01&to=2026-11-02";
+        var results = WebUtility.HtmlDecode(await browser.GetStringAsync(reports + selection, token));
+        var chart = results.IndexOf("class=\"workspace-panel operations-bars", StringComparison.Ordinal);
+        var table = results.IndexOf("aria-label=\"Retail sales and refunds by payment method\"", StringComparison.Ordinal);
+        Assert.True(chart >= 0 && table > chart);
+        Assert.DoesNotContain("aria-label=\"Shop activity\"", results);
+        Assert.DoesNotContain("aria-label=\"Sales, payments, and drawer variances\"", results);
+        Assert.Contains("Download PDF", results);
+        var emptyChart = await browser.GetStringAsync(reports + "?reportType=RetailPayments&from=2026-10-01&to=2026-10-02", token);
+        Assert.Contains("No activity recorded in this date range.", emptyChart);
+
+        using var export = await browser.GetAsync(reports + "/Export" + selection, token);
+        export.EnsureSuccessStatusCode();
+        Assert.Equal("application/pdf", export.Content.Headers.ContentType?.MediaType);
+        var bytes = await export.Content.ReadAsByteArrayAsync(token);
+        using var pdf = PdfReader.Open(new MemoryStream(bytes), PdfDocumentOpenMode.Import);
+        Assert.Equal(1, pdf.PageCount);
+        var text = Encoding.Latin1.GetString(pdf.Pages[0].Contents.CreateSingleContent().Stream.UnfilteredValue);
+        Assert.Contains("2026-11-01 to 2026-11-02", text);
+        Assert.Contains("Retail sales and refunds by payment method", text);
+        Assert.Contains("Net online retail", text);
+        Assert.DoesNotContain("Shop activity", text);
+        Assert.DoesNotContain("Cash and online payment activity", text);
+
+        using var reversed = await browser.GetAsync(reports + "?reportType=RetailPayments&from=2026-11-02&to=2026-11-01", token);
+        Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
+        using var missingType = await browser.GetAsync(reports + "?from=2026-11-01&to=2026-11-02", token);
+        Assert.Equal(HttpStatusCode.BadRequest, missingType.StatusCode);
+    }
+
+    [Fact]
     public async Task Reports_use_Philippine_boundaries_and_reconcile_historical_balances()
     {
         var token = TestContext.Current.CancellationToken;
@@ -82,6 +129,8 @@ public sealed class OperationsReportsTests(LocalAppFactory app) : IClassFixture<
         AssertMetric(html, "Grooming billed", "₱100.00");
         AssertMetric(html, "Grooming cash received", "₱60.00");
         AssertMetric(html, "Verified home-service deposits", "₱50.00");
+        Assert.Contains("operations-bar-track", html);
+        Assert.Contains("width: 50%", html);
         AssertMetric(html, "Cash drawer shortages", "₱10.00");
         AssertMetric(html, "Cash drawer overages", "₱5.00");
         AssertMetric(html, "Walk-ins added", "1");

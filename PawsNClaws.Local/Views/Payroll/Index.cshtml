@@ -1,4 +1,5 @@
 @using PawsNClaws.Application.Features.Payroll
+@using PawsNClaws.Domain.Entities
 @using PawsNClaws.Infastructure.Identity.Local
 @model IReadOnlyList<PayrollRow>
 @{
@@ -10,7 +11,8 @@
     var page = (int)ViewData["Page"]!;
 }
 @section PageActions {
-    <a asp-action="Form" class="btn btn-primary">@(admin ? "Create payroll" : "Request payroll")</a>
+    <a asp-controller="Attendance" asp-action="Index" class="btn btn-outline-primary action-with-icon"><partial name="_WorkspaceIcon" model='"calendar"' /> Attendance</a>
+    <a asp-action="Form" class="btn btn-primary gap-2"><partial name="_WorkspaceIcon" model='"plus"' /> @(admin ? "Create payroll" : "Request payroll")</a>
 }
 @if (Model.Count == 0)
 {
@@ -25,11 +27,18 @@ else
             <tbody>
             @foreach (var row in Model.Take(TablePagination.PageSize))
             {
+                var statusClass = row.Status switch
+                {
+                    PayrollStatus.Pending => "status-badge-warning",
+                    PayrollStatus.Returned => "status-badge-danger",
+                    PayrollStatus.Paid => "status-badge-success",
+                    _ => ""
+                };
                 <tr>
                     <th scope="row"><a asp-action="Details" asp-route-id="@row.Id">@row.EmployeeName</a></th>
                     <td>@row.Month.ToString("MMMM yyyy")</td>
                     <td>@(row.Cutoff == 1 ? "Days 1–15" : "Day 16 to month-end")</td>
-                    <td>@row.Status</td>
+                    <td><span class="status-badge @statusClass">@(row.Status == PayrollStatus.Pending ? "Pending approval" : row.Status == PayrollStatus.Returned ? "Returned for correction" : row.Status.ToString())</span></td>
                 </tr>
             }
             </tbody>
@@ -37,6 +46,7 @@ else
     </div>
 }
 <nav class="module-nav mt-3" aria-label="Payroll pages">
+    <partial name="_ServerPageStatus" model="(page, Model.Count)" />
     @if (page > 1) { <a asp-action="Index" asp-route-page="@(page - 1)">Previous page</a> }
     @if (Model.Count > TablePagination.PageSize && page < 10_000) { <a asp-action="Index" asp-route-page="@(page + 1)">Next page</a> }
 </nav>

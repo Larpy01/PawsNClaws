@@ -1,0 +1,51 @@
+@model DashboardForecast
+@using System.Globalization
+@{
+    const int width = 600;
+    const int height = 160;
+    var points = Model.History.Concat(Model.Outlook).ToArray();
+    var max = Math.Max(1m, points.Select(point => point.Value).DefaultIfEmpty().Max());
+    var intervals = Math.Max(1, points.Length - 1);
+    string Coordinates(IEnumerable<DashboardForecastPoint> series, int offset) =>
+        string.Join(" ", series.Select((point, index) =>
+            string.Create(CultureInfo.InvariantCulture, $"{(index + offset) * width / (decimal)intervals:0.##},{height - height * point.Value / max:0.##}")));
+}
+<p class="workspace-chart-period">@Model.Summary</p>
+@if (Model.Outlook.Count > 0)
+{
+    <p class="workspace-chart-period">Each estimate uses the average of the last @Model.History.Count completed days, Philippine time.</p>
+    <ul class="workspace-legend" aria-hidden="true">
+        <li><span class="workspace-swatch"></span>Recorded</li>
+        <li><span class="shop-forecast-dash"></span>Estimated</li>
+    </ul>
+    <div class="workspace-plot shop-forecast-plot" aria-hidden="true">
+        <div class="workspace-chart-scale"><span>@Model.Format(max)</span><span>0</span></div>
+        <div>
+            <svg class="workspace-area-chart" viewBox="-3 -3 @(width + 6) @(height + 6)" preserveAspectRatio="none" focusable="false">
+                <polyline class="workspace-area-line" points="@Coordinates(Model.History, 0)" vector-effect="non-scaling-stroke" />
+                <polyline class="workspace-area-line shop-forecast-line" points="@Coordinates(Model.Outlook, Model.History.Count)" vector-effect="non-scaling-stroke" />
+            </svg>
+            <div class="workspace-chart-labels">
+                <small>@points[0].Date.ToString("MMM d")</small>
+                <small>@points[^1].Date.ToString("MMM d")</small>
+            </div>
+        </div>
+    </div>
+    <details class="workspace-chart-details">
+        <summary>View forecast figures</summary>
+        <table class="table table-sm mt-2 mb-0">
+            <caption class="visually-hidden">@Model.Title daily values</caption>
+            <thead><tr><th scope="col">Date</th><th scope="col">Type</th><th scope="col" class="text-end">Amount</th></tr></thead>
+            <tbody>
+            @foreach (var point in Model.History)
+            {
+                <tr><th scope="row">@point.Date.ToString("MMM d, yyyy")</th><td>Recorded</td><td class="text-end">@Model.Format(point.Value)</td></tr>
+            }
+            @foreach (var point in Model.Outlook)
+            {
+                <tr><th scope="row">@point.Date.ToString("MMM d, yyyy")</th><td>Estimated</td><td class="text-end">@Model.Format(point.Value)</td></tr>
+            }
+            </tbody>
+        </table>
+    </details>
+}

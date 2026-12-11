@@ -3,6 +3,7 @@
     ViewData["Title"] = ViewData["PageHeading"] = "Security & audit";
     var filter = Model.Filter;
     var page = Model.Log.Page;
+    var totalPages = Math.Max(1, (int)Math.Ceiling((double)Model.Log.TotalCount / Model.Log.PageSize));
     var events = new Dictionary<string, string>
     {
         ["Employee.Created"] = "Account created",
@@ -66,12 +67,13 @@ else
     </div>
 }
 <nav class="module-nav mt-3" aria-label="Audit pages">
+    <span>Page @(page) of @totalPages</span>
     @if (page > 1)
     {
         <a asp-action="Audit" asp-route-page="@(page - 1)" asp-route-account="@filter.Account" asp-route-event="@filter.Event"
            asp-route-from="@filter.From?.ToString("yyyy-MM-dd")" asp-route-through="@filter.Through?.ToString("yyyy-MM-dd")">Previous</a>
     }
-    @if ((long)page * Model.Log.PageSize < Model.Log.TotalCount)
+    @if (page < totalPages)
     {
         <a asp-action="Audit" asp-route-page="@(page + 1)" asp-route-account="@filter.Account" asp-route-event="@filter.Event"
            asp-route-from="@filter.From?.ToString("yyyy-MM-dd")" asp-route-through="@filter.Through?.ToString("yyyy-MM-dd")">Next</a>

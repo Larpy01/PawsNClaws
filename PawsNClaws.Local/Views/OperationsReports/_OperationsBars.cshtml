@@ -1,0 +1,26 @@
+@using System.Globalization
+@model OperationsReportChart
+@{
+    var max = Model.Bars.Max(bar => Math.Abs(bar.Value));
+}
+<section class="workspace-panel operations-bars">
+    <h2>@Model.Title</h2>
+    @if (max == 0)
+    {
+        <p class="workspace-chart-empty mb-0">No activity recorded in this date range.</p>
+    }
+    else
+    {
+        <dl>
+        @foreach (var bar in Model.Bars)
+        {
+            var width = (Math.Abs(bar.Value) / max * 100).ToString("0.###", CultureInfo.InvariantCulture);
+            <div>
+                <dt>@bar.Label</dt>
+                <dd>@(Model.Currency ? PhilippineMoney.Format(bar.Value) : bar.Value.ToString("N0", CultureInfo.CurrentCulture))</dd>
+                <span class="operations-bar-track" aria-hidden="true"><span style="width: @(width)%"></span></span>
+            </div>
+        }
+        </dl>
+    }
+</section>

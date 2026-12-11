@@ -70,7 +70,8 @@
             <div><a class="footer-brand" asp-controller="Home" asp-action="Index">Paws N' Claws</a>
                 <partial name="_BusinessDetails" /></div>
             <div><h2>Explore</h2><a asp-controller="Home" asp-action="Index" asp-fragment="services">Care services</a>
-                <a asp-controller="Shop" asp-action="Index">Pet shop</a></div>
+                <a asp-controller="Shop" asp-action="Index">Pet shop</a>
+                <a href="@Url.Content("~/images/catalog/credits.html")">Product photo credits</a></div>
             <div><h2>Customer care</h2><a asp-controller="Book" asp-action="Index">Book a visit</a>
                 <a asp-controller="Home" asp-action="Contact">Contact and complaints</a>
                 <a asp-controller="Home" asp-action="Refunds">Refund policy</a>
@@ -81,6 +82,6 @@
     </footer>
     <partial name="_PageSkeletons" />
     <script src="~/js/page-skeleton.js" asp-append-version="true" defer></script>
-    @await RenderSectionAsync("Scripts", required: false)
+    @await RenderSectionAsync("Scripts", required: false) 
 </body>
 </html>

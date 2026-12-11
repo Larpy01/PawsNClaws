@@ -14,10 +14,18 @@ namespace PawsNClaws.Local.Controllers;
 public sealed class OperationsReportsController(IOperationsReports reports, ISmsQueueStatus smsQueue) : Controller
 {
     [HttpGet("")]
-    public async Task<IActionResult> Index(DateOnly? date, bool monthly, CancellationToken token)
+    public async Task<IActionResult> Index(DateOnly? date, bool monthly, DateOnly? from, DateOnly? to,
+        OperationsReportType? reportType, CancellationToken token)
     {
-        var page = await ReadAsync(date, monthly, token);
-        return page is null ? BadRequest("Choose a valid report date.") : View(page);
+        if (ModelState.IsValid && !date.HasValue && !monthly && !from.HasValue && !to.HasValue && !reportType.HasValue)
+        {
+            var today = PhilippineDateTime.Today;
+            return View(new OperationsReportForm(today, today, null, null));
+        }
+
+        var page = await ReadAsync(date, monthly, from, to, reportType, token);
+        return page is null ? BadRequest("Choose a report type and a valid date range.")
+            : View(new OperationsReportForm(page.FirstDay, page.LastDay, page.ReportType, page));
     }
 
     [HttpGet("Sms")]
@@ -29,23 +37,40 @@ public sealed class OperationsReportsController(IOperationsReports reports, ISms
     }
 
     [HttpGet("Export")]
-    public async Task<IActionResult> Export(DateOnly? date, bool monthly, CancellationToken token)
+    public async Task<IActionResult> Export(DateOnly? date, bool monthly, DateOnly? from, DateOnly? to,
+        OperationsReportType? reportType, CancellationToken token)
     {
-        var page = await ReadAsync(date, monthly, token);
-        if (page is null) return BadRequest("Choose a valid report date.");
-        var period = page.Monthly ? $"{page.FirstDay:yyyy-MM}" : $"{page.FirstDay:yyyy-MM-dd}";
+        var page = await ReadAsync(date, monthly, from, to, reportType, token);
+        if (page is null) return BadRequest("Choose a report type and a valid date range.");
+        var period = page.ReportType.HasValue && page.FirstDay != page.LastDay
+            ? $"{page.FirstDay:yyyy-MM-dd}-to-{page.LastDay:yyyy-MM-dd}"
+            : page.Monthly ? $"{page.FirstDay:yyyy-MM}" : $"{page.FirstDay:yyyy-MM-dd}";
         return File(OperationsReportPdf.Render(page), "application/pdf", $"operations-{period}.pdf");
     }
 
-    private async Task<OperationsReportPage?> ReadAsync(DateOnly? date, bool monthly, CancellationToken token)
+    private async Task<OperationsReportPage?> ReadAsync(DateOnly? date, bool monthly, DateOnly? from, DateOnly? to,
+        OperationsReportType? reportType, CancellationToken token)
     {
+        if (!ModelState.IsValid) return null;
+
+        if (from.HasValue || to.HasValue || reportType.HasValue)
+        {
+            if (date.HasValue || monthly || from is not { } firstDay || to is not { } lastDay ||
+                reportType is not { } type || !Enum.IsDefined(type) || !PhilippineDateTime.ValidFilterRange(firstDay, lastDay))
+                return null;
+
+            return new(firstDay, false, firstDay, lastDay, await ReadRangeAsync(firstDay, lastDay, token), type);
+        }
+
         var selected = date ?? PhilippineDateTime.Today;
-        if (!ModelState.IsValid || selected == DateOnly.MinValue || selected.Year == 9999) return null;
+        if (selected == DateOnly.MinValue || selected.Year == 9999) return null;
         var first = monthly ? new DateOnly(selected.Year, selected.Month, 1) : selected;
         if (first == DateOnly.MinValue) return null;
-        var next = monthly ? first.AddMonths(1) : first.AddDays(1);
-        var from = PhilippineDateTime.ToUtc(first.ToDateTime(TimeOnly.MinValue));
-        var until = PhilippineDateTime.ToUtc(next.ToDateTime(TimeOnly.MinValue));
-        return new(selected, monthly, first, next.AddDays(-1), await reports.ReadAsync(from, until, token));
+        var last = monthly ? first.AddMonths(1).AddDays(-1) : first;
+        return new(selected, monthly, first, last, await ReadRangeAsync(first, last, token));
     }
+
+    private Task<OperationsReport> ReadRangeAsync(DateOnly first, DateOnly last, CancellationToken token) =>
+        reports.ReadAsync(PhilippineDateTime.ToUtc(first.ToDateTime(TimeOnly.MinValue)),
+            PhilippineDateTime.ToUtc(last.AddDays(1).ToDateTime(TimeOnly.MinValue)), token);
 }

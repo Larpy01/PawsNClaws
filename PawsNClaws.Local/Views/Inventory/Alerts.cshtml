@@ -13,7 +13,7 @@
 
 <section class="mb-4" aria-labelledby="low-stock">
     <h2 id="low-stock" class="h4">Low stock (@Model.LowStock.Count)</h2>
-    <p>Active products are flagged when usable stock reaches their reorder level. Expired and quarantined units are excluded from usable stock. A reorder level of zero disables the alert.</p>
+    <p>Products with the biggest percentage shortfall appear first. Expired and quarantined units are excluded from usable stock. A reorder level of zero disables the alert.</p>
     @if (Model.LowStock.Count == 0)
     {
         <p>No products are at or below their reorder level.</p>
@@ -24,19 +24,27 @@
             <table class="table table-sm">
                 <caption class="visually-hidden">Low stock products</caption>
                 <thead>
-                    <tr><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Unit</th>
+                    <tr><th scope="col">SKU</th><th scope="col">Product</th><th scope="col">Priority</th><th scope="col">Unit</th>
                         <th scope="col" class="text-end">On hand</th><th scope="col" class="text-end">Usable</th>
                         <th scope="col" class="text-end">Reorder level</th></tr>
                 </thead>
                 <tbody>
                 @foreach (var item in Model.LowStock)
                 {
-                    <tr>
+                    var shortfall = (item.ReorderLevel - item.Usable) / item.ReorderLevel;
+                    var urgent = shortfall >= 0.5m;
+                    var priority = shortfall == 0 ? ("At reorder level", "neutral") :
+                        (item.Usable == 0 ? "No usable stock" : urgent ? "High priority" : "Below reorder level", urgent ? "danger" : "warning");
+                    <tr class="@(urgent ? "fw-semibold" : null)">
                         <td>@item.Sku</td>
                         <th scope="row" class="fw-normal">
                             @if (canAdjust) { <a asp-action="Catalog" asp-route-id="@item.ProductId">@item.Name</a> }
                             else { @item.Name }
                         </th>
+                        <td>
+                            <partial name="_StatusBadge" model="priority" />
+                            @if (shortfall > 0) { <small class="d-block text-muted">@shortfall.ToString("P1") below reorder level</small> }
+                        </td>
                         <td>@item.Unit</td><td class="text-end">@item.OnHand.ToString("0.###")</td>
                         <td class="text-end">@item.Usable.ToString("0.###")</td>
                         <td class="text-end">@item.ReorderLevel.ToString("0.###")</td>

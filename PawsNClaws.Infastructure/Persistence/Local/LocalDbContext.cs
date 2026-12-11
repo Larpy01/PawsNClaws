@@ -41,6 +41,23 @@ public class LocalDbContext
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<EmployeeAttendance>(entry =>
+        {
+            entry.HasKey(row => new { row.EmployeeId, row.Date });
+            entry.Property(row => row.Revision).IsConcurrencyToken();
+            entry.HasOne<LocalApplicationUser>().WithMany().HasForeignKey(row => row.EmployeeId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<EmployeePayRate>(entry =>
+        {
+            entry.HasKey(row => new { row.EmployeeId, row.EffectiveMonth });
+            entry.Property(row => row.MonthlySalary).HasPrecision(12, 2);
+            entry.Property(row => row.PayGrade).HasMaxLength(60);
+            entry.Property(row => row.Revision).IsConcurrencyToken();
+            entry.HasOne<LocalApplicationUser>().WithMany().HasForeignKey(row => row.EmployeeId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         builder.Entity<WebsiteSyncStatus>(status =>
         {
             status.ToTable("WebsiteSyncStatus");

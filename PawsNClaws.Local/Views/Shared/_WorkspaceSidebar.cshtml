@@ -17,7 +17,6 @@
     if (string.IsNullOrWhiteSpace(name)) name = technical ? "SuperAdmin" : "Employee";
     var account = new WorkspaceAccount(technical, name, email, name[..1].ToUpperInvariant());
     var groups = new List<(WorkspaceItem Item, List<(WorkspaceLink Link, string Href)> Links)>();
-    var quickLinks = new List<(WorkspaceLink Link, string Href)>();
     var permissionResults = new Dictionary<string, bool>(StringComparer.Ordinal);
 
     async Task<bool> Allowed(string? permission)
@@ -46,7 +45,6 @@
         var destinations = await Resolve(item.Links);
         if (destinations.Count > 0) groups.Add((item, destinations));
     }
-    if (!technical) quickLinks = await Resolve(WorkspaceNavigation.Create);
     bool Exact(WorkspaceLink link) => controller == link.Controller && action == link.Action;
     var allLinks = groups.SelectMany(group => group.Links).ToArray();
     var current = allLinks.FirstOrDefault(item => item.Link.Controller == controller && item.Link.Action == navigationAction).Link
@@ -56,20 +54,24 @@
     <div class="shell-sidebar-heading">
         <span class="shell-brand-icon" aria-hidden="true"><span>P</span></span>
         <span class="shell-expanded shell-brand-name">Paws N’ Claws</span>
+        <button class="shell-button shell-sidebar-toggle" type="button" data-sidebar-toggle aria-controls="workspace-sidebar"
+                aria-label="Toggle sidebar" title="Toggle sidebar (Ctrl or ⌘ B)">
+            <partial name="_WorkspaceIcon" model='"panel"' />
+        </button>
         <button class="shell-button shell-overlay-close" type="button" data-sidebar-close aria-label="Close navigation">
             <partial name="_WorkspaceIcon" model='"close"' />
         </button>
     </div>
-    @if (quickLinks.Count > 0)
-    {
-        <div class="shell-create-wrap">
-            <button class="shell-nav-row shell-create" type="button" data-open-dialog="shell-create-dialog"
-                    aria-label="Create"><partial name="_WorkspaceIcon" model='"plus"' />
-                <span class="shell-expanded">Create</span>
-            </button>
-        </div>
-    }
     <nav class="shell-navigation" aria-label="Main navigation">
+        @if (user is not null && allLinks.Length > 0)
+        {
+            var favoriteChoices = groups
+                .SelectMany(entry => entry.Links.Select(item => new WorkspaceFavorite(item.Link.Label, item.Href, entry.Item.Icon, item.Link == current)))
+                .DistinctBy(item => item.Href)
+                .ToArray();
+            var favoriteScope = $"{(technical ? "technical" : "staff")}-{user.Id:N}";
+            <partial name="_WorkspaceFavorites" model="new WorkspaceFavorites(favoriteScope, favoriteChoices)" />
+        }
         @foreach (var group in groups.GroupBy(entry => entry.Item.Group))
         {
             <div class="shell-nav-group">
@@ -92,7 +94,7 @@
                                 <details class="shell-submenu @(active ? "has-current" : null)" name="workspace-section" open="@(active ? "open" : null)">
                                     <summary class="shell-nav-row" aria-label="@entry.Item.Label">
                                         <partial name="_WorkspaceIcon" model="entry.Item.Icon" /><span class="shell-expanded">@entry.Item.Label</span>
-                                        <span class="shell-expanded shell-sub-chevron"><partial name="_WorkspaceIcon" model='"chevron"' /></span>
+                                        <span class="shell-expanded shell-disclosure-mark" aria-hidden="true"></span>
                                     </summary>
                                     <ul class="shell-submenu-links" aria-label="@entry.Item.Label">
                                         @foreach (var item in entry.Links)
@@ -122,12 +124,15 @@
 <button class="shell-backdrop" type="button" data-sidebar-close tabindex="-1" aria-label="Close navigation" hidden></button>
 <header class="shell-header">
     <div class="shell-header-side">
-        <button class="shell-button" type="button" data-sidebar-toggle aria-controls="workspace-sidebar" aria-label="Toggle sidebar" title="Toggle sidebar (Ctrl or ⌘ B)">
+        <button class="shell-button shell-mobile-opener" type="button" data-sidebar-toggle aria-controls="workspace-sidebar" aria-label="Open navigation" title="Open navigation (Ctrl or ⌘ B)">
             <partial name="_WorkspaceIcon" model='"panel"' />
         </button>
-        <span class="shell-divider" aria-hidden="true"></span>
+        <span class="shell-divider shell-mobile-divider" aria-hidden="true"></span>
         <button class="shell-search" type="button" data-open-dialog="shell-command" aria-label="Search workspace" aria-keyshortcuts="Control+J Meta+J">
             <partial name="_WorkspaceIcon" model='"search"' /><span>Search</span>
+        </button>
+        <button class="shell-search shell-help" type="button" data-open-dialog="shell-help" aria-haspopup="dialog" aria-label="Help and keyboard shortcuts">
+            <partial name="_WorkspaceIcon" model='"help"' /><span>Help</span>
         </button>
     </div>
     <div class="shell-header-side">
@@ -147,12 +152,39 @@
     </ul>
     <ul class="shell-dialog-list" data-record-results aria-label="Matching records" hidden></ul><p data-command-empty role="status" class="mb-0"></p>
 </dialog>
-@if (quickLinks.Count > 0)
-{
-    <dialog class="shell-dialog" id="shell-create-dialog" aria-labelledby="shell-create-title">
-        <div class="shell-dialog-heading"><h2 id="shell-create-title">Create</h2><button type="button" class="shell-button" data-close-dialog aria-label="Close create"><partial name="_WorkspaceIcon" model='"close"' /></button></div>
-        <ul class="shell-dialog-list">
-            @foreach (var item in quickLinks) { <li><a href="@item.Href">@item.Link.Label</a></li> }
-        </ul>
-    </dialog>
-}
+<div class="shell-rail-tooltip" data-rail-tooltip hidden aria-hidden="true"></div>
+<dialog class="shell-dialog" id="shell-help" aria-labelledby="shell-help-title">
+    <div class="shell-dialog-heading">
+        <h2 id="shell-help-title">Help and keyboard shortcuts</h2>
+        <button type="button" class="shell-button" data-close-dialog aria-label="Close help"><partial name="_WorkspaceIcon" model='"close"' /></button>
+    </div>
+    <h3 class="h6">Where to start</h3>
+    @if (technical)
+    {
+        <p>Use System health to review services, Security &amp; audit to review events, and Backup &amp; recovery for recovery copies.</p>
+    }
+    else if (management)
+    {
+        <p>Start with Shop overview. Use Attendance before preparing a payroll cutoff, and use Operations reports to review a period.</p>
+    }
+    else if (User.IsInRole(LocalRoles.Cashier))
+    {
+        <p>Start with Cash drawer, then use Retail checkout for shop sales or Pickup orders for website orders.</p>
+    }
+    else if (User.IsInRole(LocalRoles.Groomer))
+    {
+        <p>Open My grooming tasks to see your assigned work. Record supplies through Inventory when needed.</p>
+    }
+    else
+    {
+        <p>Open Inventory to check stock, record a delivery, or review movements in the ledger.</p>
+    }
+    <h3 class="h6">Keyboard shortcuts</h3>
+    <dl class="mb-0">
+        <dt><kbd>Tab</kbd> or <kbd>Shift</kbd> + <kbd>Tab</kbd></dt><dd>Move between controls. Focusing a KPI or sidebar icon shows its summary or label.</dd>
+        <dt><kbd>Enter</kbd> or <kbd>Space</kbd></dt><dd>Activate a focused button, disclosure, or KPI. Press Enter on a form’s submit button to submit it.</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Dismiss the active dialog or navigation drawer and return to its opener.</dd>
+        <dt><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>B</kbd></dt><dd>Toggle the sidebar.</dd>
+        <dt><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>J</kbd></dt><dd>Open workspace search. Use the arrow keys to move through results.</dd>
+    </dl>
+</dialog>

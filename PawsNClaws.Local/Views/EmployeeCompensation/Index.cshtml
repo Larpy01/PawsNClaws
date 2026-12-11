@@ -1,0 +1,82 @@
+@using System.Globalization
+@model PawsNClaws.Local.Models.Employees.EmployeeCompensationPage
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Employee compensation and benefits";
+    var month = Model.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+}
+@section PageActions {
+    <a asp-controller="Employees" asp-action="Index" class="btn btn-outline-secondary action-with-icon">
+        <partial name="_WorkspaceIcon" model='"arrow-left"' /> Employees
+    </a>
+}
+@if (TempData["CompensationSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
+@if (TempData["CompensationError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
+<p>Set the approved pay grade, monthly basic salary, and applicable statutory contributions for each employee. A record applies from its effective month until the next saved record takes effect.</p>
+<form asp-action="Index" method="get" class="workspace-page-actions mb-3">
+    <label class="form-label mb-0" for="compensation-month">Effective month</label>
+    <input type="month" class="form-control w-auto" id="compensation-month" name="month" value="@month"
+           min="2025-01" max="@PhilippineDateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture)" required />
+    <button class="btn btn-primary action-with-icon"><partial name="_WorkspaceIcon" model='"calendar"' /> View compensation</button>
+</form>
+<div class="table-responsive" tabindex="0" role="region" aria-label="Employee compensation">
+    <table class="table align-middle">
+        <thead><tr><th scope="col">Employee</th><th scope="col">Pay grade</th><th scope="col">Monthly basic salary</th><th scope="col">Applicable contributions</th><th scope="col">Action</th></tr></thead>
+        <tbody>
+        @if (Model.Employees.Count == 0)
+        {
+            <tr><td colspan="5">No active employees found.</td></tr>
+        }
+        @foreach (var employee in Model.Employees)
+        {
+            var rate = employee.Rate;
+            var benefits = rate is null ? null : string.Join(", ", new[] { rate.SssApplies ? "SSS" : null,
+                rate.PhilHealthApplies ? "PhilHealth" : null, rate.PagIbigApplies ? "Pag-IBIG" : null }.OfType<string>());
+            <tr>
+                <th scope="row">@employee.Name</th>
+                <td>@(rate?.PayGrade ?? "—")</td>
+                <td>@(rate is null ? "Not configured" : PhilippineMoney.Format(rate.MonthlySalary))</td>
+                <td>@(benefits is null ? "Not configured" : benefits.Length == 0 ? "None recorded as applicable" : benefits)</td>
+                <td>
+                    <button type="button" class="btn btn-sm btn-outline-primary action-with-icon" data-open-dialog="compensation-@employee.Id"
+                            aria-haspopup="dialog" aria-label="Edit compensation for @employee.Name">
+                        <partial name="_WorkspaceIcon" model='"edit"' /> Edit
+                    </button>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+<nav class="workspace-page-actions" aria-label="Employee compensation pages">
+    <span>Page @Model.Page of @Model.TotalPages</span>
+    @if (Model.Page > 1) { <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-month="@month" asp-route-page="@(Model.Page - 1)">Previous</a> }
+    @if (Model.Page < Model.TotalPages) { <a class="btn btn-outline-secondary btn-sm" asp-action="Index" asp-route-month="@month" asp-route-page="@(Model.Page + 1)">Next</a> }
+</nav>
+@foreach (var employee in Model.Employees)
+{
+    var rate = employee.Rate;
+    var revision = rate?.EffectiveMonth == Model.Month ? rate.Revision : (Guid?)null;
+    <dialog class="shell-dialog" id="compensation-@employee.Id" aria-labelledby="compensation-title-@employee.Id">
+        <h2 id="compensation-title-@employee.Id">Edit compensation for @employee.Name</h2>
+        <p>Effective @Model.Month.ToString("MMMM yyyy")</p>
+        <form asp-action="Save" method="post" class="module-form">
+            <input type="hidden" name="EmployeeId" value="@employee.Id" />
+            <input type="hidden" name="Month" value="@month" />
+            <input type="hidden" name="Revision" value="@revision" />
+            <input type="hidden" name="page" value="@Model.Page" />
+            <label class="form-label" for="grade-@employee.Id">Pay grade</label>
+            <input class="form-control mb-2" name="PayGrade" id="grade-@employee.Id" value="@rate?.PayGrade" maxlength="60" required />
+            <label class="form-label" for="salary-@employee.Id">Monthly basic salary (₱)</label>
+            <input class="form-control mb-3" name="MonthlySalary" id="salary-@employee.Id"
+                   type="number" min="0.01" max="999999999" step="0.01" required value="@rate?.MonthlySalary.ToString(CultureInfo.InvariantCulture)" />
+            <fieldset class="mb-3">
+                <legend class="form-label fs-6">Applicable statutory contributions</legend>
+                <p class="form-text">Use the employee's documented coverage. Payroll deducts the selected employee shares on the second cutoff.</p>
+                <label class="d-block"><input class="form-check-input me-1" type="checkbox" name="SssApplies" value="true" checked="@(rate?.SssApplies ?? true)" /> SSS and Employees’ Compensation</label>
+                <label class="d-block"><input class="form-check-input me-1" type="checkbox" name="PhilHealthApplies" value="true" checked="@(rate?.PhilHealthApplies ?? true)" /> PhilHealth</label>
+                <label class="d-block"><input class="form-check-input me-1" type="checkbox" name="PagIbigApplies" value="true" checked="@(rate?.PagIbigApplies ?? true)" /> Pag-IBIG</label>
+            </fieldset>
+            <div class="workspace-page-actions"><button type="button" class="btn btn-outline-danger" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Save compensation</button></div>
+        </form>
+    </dialog>
+}

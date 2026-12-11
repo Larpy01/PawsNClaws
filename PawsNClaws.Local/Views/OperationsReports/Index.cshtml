@@ -1,94 +1,98 @@
 @using System.Globalization
-@model OperationsReportPage
+@using Microsoft.AspNetCore.Authorization
+@using PawsNClaws.Infastructure.Identity.Local
+@inject IAuthorizationService Authorization
+@model OperationsReportForm
 @{
-    ViewData["Title"] = "Operations report";
-    var date = Model.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    var today = PhilippineDateTime.Today;
-    var todayValue = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    var yesterday = today.AddDays(-1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-    var report = Model.Report;
+    ViewData["Title"] = ViewData["PageHeading"] = "Operations report";
+    var result = Model.Result;
+    var from = Model.From.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    var to = Model.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
-@{ ViewData["PageHeading"] = ViewData["Title"]; }
+
 @section PageActions {
-    <a asp-action="Export" asp-route-date="@date" asp-route-monthly="@Model.Monthly" class="btn btn-primary">Download PDF</a>
+    @if ((await Authorization.AuthorizeAsync(User, Permissions.PosAccess)).Succeeded)
+    {
+        <a asp-route="RetailReceiptHistory" class="btn btn-outline-primary">Receipt history</a>
+    }
+    @if (result?.ReportType is { } type)
+    {
+        <a asp-action="Export" asp-route-reportType="@type" asp-route-from="@from" asp-route-to="@to"
+           class="btn btn-primary">Download PDF</a>
+    }
+    else if (result is not null)
+    {
+        <a asp-action="Export" asp-route-date="@(result.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))"
+           asp-route-monthly="@result.Monthly" class="btn btn-primary">Download PDF</a>
+    }
 }
+
 <div class="module-panel report-actions mb-3">
-    <nav class="module-nav" aria-label="Report date shortcuts">
-        <a asp-action="Index" asp-route-date="@todayValue" asp-route-monthly="false" aria-current="@(Model.Date == today && !Model.Monthly ? "page" : null)">Today</a>
-        <a asp-action="Index" asp-route-date="@yesterday" asp-route-monthly="false" aria-current="@(date == yesterday && !Model.Monthly ? "page" : null)">Yesterday</a>
-        <a asp-action="Index" asp-route-date="@todayValue" asp-route-monthly="true" aria-current="@(Model.Monthly && Model.FirstDay.Month == today.Month && Model.FirstDay.Year == today.Year ? "page" : null)">This month</a>
-    </nav>
-    <p class="form-text mb-2" id="report-filter-help">Changing the date or period refreshes the report.</p>
-    <form method="get" asp-action="Index" class="row g-2 align-items-end mb-2" id="report-filters" aria-describedby="report-filter-help">
+    <form method="get" asp-action="Index" class="row g-2 align-items-end" id="report-filters">
         <div class="col-sm-auto">
-            <label class="form-label" for="report-date">Date</label>
-            <input class="form-control" type="date" id="report-date" name="date" value="@date" required />
-        </div>
-        <div class="col-sm-auto">
-            <label class="form-label" for="report-period">Period</label>
-            <select class="form-select" id="report-period" name="monthly">
-                <option value="false" selected="@(!Model.Monthly)">Day</option>
-                <option value="true" selected="@Model.Monthly">Month</option>
+            <label class="form-label" for="report-type">Report type</label>
+            <select class="form-select" id="report-type" name="reportType" required>
+                <option value="" selected="@(!Model.ReportType.HasValue)">Choose a report</option>
+                <option value="SalesAndDrawer" selected="@(Model.ReportType == OperationsReportType.SalesAndDrawer)">Sales, payments, and drawer variances</option>
+                <option value="RetailPayments" selected="@(Model.ReportType == OperationsReportType.RetailPayments)">Retail sales and refunds by payment method</option>
+                <option value="ShopActivity" selected="@(Model.ReportType == OperationsReportType.ShopActivity)">Shop activity</option>
             </select>
         </div>
-        <noscript><div class="col-sm-auto"><button class="btn btn-primary">Show report</button></div></noscript>
+        <div class="col-sm-auto">
+            <label class="form-label" for="report-from">From</label>
+            <input class="form-control" type="date" id="report-from" name="from" value="@from" required />
+        </div>
+        <div class="col-sm-auto">
+            <label class="form-label" for="report-to">To</label>
+            <input class="form-control" type="date" id="report-to" name="to" value="@to" required />
+        </div>
+        <div class="col-sm-auto">
+            <button class="btn btn-primary" type="submit">Show report</button>
+        </div>
     </form>
 </div>
-@section Scripts {
-    <script src="~/js/report-filters.js" asp-append-version="true" defer></script>
+
+@if (result is not null)
+{
+    <p>@PhilippineDateTime.FormatDate(result.FirstDay)@if (result.LastDay != result.FirstDay) { <span> to @PhilippineDateTime.FormatDate(result.LastDay)</span> } · Philippine time</p>
+
+    @if (result.ReportType is null)
+    {
+        var report = result.Report;
+        <section class="module-panel" aria-labelledby="operations-summary">
+            <h2 id="operations-summary">Period summary</h2>
+            <dl class="module-metrics">
+                <div><dt>Net retail sales</dt><dd>@PhilippineMoney.Format(report.RetailGross - report.RetailRefundAmount)</dd></div>
+                <div><dt>Grooming billed</dt><dd>@PhilippineMoney.Format(report.GroomingBilled)</dd></div>
+                <div><dt>Grooming cash received</dt><dd>@PhilippineMoney.Format(report.GroomingCashReceived)</dd></div>
+                <div><dt>Drawer shortages</dt><dd class="@(report.CashShortages != 0 ? "text-danger" : null)">@PhilippineMoney.Format(report.CashShortages)</dd></div>
+                <div><dt>Drawer overages</dt><dd>@PhilippineMoney.Format(report.CashOverages)</dd></div>
+            </dl>
+        </section>
+    }
+
+    @foreach (var reportSection in result.Sections)
+    {
+        <div class="mb-3">
+            <partial name="_OperationsBars" model="reportSection.Chart" />
+        </div>
+        <h2 class="h5">@reportSection.Title</h2>
+        @if (reportSection.Description is not null) { <p>@reportSection.Description</p> }
+        <div class="table-responsive" tabindex="0" role="region" aria-label="@reportSection.Title">
+            <table class="table">
+                <caption class="visually-hidden">@reportSection.Title</caption>
+                <thead><tr><th scope="col">Metric</th><th scope="col" class="text-end">Value</th></tr></thead>
+                <tbody>
+                @foreach (var metric in reportSection.Metrics)
+                {
+                    <tr><th scope="row" class="fw-normal">@metric.Label</th>
+                        <td class="text-end">@(metric.Unit == "PHP" && metric.Value is { } money
+                            ? PhilippineMoney.Format(money)
+                            : result.FormatMetric(metric, CultureInfo.CurrentCulture))</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
 }
-<p>@PhilippineDateTime.FormatDate(Model.FirstDay)@if (Model.LastDay != Model.FirstDay) { <span> to @PhilippineDateTime.FormatDate(Model.LastDay)</span> } · Philippine time</p>
-
-<section class="module-panel" aria-labelledby="operations-summary">
-    <h2 id="operations-summary">Period summary</h2>
-    <dl class="module-metrics">
-        <div><dt>Net retail sales</dt><dd>@PhilippineMoney.Format(report.RetailGross - report.RetailRefundAmount)</dd></div>
-        <div><dt>Grooming billed</dt><dd>@PhilippineMoney.Format(report.GroomingBilled)</dd></div>
-        <div><dt>Grooming cash received</dt><dd>@PhilippineMoney.Format(report.GroomingCashReceived)</dd></div>
-        <div><dt>Drawer shortages</dt><dd class="@(report.CashShortages != 0 ? "text-danger" : null)">@PhilippineMoney.Format(report.CashShortages)</dd></div>
-        <div><dt>Drawer overages</dt><dd>@PhilippineMoney.Format(report.CashOverages)</dd></div>
-    </dl>
-</section>
-
-<h2 class="h5">Sales, payments, and drawer variances</h2>
-<p>Grooming bills and cash received are tracked separately. Deposits show the amount verified in this period. Retail refunds appear on the date they were recorded.</p>
-<div class="table-responsive" tabindex="0" role="region" aria-label="Sales, payments, and drawer variances">
-<table class="table">
-    <caption class="visually-hidden">Sales, payments, and drawer variances</caption>
-    <thead><tr><th scope="col">Metric</th><th scope="col" class="text-end">Amount</th></tr></thead>
-    <tbody>
-    @foreach (var metric in Model.Money)
-    {
-        <tr><th scope="row" class="fw-normal">@metric.Label</th><td class="text-end">@(metric.Value is { } value ? PhilippineMoney.Format(value) : "—")</td></tr>
-    }
-    </tbody>
-</table>
-</div>
-<h2 class="h5">Retail sales and refunds by payment method</h2>
-<p>Use the online totals to reconcile retail transfers. Grooming cash and verified deposits appear above.</p>
-<div class="table-responsive" tabindex="0" role="region" aria-label="Retail sales and refunds by payment method">
-<table class="table">
-    <caption class="visually-hidden">Retail sales and refunds by payment method</caption>
-    <thead><tr><th scope="col">Metric</th><th scope="col" class="text-end">Amount</th></tr></thead>
-    <tbody>
-    @foreach (var metric in Model.RetailPayments)
-    {
-        <tr><th scope="row" class="fw-normal">@metric.Label</th><td class="text-end">@(metric.Value is { } value ? PhilippineMoney.Format(value) : "—")</td></tr>
-    }
-    </tbody>
-</table>
-</div>
-<h2 class="h5">Shop activity</h2>
-<div class="table-responsive" tabindex="0" role="region" aria-label="Shop activity">
-<table class="table">
-    <caption class="visually-hidden">Shop activity</caption>
-    <thead><tr><th scope="col">Metric</th><th scope="col" class="text-end">Value</th></tr></thead>
-    <tbody>
-    @foreach (var metric in Model.Activity)
-    {
-        <tr><th scope="row" class="fw-normal">@metric.Label</th>
-            <td class="text-end">@Model.FormatMetric(metric, CultureInfo.CurrentCulture)</td></tr>
-    }
-    </tbody>
-</table>
-</div>

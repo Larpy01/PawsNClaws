@@ -53,6 +53,8 @@ public sealed class WebsiteCookieSecurityTests
 
         using var response = await browser.GetAsync("/Account/Login", TestContext.Current.CancellationToken);
         response.EnsureSuccessStatusCode();
+        Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal("strict-origin-when-cross-origin", Assert.Single(response.Headers.GetValues("Referrer-Policy")));
         var cookie = Assert.Single(response.Headers.GetValues("Set-Cookie"),
             value => value.StartsWith(antiforgery.Cookie.Name + "=", StringComparison.Ordinal));
         Assert.Contains("; secure", cookie, StringComparison.OrdinalIgnoreCase);

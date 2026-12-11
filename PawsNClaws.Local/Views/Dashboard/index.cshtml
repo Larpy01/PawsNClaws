@@ -1,5 +1,6 @@
 @model DashboardViewModel
 @using Microsoft.AspNetCore.Authorization
+@using System.Security.Claims
 @using PawsNClaws.Infastructure.Identity.Local
 @inject IAuthorizationService AuthorizationService
 @{
@@ -11,20 +12,105 @@
     @if (Model.Operations is not null)
     {
         <a asp-controller="OperationsReports" asp-action="Index" class="btn btn-outline-primary">Operations reports</a>
+        <button type="button" class="btn btn-outline-secondary action-with-icon" data-open-dialog="dashboard-kpi-options"
+                aria-haspopup="dialog" data-kpi-customize hidden><partial name="_WorkspaceIcon" model='"settings"' /> Customize KPIs</button>
     }
 }
 @if (Model.Operations is { } operations)
 {
     var yesterday = operations.Days.Reverse().Skip(1).FirstOrDefault();
     var sales = operations.CashSales + operations.OnlineSales;
-    <div class="workspace-kpis" role="group" aria-label="Shop summary">
-        <partial name="_DashboardKpi" model='DashboardKpi.Compare("Appointments today", operations.TodayAppointments.ToString("N0"), operations.TodayAppointments, yesterday?.PrimaryCount ?? 0, "vs yesterday")' />
-        <partial name="_DashboardKpi" model='DashboardKpi.Compare("Pickups today", operations.TodayPickups.ToString("N0"), operations.TodayPickups, yesterday?.SecondaryCount ?? 0, "vs yesterday")' />
-        <partial name="_DashboardKpi" model='DashboardKpi.Compare("Walk-ins waiting today", operations.OpenWalkIns.ToString("N0"), operations.OpenWalkIns, operations.PreviousWalkIns, "vs this time yesterday")' />
-        <partial name="_DashboardKpi" model='DashboardKpi.Compare("Gross retail sales · 7 days", PhilippineMoney.Format(sales), sales, operations.PreviousGrossSales, "vs prior 7 days")' />
+    var history = operations.ForecastHistory;
+    var today = operations.Days[^1].Date;
+    var appointments = DashboardForecast.Create("appointments", "Grooming appointments forecast", "appointments", history, today, day => day.Appointments);
+    var pickups = DashboardForecast.Create("pickups", "Grooming pickups forecast", "pickups", history, today, day => day.Pickups);
+    var walkIns = DashboardForecast.Create("walk-ins", "Walk-in arrivals forecast", "arrivals", history, today, day => day.WalkInArrivals);
+    var retail = DashboardForecast.Create("retail", "Gross retail sales forecast", "", history, today, day => day.GrossSales, currency: true);
+    var forecastCards = new[]
+    {
+        (Kpi: DashboardKpi.Compare("Appointments today", operations.TodayAppointments.ToString("N0"), operations.TodayAppointments, yesterday?.PrimaryCount ?? 0, "vs yesterday"), Forecast: appointments),
+        (Kpi: DashboardKpi.Compare("Pickups today", operations.TodayPickups.ToString("N0"), operations.TodayPickups, yesterday?.SecondaryCount ?? 0, "vs yesterday"), Forecast: pickups),
+        (Kpi: DashboardKpi.Compare("Walk-ins waiting today", operations.OpenWalkIns.ToString("N0"), operations.OpenWalkIns, operations.PreviousWalkIns, "vs this time yesterday"), Forecast: walkIns),
+        (Kpi: DashboardKpi.Compare("Gross retail sales · 7 days", PhilippineMoney.Format(sales), sales, operations.PreviousGrossSales, "vs prior 7 days"), Forecast: retail),
+        (Kpi: new DashboardKpi("Appointments · 7 days", operations.Days.Sum(day => day.PrimaryCount).ToString("N0"), "", "Last 7 days"), Forecast: appointments with { Key = "appointments-week" }),
+        (Kpi: new DashboardKpi("Pickups · 7 days", operations.Days.Sum(day => day.SecondaryCount).ToString("N0"), "", "Last 7 days"), Forecast: pickups with { Key = "pickups-week" })
+    };
+    var defaultCards = forecastCards.Take(4).Select(card => card.Forecast.Key).ToHashSet(StringComparer.Ordinal);
+    <div class="workspace-kpis" role="group" aria-label="Shop summary" data-kpi-cards>
+        @foreach (var card in forecastCards)
+        {
+            var dialogId = $"forecast-{card.Forecast.Key}";
+            var summaryId = $"{dialogId}-summary";
+            <button type="button" class="workspace-panel workspace-kpi shop-kpi" data-open-dialog="@dialogId"
+                    data-kpi-choice="@card.Forecast.Key" hidden="@(!defaultCards.Contains(card.Forecast.Key))"
+                    aria-haspopup="dialog" aria-label="@($"{card.Kpi.Label}, {card.Kpi.Value}. {card.Kpi.Indicator} {card.Kpi.Period}. View forecast.")"
+                    aria-describedby="@summaryId">
+                <span class="shop-kpi-label">@card.Kpi.Label</span>
+                <span class="workspace-kpi-figures">
+                    <strong>@card.Kpi.Value</strong>
+                    <small><span class="workspace-kpi-indicator">@card.Kpi.Indicator</span> @card.Kpi.Period</small>
+                </span>
+                <span class="shop-kpi-action">View forecast <partial name="_WorkspaceIcon" model='"chevron"' /></span>
+                <span id="@summaryId" class="shop-kpi-summary">@card.Kpi.Label: @card.Kpi.Value. @card.Kpi.Indicator @card.Kpi.Period.</span>
+            </button>
+        }
     </div>
-    <div class="workspace-insights">
+    <dialog class="shell-dialog" id="dashboard-kpi-options" aria-labelledby="dashboard-kpi-options-title"
+            data-kpi-account="@User.FindFirstValue(ClaimTypes.NameIdentifier)">
+        <div class="shell-dialog-heading"><h2 id="dashboard-kpi-options-title">Customize KPIs</h2></div>
+        <form data-kpi-form>
+            <p>Select four cards. Use Move up or Move down to change their order.</p>
+            <ol class="list-unstyled mb-3" aria-label="Available KPI cards" data-kpi-order>
+                @foreach (var card in forecastCards)
+                {
+                    <li class="d-flex flex-wrap align-items-center justify-content-between gap-2 border-top py-2" data-kpi-option="@card.Forecast.Key">
+                        <label class="form-check mb-0">
+                            <input class="form-check-input" type="checkbox" value="@card.Forecast.Key" checked="@defaultCards.Contains(card.Forecast.Key)" />
+                            <span class="form-check-label">@card.Kpi.Label</span>
+                        </label>
+                        <div class="d-flex flex-wrap gap-1">
+                            <button class="btn btn-sm btn-outline-secondary" type="button" data-kpi-move="up" aria-label="Move @card.Kpi.Label up">Move up</button>
+                            <button class="btn btn-sm btn-outline-secondary" type="button" data-kpi-move="down" aria-label="Move @card.Kpi.Label down">Move down</button>
+                        </div>
+                    </li>
+                }
+            </ol>
+            <p class="small mb-2" role="status" data-kpi-status></p>
+            <div class="d-flex flex-wrap justify-content-end gap-2">
+                <button class="btn btn-outline-danger" type="button" data-close-dialog>Cancel</button>
+                <button class="btn btn-primary" type="submit">Save KPIs</button>
+            </div>
+        </form>
+    </dialog>
+    <script src="~/js/dashboard-kpi-options.js" asp-append-version="true" defer></script>
+    @foreach (var card in forecastCards)
+    {
+        var dialogId = $"forecast-{card.Forecast.Key}";
+        var titleId = $"{dialogId}-title";
+        <dialog class="shell-dialog shop-forecast-dialog" id="@dialogId" aria-labelledby="@titleId">
+            <div class="shell-dialog-heading">
+                <h2 id="@titleId">@card.Forecast.Title</h2>
+                <button type="button" class="shell-button" data-close-dialog aria-label="Close forecast">
+                    <partial name="_WorkspaceIcon" model='"close"' />
+                </button>
+            </div>
+            @if (card.Forecast.Key == "walk-ins")
+            {
+                <p>The forecast estimates arrivals throughout the day. The dashboard card counts people currently waiting.</p>
+            }
+            <partial name="_DashboardForecastChart" model="card.Forecast" />
+        </dialog>
+    }
+    <div class="workspace-insights shop-insights">
         <partial name="_DashboardTrend" model='new DashboardTrend("Grooming activity", "Appointments", "Pickups", operations.Days)' />
+        <section class="workspace-panel">
+            <h2>@pickups.Title</h2>
+            <partial name="_DashboardForecastChart" model="pickups" />
+        </section>
+        <section class="workspace-panel">
+            <h2>@retail.Title</h2>
+            <partial name="_DashboardForecastChart" model="retail" />
+        </section>
         <partial name="_DashboardMix" model='new DashboardMix("Retail sales by payment", "Cash", "Online", operations.CashSales, operations.OnlineSales, "₱{0:N2}", "Last 7 days · Before refunds")' />
     </div>
     <section class="workspace-panel workspace-quick">

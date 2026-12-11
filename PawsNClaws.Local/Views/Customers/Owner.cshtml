@@ -2,11 +2,17 @@
 @{
     var heading = Model.Version == Guid.Empty ? "Add customer" : "Edit customer";
     ViewData["Title"] = heading;
+    var fromWalkIn = ViewData["FromWalkIn"] is true;
 }
 @{ ViewData["PageHeading"] = ViewData["Title"]; }
 
 <form method="post" class="col-lg-7">
     @Html.AntiForgeryToken()
+    @if (fromWalkIn)
+    {
+        <input type="hidden" name="fromWalkIn" value="true" />
+        <p>Save the customer to add their pet, then return to the walk-in queue.</p>
+    }
     <input asp-for="Version" type="hidden" />
     <div asp-validation-summary="All" class="text-danger" role="alert"></div>
     <div class="mb-3">
@@ -35,5 +41,9 @@
         <label asp-for="RecordConsent" class="form-check-label"></label>
         <p class="form-text">Explain why the shop needs these details before recording consent. See the <a asp-controller="Home" asp-action="Privacy" target="_blank" rel="noopener">shop privacy policy (opens in a new tab)</a>.</p>
     </div>
-    <button type="submit" class="btn btn-primary">Save customer</button>
+    @if (fromWalkIn)
+    {
+        <a asp-controller="WalkInQueue" asp-action="Index" asp-route-adding="true" class="btn btn-outline-danger">Cancel</a>
+    }
+    <button type="submit" class="btn btn-primary">@(fromWalkIn ? "Save customer and add pet" : "Save customer")</button>
 </form>

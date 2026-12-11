@@ -1,0 +1,19 @@
+@model string
+@{
+    var (term, explanation) = Model switch
+    {
+        "payroll-cutoff" => ("Payroll cutoff", "The half-month period covered by one payroll entry: days 1–15 or day 16 through month-end."),
+        "payroll-msc" => ("Monthly Salary Credit (MSC)", "The salary bracket used to calculate the employee’s SSS contribution."),
+        "grooming-price-rule" => ("Price rule", "A saved adjustment that the estimate applies when the pet or service meets its conditions."),
+        "inventory-vat" => ("Value-added tax (VAT)", "The VAT amount shown on the supplier invoice for the items you accepted."),
+        _ => throw new InvalidOperationException("Unknown inline help topic.")
+    };
+    var target = $"inline-help-{Model}";
+}
+<button class="workspace-inline-help" type="button" popovertarget="@target" aria-label="About @term">
+    <partial name="_WorkspaceIcon" model='"info"' />
+</button>
+<div id="@target" class="workspace-help-popover" popover="auto">
+    <strong>@term</strong>
+    <p class="mb-0">@explanation</p>
+</div>

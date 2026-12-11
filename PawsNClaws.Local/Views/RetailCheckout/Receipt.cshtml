@@ -1,0 +1,70 @@
+@using PawsNClaws.Application.Features.Inventory
+@using PawsNClaws.Domain.Enums
+@model RetailSaleView
+@{
+    Layout = null;
+    var reference = RetailSaleReference.Format(Model.Id);
+    var isOnline = Model.PaymentMethod == RetailPaymentMethod.Online;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Retail receipt @reference · Paws N’ Claws</title>
+    <link rel="stylesheet" href="~/css/retail-receipt.css" asp-append-version="true" />
+    <script src="~/js/retail-receipt.js" asp-append-version="true" defer></script>
+</head>
+<body>
+    <nav class="receipt-actions" aria-label="Receipt actions">
+        <a asp-action="Details" asp-route-id="@Model.Id">Back to sale</a>
+        <button id="print-receipt" type="button" hidden>Print receipt</button>
+    </nav>
+    <main class="receipt">
+        <header>
+            <h1>Paws N’ Claws</h1>
+            <p>Retail receipt @reference</p>
+            <p>@PhilippineDateTime.FormatUtc(Model.RecordedAtUtc) · Philippine time</p>
+            @if (Model.VoidedAtUtc is DateTime refundedAt)
+            {
+                <p class="receipt-status"><strong>Refunded</strong> on @PhilippineDateTime.FormatUtc(refundedAt)</p>
+            }
+        </header>
+        <table>
+            <caption>Items purchased</caption>
+            <thead><tr><th scope="col">Product</th><th scope="col">Amount</th></tr></thead>
+            <tbody>
+            @foreach (var line in Model.Lines)
+            {
+                <tr>
+                    <th scope="row">@line.Name <small>@line.Sku · @line.Quantity × @PhilippineMoney.Format(line.UnitPrice)</small></th>
+                    <td>@PhilippineMoney.Format(line.Total)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <dl>
+            @if (Model.VatRate > 0m && Model.VatAmount is decimal vat)
+            {
+                <div><dt>Sales excluding VAT</dt><dd>@PhilippineMoney.Format(Model.Total - vat)</dd></div>
+                <div><dt>VAT (@Model.VatRate.Value.ToString("0%"))</dt><dd>@PhilippineMoney.Format(vat)</dd></div>
+            }
+            else if (Model.VatRate == 0m)
+            {
+                <div><dt>Tax treatment</dt><dd>Non-VAT sale</dd></div>
+            }
+            else
+            {
+                <div><dt>Tax treatment</dt><dd>VAT details unavailable</dd></div>
+            }
+            <div class="receipt-total"><dt>Total</dt><dd>@PhilippineMoney.Format(Model.Total)</dd></div>
+            <div><dt>Payment method</dt><dd>@(isOnline ? "GCash / Online" : "Cash")</dd></div>
+            <div><dt>Amount received</dt><dd>@PhilippineMoney.Format(Model.Tendered)</dd></div>
+            @if (!isOnline)
+            {
+                <div><dt>Change</dt><dd>@PhilippineMoney.Format(Model.Change)</dd></div>
+            }
+        </dl>
+    </main>
+</body>
+</html>

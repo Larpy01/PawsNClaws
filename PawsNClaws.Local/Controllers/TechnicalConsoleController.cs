@@ -78,7 +78,7 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
     }
 
     [HttpPost("backups/restore-copy")]
-    public async Task<IActionResult> RestoreCopy(Guid? backupId, CancellationToken token)
+    public async Task<IActionResult> RestoreCopy(Guid? backupId, string? confirmation, CancellationToken token)
     {
         if (!ModelState.IsValid || !backupId.HasValue || backupId == Guid.Empty)
         {
@@ -87,6 +87,12 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
         }
         try
         {
+            var version = (await recovery.ListVersionsAsync(token)).Items.FirstOrDefault(item => item.Id == backupId.Value);
+            if (version is null || !DestructiveConfirmation.Matches(confirmation, DestructiveConfirmation.RecoveryLabel(version.FinishedAt)))
+            {
+                TempData["TechnicalError"] = "Type the selected backup's timestamp to confirm creation of the recovery copy.";
+                return RedirectToAction(nameof(Backups));
+            }
             var database = await recovery.RestoreCopyAsync(backupId.Value, token);
             logger.LogInformation("Recovery copy {Database} restored from backup {BackupId} by account {AccountId}.",
                 database, backupId, User.FindFirstValue(ClaimTypes.NameIdentifier));

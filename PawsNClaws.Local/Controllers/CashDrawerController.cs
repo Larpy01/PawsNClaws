@@ -50,13 +50,23 @@ public sealed class CashDrawerController(ICashDrawer drawer) : Controller
     {
         var error = ModelState.IsValid && countedCash.HasValue
             ? await drawer.CloseAsync(User, shiftId, countedCash.Value, token) : "Enter the counted cash.";
-        return Result(error, "Cash shift closed.");
+        return Result(error, "Cash shift closed.", shiftId);
     }
 
-    private IActionResult Result(string? error, string message)
+    private IActionResult Result(string? error, string message, Guid? closedShiftId = null)
     {
-        if (error is null) TempData["CashDrawerSuccess"] = message;
-        else TempData["CashDrawerError"] = error;
+        TempData.Remove("ClosedCashShift");
+        if (error is null)
+        {
+            TempData.Remove("CashDrawerError");
+            TempData["CashDrawerSuccess"] = message;
+            if (closedShiftId is { } id) TempData["ClosedCashShift"] = id.ToString("N");
+        }
+        else
+        {
+            TempData.Remove("CashDrawerSuccess");
+            TempData["CashDrawerError"] = error;
+        }
         return RedirectToAction(nameof(Index));
     }
 }

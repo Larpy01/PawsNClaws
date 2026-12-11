@@ -17,9 +17,12 @@ public class PayrollAmountsInput : IValidatableObject
     [Required, Range(0, 16), Display(Name = "Days absent without pay")]
     public int? DaysAbsent { get; set; }
     [Required, Range(typeof(decimal), "0", "256"), Display(Name = "Ordinary workday overtime hours")]
-    public decimal? OvertimeHours { get; set; }
+    public decimal? OvertimeHours { get; set; } = 0;
     [Range(typeof(decimal), "0.01", Maximum), Display(Name = "Monthly basic salary (pay grade)")]
     public decimal MonthlyBasicSalary { get; set; }
+    public bool SssApplies { get; set; } = true;
+    public bool PhilHealthApplies { get; set; } = true;
+    public bool PagIbigApplies { get; set; } = true;
     [Range(typeof(decimal), "0", Maximum), Display(Name = "Cash advance installment")]
     public decimal CashAdvance { get; set; }
     [Range(typeof(decimal), "0", Maximum), Display(Name = "Cash shortage deduction")]
@@ -78,7 +81,9 @@ public class PayrollAmountsInput : IValidatableObject
 
 public sealed class PayrollInput : PayrollAmountsInput
 {
-    public const string RulesVersion = "PH-SEMI-MONTHLY-AUTO-PREMIUM-2026-11";
+    public bool UseEmployeeRecords { get; set; }
+
+    public const string RulesVersion = "PH-SEMI-MONTHLY-COMPENSATION-2026-12";
 
     // Older snapshots retain the pay amounts and tax treatment used when they were created.
     private decimal? recordedBasicPay;
@@ -147,17 +152,17 @@ public sealed record PayrollCalculation(decimal Gross, decimal SalaryCredit, dec
         var premiumWorkPay = input.PremiumWork.Sum(work => work.AdditionalPay(input.DailyRate / 8m));
         var gross = input.EarnedBasicPay + overtimePay + premiumWorkPay;
         var remitContributions = input.Cutoff == 2;
-        var credit = remitContributions ? Math.Clamp(decimal.Floor((input.MonthlyBasicSalary + 250m) / 500m) * 500m, 5_000m, 35_000m) : 0m;
+        var credit = remitContributions && input.SssApplies ? Math.Clamp(decimal.Floor((input.MonthlyBasicSalary + 250m) / 500m) * 500m, 5_000m, 35_000m) : 0m;
         var employeeSss = Round(credit * .05m);
         var employerSss = Round(credit * .10m);
-        var philHealth = remitContributions ? Round(Math.Clamp(input.MonthlyBasicSalary, 10_000m, 100_000m) * .05m) : 0m;
+        var philHealth = remitContributions && input.PhilHealthApplies ? Round(Math.Clamp(input.MonthlyBasicSalary, 10_000m, 100_000m) * .05m) : 0m;
         var employeePhilHealth = Round(philHealth / 2m);
-        var fundSalary = remitContributions ? Math.Min(input.MonthlyBasicSalary, 10_000m) : 0m;
+        var fundSalary = remitContributions && input.PagIbigApplies ? Math.Min(input.MonthlyBasicSalary, 10_000m) : 0m;
         var employeePagIbig = Round(fundSalary * (fundSalary <= 1_500m ? .01m : .02m));
         var contributions = employeeSss + employeePhilHealth + employeePagIbig;
         var taxablePay = Math.Max(0, Round(gross - contributions));
         var withholding = Round(StandardWithholding(taxablePay));
-        return new(gross, credit, employeeSss, employerSss, !remitContributions ? 0m : credit >= 15_000m ? 30m : 10m,
+        return new(gross, credit, employeeSss, employerSss, credit == 0m ? 0m : credit >= 15_000m ? 30m : 10m,
             employeePhilHealth, philHealth - employeePhilHealth, employeePagIbig, Round(fundSalary * .02m), taxablePay,
             withholding, Round(gross - contributions - withholding - input.CashAdvance - input.Shortage),
             Round(input.EarnedBasicPay / 12m))

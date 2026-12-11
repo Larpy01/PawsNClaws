@@ -10,7 +10,34 @@
     var canRecord = (await AuthorizationService.AuthorizeAsync(User, Permissions.PosCreateSale)).Succeeded;
 }
 @if (TempData["CashDrawerError"] is string error) { <p role="alert" class="alert alert-danger">@error</p> }
-@if (TempData["CashDrawerSuccess"] is string success) { <p role="status" class="alert alert-success">@success</p> }
+@if (TempData["CashDrawerSuccess"] is string success)
+{
+    if (TempData["ClosedCashShift"] is string reference && Guid.TryParseExact(reference, "N", out var closedShift))
+    {
+        <section class="module-panel" aria-labelledby="cash-shift-complete">
+            <h2 id="cash-shift-complete" class="h5">@success</h2>
+            <p role="status">The closing cash count is saved.</p>
+            @if (Model.Recent.Any(shift => shift.Id == closedShift))
+            {
+                <a asp-action="Details" asp-route-id="@closedShift" class="btn btn-primary action-with-icon">
+                    <partial name="_WorkspaceIcon" model='"receipt"' /> View shift reconciliation
+                </a>
+            }
+            else if (canRecord && Model.Active is null)
+            {
+                <a href="#cash-closed-heading" class="btn btn-outline-primary">Go to opening cash</a>
+            }
+            else
+            {
+                <a asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-primary">Back to dashboard</a>
+            }
+        </section>
+    }
+    else
+    {
+        <p role="status" class="alert alert-success">@success</p>
+    }
+}
 @if (Model.Active is { } active)
 {
     <section class="module-panel cash-shift-summary" aria-labelledby="cash-shift-summary">

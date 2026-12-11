@@ -16,6 +16,7 @@ public sealed class RetailCheckoutTests(LocalAppFactory app) : IClassFixture<Loc
         var token = TestContext.Current.CancellationToken;
         var cashier = await app.CreateEmployeeAsync(LocalRoles.Cashier);
         var groomer = await app.CreateEmployeeAsync(LocalRoles.Groomer);
+        var manager = await app.CreateEmployeeAsync(LocalRoles.Manager);
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
         var shampoo = new Product { SKU = "RET-001", Name = "Retail pet shampoo", Price = 125.50m };
@@ -39,6 +40,9 @@ public sealed class RetailCheckoutTests(LocalAppFactory app) : IClassFixture<Loc
         Assert.Contains(shampoo.Name, catalog);
         Assert.Contains(brush.Name, catalog);
         Assert.DoesNotContain(internalProduct.Name, catalog);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(catalog, "Find by product name or SKU"));
+        Assert.Contains("id=\"retail-cart-lines\"", catalog);
+        Assert.DoesNotContain("Add another item", catalog);
         using var unauthorized = await other.GetAsync(checkout, token);
         Assert.Contains("/Account/AccessDenied", unauthorized.Headers.Location?.OriginalString);
         var csrf = await LocalAppFactory.GetAntiforgeryTokenAsync(browser, checkout);
@@ -89,6 +93,32 @@ public sealed class RetailCheckoutTests(LocalAppFactory app) : IClassFixture<Loc
         Assert.Contains("340.00", receipt);
         Assert.Contains("60.00", receipt);
         Assert.Contains("Non-VAT sale", receipt);
+
+        var printPath = $"{receiptPath}/Receipt";
+        Assert.Contains($"href=\"{printPath}\"", receipt);
+        var printable = await browser.GetStringAsync(printPath, token);
+        Assert.Contains("Print receipt", printable);
+        Assert.Contains(shampoo.Name, printable);
+        Assert.Contains(brush.Name, printable);
+        Assert.Contains("340.00", printable);
+        Assert.Contains("60.00", printable);
+        Assert.Contains("Non-VAT sale", printable);
+        Assert.DoesNotContain("Record full cash refund", printable);
+        Assert.DoesNotContain("Online payment reference number", printable);
+        using var deniedPrint = await other.GetAsync(printPath, token);
+        Assert.Contains("/Account/AccessDenied", deniedPrint.Headers.Location?.OriginalString);
+        using var missingReceipt = await browser.GetAsync($"{checkout}/{Guid.NewGuid()}/Receipt", token);
+        Assert.Equal(HttpStatusCode.NotFound, missingReceipt.StatusCode);
+
+        const string receiptHistory = "/Reports/Operations/Receipts";
+        using var deniedReport = await browser.GetAsync(receiptHistory, token);
+        Assert.Contains("/Account/AccessDenied", deniedReport.Headers.Location?.OriginalString);
+        using var managerBrowser = app.CreateBrowser();
+        using var managerSession = await LocalAppFactory.SignInAsync(managerBrowser, manager);
+        var history = await managerBrowser.GetStringAsync($"{receiptHistory}?search={shampoo.SKU}&payment=Cash", token);
+        Assert.Contains("Receipt history", history);
+        Assert.Contains($"href=\"{printPath}\"", history);
+        Assert.Contains($"action=\"{receiptHistory}\"", history);
 
         using var replay = await CheckoutAsync(operationId, "400", validCart);
         Assert.Equal(receiptPath, replay.Headers.Location?.OriginalString);

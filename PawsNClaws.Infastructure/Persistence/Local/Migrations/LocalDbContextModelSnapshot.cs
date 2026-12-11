@@ -281,6 +281,32 @@ namespace PawsNClaws.Infastructure.Persistence.Local.Migrations
                     b.ToTable("CustomerRecords", (string)null);
                 });
 
+            modelBuilder.Entity("PawsNClaws.Domain.Entities.EmployeeAttendance", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("EmployeeId", "Date");
+
+                    b.ToTable("EmployeeAttendance");
+                });
+
             modelBuilder.Entity("PawsNClaws.Domain.Entities.EmployeeAuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -316,6 +342,46 @@ namespace PawsNClaws.Infastructure.Persistence.Local.Migrations
                     b.HasIndex("TargetUserId");
 
                     b.ToTable("EmployeeAuditLogs");
+                });
+
+            modelBuilder.Entity("PawsNClaws.Domain.Entities.EmployeePayRate", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly>("EffectiveMonth")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("MonthlySalary")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<bool>("PagIbigApplies")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PayGrade")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<bool>("PhilHealthApplies")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("RecordedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RecordedBy")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("SssApplies")
+                        .HasColumnType("bit");
+
+                    b.HasKey("EmployeeId", "EffectiveMonth");
+
+                    b.ToTable("EmployeePayRate");
                 });
 
             modelBuilder.Entity("PawsNClaws.Domain.Entities.GroomingAppointment", b =>
@@ -2311,6 +2377,24 @@ namespace PawsNClaws.Infastructure.Persistence.Local.Migrations
                     b.HasOne("PawsNClaws.Domain.Entities.CashDrawerShift", null)
                         .WithMany()
                         .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PawsNClaws.Domain.Entities.EmployeeAttendance", b =>
+                {
+                    b.HasOne("PawsNClaws.Infastructure.Identity.Local.LocalApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PawsNClaws.Domain.Entities.EmployeePayRate", b =>
+                {
+                    b.HasOne("PawsNClaws.Infastructure.Identity.Local.LocalApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("EmployeeId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

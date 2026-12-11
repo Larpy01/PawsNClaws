@@ -7,8 +7,26 @@
 @{
     ViewData["Title"] = "Retail sale";
     var isOnline = Model.PaymentMethod == RetailPaymentMethod.Online;
+    var completed = TempData.Peek("CompletedRetailSale") is string completedId && completedId == Model.Id.ToString("N");
+    if (completed) TempData.Remove("CompletedRetailSale");
+    var canStartSale = (await AuthorizationService.AuthorizeAsync(User, Permissions.PosCreateSale)).Succeeded;
 }
 @{ ViewData["PageHeading"] = ViewData["Title"]; }
+@if (completed && !Model.VoidedAtUtc.HasValue)
+{
+    <section class="module-panel" aria-labelledby="sale-complete">
+        <h2 id="sale-complete" class="h5">Sale recorded</h2>
+        <p role="status">Total paid @PhilippineMoney.Format(Model.Total) via @(isOnline ? "GCash / online payment" : "cash").</p>
+        <div class="workspace-page-actions">
+            <a asp-action="Receipt" asp-route-id="@Model.Id" class="btn btn-outline-primary action-with-icon"><partial name="_WorkspaceIcon" model='"receipt"' /> View printable receipt</a>
+            @if (canStartSale)
+            {
+                <a asp-action="Index" class="btn btn-primary action-with-icon"><partial name="_WorkspaceIcon" model='"plus"' /> New retail sale</a>
+            }
+            <a asp-action="Sales" class="btn btn-outline-secondary">View sale history</a>
+        </div>
+    </section>
+}
 @if (Model.VoidedAtUtc is DateTime refundedAt)
 {
     <div class="alert alert-info">
@@ -100,5 +118,12 @@
         </form>
     </details>
 }
-<a asp-action="Sales" class="btn btn-outline-primary">Back to sale history</a>
-<a asp-action="Index" class="btn btn-primary">New retail sale</a>
+@if (!completed || Model.VoidedAtUtc.HasValue)
+{
+    <a asp-action="Receipt" asp-route-id="@Model.Id" class="btn btn-outline-primary action-with-icon"><partial name="_WorkspaceIcon" model='"receipt"' /> View printable receipt</a>
+    <a asp-action="Sales" class="btn btn-outline-primary">Back to sale history</a>
+    if (canStartSale)
+    {
+        <a asp-action="Index" class="btn btn-primary">New retail sale</a>
+    }
+}

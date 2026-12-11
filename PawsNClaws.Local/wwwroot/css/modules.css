@@ -14,13 +14,12 @@
 }
 
 .workspace-module .btn-sm { padding-inline: .75rem; }
-.workspace-module .btn-outline-secondary { --bs-btn-color: var(--paws-foreground); --bs-btn-border-color: var(--paws-input); }
 .workspace-module :focus-visible { outline: 3px solid var(--paws-focus); outline-offset: 2px; }
 .workspace-module :is(.form-control, .form-select):focus { border-color: var(--paws-focus); box-shadow: none; }
 .workspace-module .form-label { font-size: .925rem; font-weight: 600; }
 .workspace-module .form-control, .workspace-module .form-select { min-height: 40px; }
 .workspace-module .table-responsive {
-  border: 1px solid var(--paws-border);
+  border: var(--paws-border-width) solid var(--paws-border);
   border-radius: 12px;
   background: var(--surface);
 }
@@ -48,7 +47,7 @@
 .module-panel {
   margin-bottom: 1rem;
   padding: clamp(.9rem, 2vw, 1.35rem);
-  border: 1px solid var(--paws-border);
+  border: var(--paws-border-width) solid var(--paws-border);
   border-radius: 16px;
   background: var(--surface);
 }
@@ -103,13 +102,19 @@
   font-weight: 600;
   line-height: 1.35;
 }
-.status-badge-success { --status-surface: #e5f1e1; --status-text: #245532; }
-.status-badge-warning { --status-surface: #fff2d2; --status-text: #694000; }
-.status-badge-danger { --status-surface: #fce9e3; --status-text: #8c2319; }
-:root[data-theme="dark"] .status-badge-success { --status-surface: #243b28; --status-text: #caedbe; }
-:root[data-theme="dark"] .status-badge-warning { --status-surface: #432f16; --status-text: #ffdb91; }
-:root[data-theme="dark"] .status-badge-danger { --status-surface: #451f1a; --status-text: #ffd0c4; }
-:root[data-contrast="high"] .status-badge { background: var(--paws-background); color: var(--paws-foreground); }
+.status-badge-success { --status-tone: var(--paws-success); }
+.status-badge-warning { --status-tone: var(--paws-warning); }
+.status-badge-danger { --status-tone: var(--paws-danger); }
+.status-badge-info { --status-tone: var(--paws-info); }
+.status-badge:is(.status-badge-success, .status-badge-warning, .status-badge-danger, .status-badge-info) {
+  --status-surface: var(--status-tone);
+  --status-text: var(--paws-on-status);
+}
+:root[data-contrast="high"] .status-badge {
+  --status-surface: var(--paws-background);
+  --status-text: var(--status-tone, var(--paws-foreground));
+  border-width: var(--paws-border-width);
+}
 
 .module-nav {
   display: flex;
@@ -120,7 +125,7 @@
 .workspace-module [hidden] { display: none !important; }
 .module-nav a {
   padding: .5rem .85rem;
-  border: 1px solid var(--paws-border);
+  border: var(--paws-border-width) solid var(--paws-border);
   border-radius: 999px;
   color: var(--paws-foreground);
   text-decoration: none;

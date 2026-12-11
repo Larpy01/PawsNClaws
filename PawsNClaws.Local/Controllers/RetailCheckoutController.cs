@@ -34,6 +34,7 @@ public sealed class RetailCheckoutController(IRetailCheckout checkout) : Control
             {
                 await checkout.CheckoutAsync(User, operationId, selected, tendered.Value, expectedTotal,
                     paymentMethod, onlinePaymentReference, token);
+                TempData["CompletedRetailSale"] = operationId.ToString("N");
                 return RedirectToAction(nameof(Details), new { id = operationId });
             }
             catch (InventoryRuleException ex)
@@ -46,16 +47,28 @@ public sealed class RetailCheckoutController(IRetailCheckout checkout) : Control
     }
 
     [HttpGet("Sales")]
-    public async Task<IActionResult> Sales(int page, CancellationToken token, string? search, string? cashier,
-        RetailPaymentMethod? payment, bool? refunded, DateOnly? from, DateOnly? through, string? sort)
+    public Task<IActionResult> Sales(int page, CancellationToken token, string? search, string? cashier,
+        RetailPaymentMethod? payment, bool? refunded, DateOnly? from, DateOnly? through, string? sort) =>
+        SalesHistoryAsync(false, page, token, search, cashier, payment, refunded, from, through, sort);
+
+    [HttpGet("/Reports/Operations/Receipts", Name = "RetailReceiptHistory")]
+    [Authorize(Policy = Permissions.ReportsView, Roles = LocalRoles.Admin + "," + LocalRoles.Manager)]
+    public Task<IActionResult> Receipts(int page, CancellationToken token, string? search, string? cashier,
+        RetailPaymentMethod? payment, bool? refunded, DateOnly? from, DateOnly? through, string? sort) =>
+        SalesHistoryAsync(true, page, token, search, cashier, payment, refunded, from, through, sort);
+
+    private async Task<IActionResult> SalesHistoryAsync(bool receiptHistory, int page, CancellationToken token,
+        string? search, string? cashier, RetailPaymentMethod? payment, bool? refunded,
+        DateOnly? from, DateOnly? through, string? sort)
     {
         if (!ModelState.IsValid || page > 10_000 || !PhilippineDateTime.ValidFilterRange(from, through) ||
             search?.Length > 100 || cashier?.Length > 100) return BadRequest("Review the sale history filters and date range.");
         page = Math.Max(1, page);
         ViewData["Page"] = page;
+        ViewData["ReceiptHistory"] = receiptHistory;
         var results = await checkout.ListSalesAsync(User, page, token, new(search?.Trim(), payment, refunded,
             PhilippineDateTime.StartUtc(from), PhilippineDateTime.StartUtc(through?.AddDays(1)), sort, cashier?.Trim()));
-        return View(results);
+        return View(nameof(Sales), results);
     }
 
     [HttpPost("{id:guid}/Void")]
@@ -87,6 +100,13 @@ public sealed class RetailCheckoutController(IRetailCheckout checkout) : Control
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Details(Guid id, CancellationToken token)
+    {
+        var sale = await checkout.FindSaleAsync(User, id, token);
+        return sale is null ? NotFound() : View(sale);
+    }
+
+    [HttpGet("{id:guid}/Receipt")]
+    public async Task<IActionResult> Receipt(Guid id, CancellationToken token)
     {
         var sale = await checkout.FindSaleAsync(User, id, token);
         return sale is null ? NotFound() : View(sale);

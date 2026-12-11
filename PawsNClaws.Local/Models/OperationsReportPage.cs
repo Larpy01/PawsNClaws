@@ -5,8 +5,43 @@ namespace PawsNClaws.Local.Models;
 
 public sealed record ReportMetric(string Label, decimal? Value, string Unit);
 
-public sealed record OperationsReportPage(DateOnly Date, bool Monthly, DateOnly FirstDay, DateOnly LastDay, OperationsReport Report)
+public enum OperationsReportType { SalesAndDrawer, RetailPayments, ShopActivity }
+
+public sealed record OperationsReportForm(DateOnly From, DateOnly To, OperationsReportType? ReportType, OperationsReportPage? Result);
+
+public sealed record OperationsReportChart(string Title, IReadOnlyList<(string Label, decimal Value)> Bars, bool Currency = false);
+
+public sealed record OperationsReportSection(string Title, string? Description, IEnumerable<ReportMetric> Metrics, OperationsReportChart Chart);
+
+public sealed record OperationsReportPage(DateOnly Date, bool Monthly, DateOnly FirstDay, DateOnly LastDay,
+    OperationsReport Report, OperationsReportType? ReportType = null)
 {
+    public IEnumerable<OperationsReportSection> Sections
+    {
+        get
+        {
+            if (ReportType is null or OperationsReportType.SalesAndDrawer)
+                yield return new("Sales, payments, and drawer variances",
+                    "Grooming bills and cash received are tracked separately. Deposits show the amount verified in this period. Retail refunds appear on the date they were recorded.",
+                    Money, new OperationsReportChart("Cash drawer variances",
+                        [("Shortages", Report.CashShortages), ("Overages", Report.CashOverages)], Currency: true));
+
+            if (ReportType is null or OperationsReportType.RetailPayments)
+                yield return new("Retail sales and refunds by payment method",
+                    "Use the online totals to reconcile retail transfers. Grooming cash and verified deposits are in Sales, payments, and drawer variances.",
+                    RetailPayments, new OperationsReportChart("Cash and online payment activity",
+                        [("Cash sales", Report.CashRetail.Sales), ("Cash refunds", Report.CashRetail.Refunds),
+                         ("Online sales", Report.OnlineRetail.Sales), ("Online refunds", Report.OnlineRetail.Refunds)], Currency: true));
+
+            if (ReportType is null or OperationsReportType.ShopActivity)
+                yield return new("Shop activity", null, Activity,
+                    new OperationsReportChart("Recorded shop activity",
+                        [("Retail sales", Report.RetailSales), ("Retail refunds", Report.RetailRefunds),
+                         ("Grooming check-ins", Report.GroomingCheckIns), ("Pet pickups", Report.GroomingPickups),
+                         ("Walk-ins added", Report.WalkIns)]));
+        }
+    }
+
     public IEnumerable<ReportMetric> Money =>
     [
         new("Retail sales before refunds", Report.RetailGross, "PHP"),

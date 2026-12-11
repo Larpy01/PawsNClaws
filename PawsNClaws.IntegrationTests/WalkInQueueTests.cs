@@ -10,6 +10,64 @@ namespace PawsNClaws.IntegrationTests;
 public sealed class WalkInQueueTests(LocalAppFactory app) : IClassFixture<LocalAppFactory>
 {
     [Fact]
+    public async Task Walk_in_registration_returns_with_the_new_pet_selected_for_queue_confirmation()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var cashier = await app.CreateEmployeeAsync(LocalRoles.Cashier);
+        using var browser = app.CreateBrowser();
+        using var login = await LocalAppFactory.SignInAsync(browser, cashier);
+        const string queuePath = "/WalkInQueue";
+        var queuePage = await browser.GetStringAsync(queuePath, token);
+        Assert.Contains("data-walk-in-open", queuePage);
+        Assert.Contains("walk-in-entry-dialog", queuePage);
+        Assert.Contains("Register a new customer", queuePage);
+        const string customerPath = "/Customers/New?fromWalkIn=true";
+        using var registration = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await LocalAppFactory.GetAntiforgeryTokenAsync(browser, customerPath),
+            ["fromWalkIn"] = "true", ["FirstName"] = "WalkIn", ["LastName"] = "RegressionRecord"
+        });
+        using var registered = await browser.PostAsync(customerPath, registration, token);
+        Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);
+        var petPath = registered.Headers.Location?.ToString();
+        Assert.Contains("/Pets/New?fromWalkIn=True", petPath, StringComparison.OrdinalIgnoreCase);
+        var customerMatch = await browser.GetStringAsync($"{queuePath}/Matches?query=RegressionRecord", token);
+        Assert.Contains("WalkIn RegressionRecord", customerMatch);
+        Assert.Contains("ownerId=", customerMatch);
+        var petForm = await browser.GetStringAsync(petPath, token);
+        Assert.Matches("""<select[^>]*\bid="Breed"[^>]*>""", petForm);
+        Assert.DoesNotContain("pet-breed-picker", petForm);
+        Assert.Contains("Save pet and return to queue", petForm);
+        using var pet = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await LocalAppFactory.GetAntiforgeryTokenAsync(browser, petPath!),
+            ["fromWalkIn"] = "true", ["Name"] = "Walk-in Beagle", ["Species"] = "Dog", ["Breed"] = "Beagle"
+        });
+        using var petSaved = await browser.PostAsync(petPath, pet, token);
+        Assert.Equal(HttpStatusCode.Redirect, petSaved.StatusCode);
+        var selector = petSaved.Headers.Location?.ToString();
+        Assert.StartsWith($"{queuePath}?", selector);
+        var selectedPet = System.Text.RegularExpressions.Regex.Match(selector!, "selectedPetId=([a-f0-9-]+)").Groups[1].Value;
+        Assert.NotEmpty(selectedPet);
+        var selectionPage = await browser.GetStringAsync(selector, token);
+        Assert.Contains($"value=\"{selectedPet}\" selected=\"selected\"", selectionPage);
+
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        var petId = Guid.Parse(selectedPet);
+        Assert.False(await db.Set<WalkInEntry>().AnyAsync(x => x.PetId == petId, token));
+        using var entry = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await LocalAppFactory.GetAntiforgeryTokenAsync(browser, selector!),
+            ["petId"] = selectedPet
+        });
+        using var queued = await browser.PostAsync($"{queuePath}/Add", entry, token);
+        Assert.Equal(HttpStatusCode.Redirect, queued.StatusCode);
+        Assert.Contains("Pet added to the walk-in queue.", await browser.GetStringAsync(queuePath, token));
+        Assert.True(await db.Set<WalkInEntry>().AnyAsync(x => x.PetId == petId, token));
+    }
+
+    [Fact]
     public async Task Cashier_calls_in_arrival_order_and_manager_override_keeps_an_audit_reason()
     {
         var token = TestContext.Current.CancellationToken;

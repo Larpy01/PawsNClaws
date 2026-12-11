@@ -51,6 +51,7 @@ else
     </div>
 }
 <nav aria-label="Bill pages">
+    <partial name="_ServerPageStatus" model="(page, Model.Count)" />
     @if (page > 1) { <a asp-action="Index" asp-route-status="@status" asp-route-page="@(page - 1)">Previous page</a> }
     @if (Model.Count > TablePagination.PageSize && page < 10_000) { <a asp-action="Index" asp-route-status="@status" asp-route-page="@(page + 1)">Next page</a> }
 </nav>

@@ -102,7 +102,7 @@ public sealed partial class InventoryService
                          let usable = usableBatches.Where(x => x.ProductId == product.Id)
                              .Sum(x => x.OnHand - x.Quarantined)
                          where usable <= balance.ReorderLevel
-                         orderby usable, product.Name, product.Id
+                         orderby usable / balance.ReorderLevel, product.Name, product.Id
                          select new LowStockAlert(product.Id, product.SKU, product.Name, product.Unit,
                              balance.QuantityOnHand, usable, balance.ReorderLevel)).ToListAsync(ct);
         var expiring = await (from batch in db.Set<InventoryBatch>().AsNoTracking()

@@ -1,0 +1,7 @@
+@model (int Page, int RowCount)
+@{
+    var page = Model.Page;
+    // A look-ahead row means the total is unknown. An empty later page may be out of range.
+    var isLastPage = Model.RowCount <= TablePagination.PageSize && (page == 1 || Model.RowCount > 0);
+}
+<span>@(isLastPage ? $"Page {page} of {page}" : $"Page {page}")</span>

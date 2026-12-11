@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using PawsNClaws.Application.Features.Inventory;
 using PawsNClaws.Domain.Enums;
 using PawsNClaws.Infastructure.Features.Inventory;
 using PawsNClaws.Infastructure.Identity.Local;
+using PawsNClaws.Infastructure.Persistence.Local;
 using PawsNClaws.Local.Models;
 using PawsNClaws.Local.Models.Inventory;
 
@@ -12,7 +14,7 @@ namespace PawsNClaws.Local.Controllers;
 [Authorize(Policy = Permissions.InventoryView)]
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class InventoryController(IInventoryService inventory) : Controller
+public sealed class InventoryController(IInventoryService inventory, LocalDbContext db) : Controller
 {
     private const int UploadRequestLimit = 27 * 1024 * 1024;
 
@@ -94,13 +96,29 @@ public sealed class InventoryController(IInventoryService inventory) : Controlle
     [HttpPost]
     [RequestSizeLimit(UploadRequestLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = UploadRequestLimit)]
-    public Task<IActionResult> Post(MovementForm form, CancellationToken cancellationToken)
+    public async Task<IActionResult> Post(MovementForm form, CancellationToken cancellationToken)
     {
         // Retail transactions are posted from the POS integration.
         if (form.Action is InventoryAction.Sale or InventoryAction.ReverseSale)
-            return Task.FromResult<IActionResult>(Forbid());
+            return Forbid();
         var section = form.Action == InventoryAction.ReverseUsage ? "ledger" : "adjust";
-        return ExecuteWithPhotosAsync(section, form.Photos, uploads => inventory.ExecuteAsync(User,
+        if (form.Action is InventoryAction.Dispose or InventoryAction.Approve)
+        {
+            if (!InventoryAccess.IsManagement(User) || !InventoryAccess.Has(User, Permissions.InventoryReview))
+                return Forbid();
+            var productId = form.ProductId;
+            if (form.Action == InventoryAction.Approve)
+                productId = (await inventory.GetRequestAsync(User, form.RequestId.GetValueOrDefault(), cancellationToken))?.ProductId
+                    ?? Guid.Empty;
+            var sku = await db.Products.Where(product => product.Id == productId).Select(product => product.SKU)
+                .FirstOrDefaultAsync(cancellationToken);
+            if (string.IsNullOrWhiteSpace(sku) || !DestructiveConfirmation.Matches(form.Confirmation, sku))
+            {
+                TempData["Error"] = "Type the selected product SKU to confirm permanent stock disposal.";
+                return RedirectToAction(nameof(Index), new { section });
+            }
+        }
+        return await ExecuteWithPhotosAsync(section, form.Photos, uploads => inventory.ExecuteAsync(User,
             new(form.OperationId, form.Action, form.ProductId, form.BatchId, form.RequestId, form.MovementId,
                 form.Quantity, form.Category, form.Reason, form.InputUnit), uploads, cancellationToken));
     }

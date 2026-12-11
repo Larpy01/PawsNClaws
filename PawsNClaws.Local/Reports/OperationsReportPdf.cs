@@ -39,9 +39,8 @@ internal static class OperationsReportPdf
                 : $"{report.FirstDay:yyyy-MM-dd} to {report.LastDay:yyyy-MM-dd}";
             canvas.DrawString($"{dates} | Philippine time", body, ink, margin, y += 22);
 
-            DrawSection("Sales, payments, and drawer variances", report.Money);
-            DrawSection("Retail sales and refunds by payment method", report.RetailPayments);
-            DrawSection("Shop activity", report.Activity);
+            foreach (var section in report.Sections)
+                DrawSection(section.Title, section.Metrics);
 
             void DrawSection(string label, IEnumerable<ReportMetric> rows)
             {

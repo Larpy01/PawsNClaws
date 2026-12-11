@@ -42,11 +42,14 @@ else
         </table>
     </div>
 }
-@if (pageNumber > 1)
-{
-    <a asp-action="Index" asp-route-page="@(pageNumber - 1)" asp-route-query="@query">Previous page</a>
-}
-@if (Model.Count > TablePagination.PageSize && pageNumber < 1_000_000)
-{
-    <a asp-action="Index" asp-route-page="@(pageNumber + 1)" asp-route-query="@query">Next page</a>
-}
+<nav class="d-flex gap-3" aria-label="Customer pages">
+    <partial name="_ServerPageStatus" model="(pageNumber, Model.Count)" />
+    @if (pageNumber > 1)
+    {
+        <a asp-action="Index" asp-route-page="@(pageNumber - 1)" asp-route-query="@query">Previous page</a>
+    }
+    @if (Model.Count > TablePagination.PageSize && pageNumber < 1_000_000)
+    {
+        <a asp-action="Index" asp-route-page="@(pageNumber + 1)" asp-route-query="@query">Next page</a>
+    }
+</nav>

@@ -1,4 +1,4 @@
-﻿
+
 @model PawsNClaws.Local.Models.Employees.EmployeeListModel
 @using PawsNClaws.Infastructure.Identity.Local
 
@@ -20,6 +20,9 @@
     @if (User.HasClaim("Permission", Permissions.UsersView)
         && User.IsInRole(LocalRoles.Admin))
     {
+        <a asp-controller="EmployeeCompensation" asp-action="Index" class="btn btn-outline-secondary action-with-icon">
+            <partial name="_WorkspaceIcon" model='"money"' /> Compensation and benefits
+        </a>
         <a asp-controller="EmployeeAuditLogs"
            asp-action="Index"
            class="btn btn-outline-secondary">
@@ -76,13 +79,12 @@
                             && !employee.Roles.Contains(LocalRoles.SuperAdmin)
                             && !employee.Roles.Contains(LocalRoles.Admin))
                         {
-                            <details>
-                                <summary>@(employee.IsActive ? "Deactivate…" : "Activate…")</summary>
                                 <form asp-controller="Employees"
                                       asp-action="SetStatus"
                                       method="post"
                                       data-confirm="@(employee.IsActive ? $"Deactivate {employee.FirstName} {employee.LastName} and block sign-in?" : $"Reactivate {employee.FirstName} {employee.LastName} and restore sign-in access?")"
-                                      class="mt-2">
+                                      data-confirm-accept-label="@(employee.IsActive ? "Deactivate" : "Activate")"
+                                      class="d-inline-block">
 
                                     <input type="hidden"
                                            name="id"
@@ -92,17 +94,14 @@
                                            name="isActive"
                                            value="@(employee.IsActive ? "false" : "true")" />
 
-                                    <p class="mb-2">@(employee.IsActive ? "This employee will lose access to the app." : "This employee will be able to sign in again.")</p>
                                     <button type="submit"
-                                            class="btn btn-sm @(employee.IsActive
+                                            class="btn btn-sm action-with-icon @(employee.IsActive
                                                 ? "btn-outline-danger"
                                                 : "btn-outline-success")">
-                                        @(employee.IsActive
-                                            ? "Confirm deactivation"
-                                            : "Confirm activation")
+                                        <partial name="_WorkspaceIcon" model='@(employee.IsActive ? "lock" : "check")' />
+                                        @(employee.IsActive ? "Deactivate" : "Activate")
                                     </button>
                                 </form>
-                            </details>
                         }
                         @if (User.HasClaim("Permission", Permissions.UsersAssignRoles)
                             && User.IsInRole(LocalRoles.Admin)
@@ -111,12 +110,13 @@
                             && !employee.Roles.Contains(LocalRoles.SuperAdmin)
                             && !employee.Roles.Contains(LocalRoles.Admin))
                         {
-                            <details>
-                                <summary>Change role…</summary>
+                            <button type="button" class="btn btn-sm btn-outline-primary action-with-icon" aria-haspopup="dialog"
+                                    data-open-dialog="employee-role-@employee.Id"><partial name="_WorkspaceIcon" model='"users"' /> Change role</button>
+                            <dialog class="shell-dialog" id="employee-role-@employee.Id" aria-labelledby="employee-role-title-@employee.Id">
+                                <h2 id="employee-role-title-@employee.Id">Change role for @employee.FirstName @employee.LastName</h2>
                                 <form asp-controller="Employees"
                                       asp-action="ChangeRole"
                                       method="post"
-                                      data-confirm="Save this employee’s new role and update their access?"
                                       class="d-flex flex-wrap gap-2 align-items-center mt-2">
 
                                     <input type="hidden"
@@ -143,12 +143,12 @@
                                         }
                                     </select>
 
-                                    <button type="submit"
-                                            class="btn btn-sm btn-outline-primary">
-                                        Confirm role change
+                                    <button type="button" class="btn btn-outline-danger" data-close-dialog>Cancel</button>
+                                    <button type="submit" class="btn btn-primary action-with-icon">
+                                        <partial name="_WorkspaceIcon" model='"check"' /> Save role
                                     </button>
                                 </form>
-                            </details>
+                            </dialog>
                         }
 
                     </td>

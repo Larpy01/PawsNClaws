@@ -1,0 +1,69 @@
+@using System.Globalization
+@using PawsNClaws.Domain.Entities
+@using PawsNClaws.Infastructure.Identity.Local
+@using PawsNClaws.Local.Models
+@model IReadOnlyList<PawsNClaws.Local.Controllers.AttendanceRow>
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Attendance";
+    var selected = (DateOnly)ViewData["Date"]!;
+    var date = selected.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+}
+@if (TempData["AttendanceSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
+@if (TempData["AttendanceError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
+<form asp-action="Index" method="get" class="workspace-page-actions mb-3">
+    <label class="form-label mb-0" for="attendance-date">Attendance date</label>
+    <input type="date" class="form-control w-auto" id="attendance-date" name="date" value="@date"
+           min="2025-01-01" max="@PhilippineDateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" required />
+    <button class="btn btn-primary action-with-icon"><partial name="_WorkspaceIcon" model='"calendar"' /> View attendance</button>
+</form>
+<div class="table-responsive" tabindex="0" role="region" aria-label="Attendance">
+    <table class="table align-middle">
+        <thead><tr><th scope="col">Employee</th><th scope="col">Attendance</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+        @foreach (var row in Model)
+        {
+            <tr>
+                <th scope="row">@row.Name</th>
+                <td>
+                    @switch (row.Attendance?.Status)
+                    {
+                        case AttendanceStatus.Worked: <partial name="_StatusBadge" model='("Worked", "success")' /> break;
+                        case AttendanceStatus.Absent: <partial name="_StatusBadge" model='("Absent without pay", "warning")' /> break;
+                        case AttendanceStatus.DayOff: <partial name="_StatusBadge" model='("Day off", "neutral")' /> break;
+                        default: <partial name="_StatusBadge" model='("Unrecorded", "neutral")' /> break;
+                    }
+                </td>
+                <td>
+                    @if (row.CanRecord)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary action-with-icon" data-open-dialog="attendance-@row.EmployeeId" aria-haspopup="dialog"><partial name="_WorkspaceIcon" model='"edit"' /> Record attendance</button>
+                    }
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+@foreach (var row in Model)
+{
+    if (row.CanRecord)
+    {
+        <dialog class="shell-dialog" id="attendance-@row.EmployeeId" aria-labelledby="attendance-title-@row.EmployeeId">
+            <h2 id="attendance-title-@row.EmployeeId">Record attendance for @row.Name</h2>
+            <form asp-action="Record" method="post" class="module-form">
+                <input type="hidden" name="employeeId" value="@row.EmployeeId" />
+                <input type="hidden" name="date" value="@date" />
+                <input type="hidden" name="revision" value="@row.Attendance?.Revision" />
+                <label class="form-label" for="status-@row.EmployeeId">Status on @selected.ToString("MMMM d, yyyy")</label>
+                <select class="form-select mb-3" name="status" id="status-@row.EmployeeId" required>
+                    <option value="">Choose a status</option>
+                    <option value="Worked" selected="@(row.Attendance?.Status == AttendanceStatus.Worked)">Worked</option>
+                    <option value="Absent" selected="@(row.Attendance?.Status == AttendanceStatus.Absent)">Absent without pay</option>
+                    <option value="DayOff" selected="@(row.Attendance?.Status == AttendanceStatus.DayOff)">Day off</option>
+                </select>
+                <div class="workspace-page-actions"><button type="button" class="btn btn-outline-danger" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Save attendance</button></div>
+            </form>
+        </dialog>
+    }
+}

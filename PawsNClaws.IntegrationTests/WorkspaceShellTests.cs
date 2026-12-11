@@ -58,11 +58,13 @@ public sealed class WorkspaceShellTests(LocalAppFactory app) : IClassFixture<Loc
         Assert.Contains("data-theme=\"dark\"", html);
         Assert.Contains("data-bs-theme=\"dark\"", html);
         Assert.Contains("id=\"shell-command\"", html);
+        Assert.Contains("id=\"shell-help\"", html);
+        Assert.Contains("data-sidebar-toggle", html);
         Assert.Contains("Appointments today", html);
         Assert.Contains("Grooming activity", html);
         Assert.Contains("Retail sales by payment", html);
-        Assert.Contains("href=\"/Customers/New\"", html);
-        Assert.Contains("href=\"/GroomingCatalog/New\"", html);
+        Assert.DoesNotContain("href=\"/Customers/New\"", html);
+        Assert.DoesNotContain("href=\"/GroomingCatalog/New\"", html);
         Assert.DoesNotContain("href=\"/Employees\"", html);
 
         var cashier = await app.CreateEmployeeAsync(LocalRoles.Cashier);

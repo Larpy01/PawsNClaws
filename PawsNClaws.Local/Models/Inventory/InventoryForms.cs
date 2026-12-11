@@ -32,6 +32,7 @@ public sealed class MovementForm
     public Guid? MovementId { get; set; }
     public decimal Quantity { get; set; }
     public StockOutReason? Category { get; set; }
+    [StringLength(100)] public string? Confirmation { get; set; }
     [StringLength(500)] public string? Reason { get; set; }
     [StringLength(16)] public string? InputUnit { get; set; }
     public List<IFormFile> Photos { get; set; } = [];

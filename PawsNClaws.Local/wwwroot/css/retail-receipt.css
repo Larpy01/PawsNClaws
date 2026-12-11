@@ -1,0 +1,28 @@
+:root { color-scheme: light; color: #17171a; background: #fff; font: 1rem/1.45 system-ui, sans-serif; }
+body { margin: 1rem auto; max-width: 31rem; padding: 0 1rem; }
+.receipt { padding: 1rem; border: 1px solid #a5a5ac; }
+.receipt-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.receipt-actions a, .receipt-actions button { font: inherit; color: #17498e; }
+.receipt-actions button { padding: .45rem .8rem; border: 1px solid currentColor; background: #fff; border-radius: .3rem; cursor: pointer; }
+.receipt header { text-align: center; }
+.receipt h1 { font-size: 1.25em; margin: 0; }
+.receipt p { margin: .25em 0; }
+.receipt-status { border: 1px solid; padding: .25em; }
+.receipt table { width: 100%; border-collapse: collapse; margin-block: 1em; }
+.receipt caption { text-align: left; font-weight: 700; margin-bottom: .4em; }
+.receipt th, .receipt td { padding: .35em .15em; text-align: left; vertical-align: top; border-bottom: 1px solid #a5a5ac; overflow-wrap: anywhere; }
+.receipt th:last-child, .receipt td:last-child { text-align: right; white-space: nowrap; }
+.receipt tbody th { font-weight: 500; }
+.receipt small { display: block; }
+.receipt dl { margin: 0; }
+.receipt dl div { display: grid; grid-template-columns: 1fr auto; gap: .5em; margin-block: .25em; }
+.receipt dd { text-align: right; margin: 0; }
+.receipt-total { font-weight: 750; border-block: 1px solid; padding-block: .3em; }
+@media print {
+   @page { margin: 3mm; }
+   :root { color: #000; font: 9pt/1.32 system-ui, sans-serif; }
+   body { max-width: 74mm; margin: 0 auto; padding: 0; }
+   .receipt { border: 0; padding: 0; }
+   .receipt-actions { display: none; }
+   .receipt tr, .receipt dl { break-inside: avoid; }
+}

@@ -19,7 +19,7 @@
             }
         </select>
     </div>
-    <p class="form-text">Leave a field blank or enter “All” if it does not affect the price. For example, enter Dog and leave breed, size, and coat condition blank to set a price for all dogs.</p>
+    <div class="form-text">Leave a field blank or enter “All” if it does not affect the price. For example, enter Dog and leave breed, size, and coat condition blank to set a price for all dogs. <partial name="_InlineHelp" model='"grooming-price-rule"' /></div>
     <div class="mb-3">
         <label asp-for="Species" class="form-label"></label>
         <input asp-for="Species" class="form-control" />

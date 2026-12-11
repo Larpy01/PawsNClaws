@@ -2,8 +2,12 @@
         aria-labelledby="action-confirmation-title" aria-describedby="action-confirmation-message">
     <h2 id="action-confirmation-title">Confirm action</h2>
     <p id="action-confirmation-message"></p>
+    <div class="mb-3" data-confirmation-typed hidden>
+        <label for="action-confirmation-word" class="form-label">Type <strong data-confirmation-word></strong> to continue</label>
+        <input class="form-control" id="action-confirmation-word" type="text" maxlength="100" autocomplete="off" spellcheck="false" />
+    </div>
     <div class="action-confirmation-buttons">
-        <button class="btn btn-outline-danger" type="button" data-confirmation-cancel autofocus>Cancel</button>
-        <button class="btn btn-primary" type="button" data-confirmation-accept>Confirm</button>
+        <button class="btn btn-outline-danger action-with-icon" type="button" data-confirmation-cancel autofocus><partial name="_WorkspaceIcon" model='"close"' /> Cancel</button>
+        <button class="btn btn-primary action-with-icon" type="button" data-confirmation-accept><partial name="_WorkspaceIcon" model='"check"' /> <span data-confirmation-label>Confirm</span></button>
     </div>
 </dialog>

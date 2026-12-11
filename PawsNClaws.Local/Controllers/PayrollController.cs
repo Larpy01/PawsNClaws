@@ -17,10 +17,14 @@ public sealed class PayrollController(IPayrollService payroll) : Controller
 {
     private bool IsAdmin => User.IsInRole(LocalRoles.Admin);
 
+    [HttpGet("employee-inputs")]
+    public async Task<IActionResult> EmployeeInputs(Guid employeeId, string? month, int cutoff, CancellationToken token) =>
+        Json(await payroll.EmployeeInputsAsync(User, employeeId, month, cutoff, token));
+
     [HttpPost("calculate")]
-    public IActionResult Calculate([Bind(Prefix = "Input")] PayrollAmountsInput input)
+    public async Task<IActionResult> Calculate([Bind(Prefix = "Input")] PayrollInput input, CancellationToken token)
     {
-        if (!ModelState.IsValid) return BadRequest();
+        if (!await ApplyEmployeeRecordsAsync(input, token)) return BadRequest();
 
         var amounts = PayrollCalculation.Calculate(input);
         return Json(new
@@ -53,13 +57,17 @@ public sealed class PayrollController(IPayrollService payroll) : Controller
     {
         if (!id.HasValue)
             return await EditorAsync(new PayrollInput { Month = PhilippineDateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture),
-                Cutoff = PhilippineDateTime.Today.Day <= 15 ? 1 : 2, DaysAbsent = 0, OvertimeHours = 0 },
+                Cutoff = PhilippineDateTime.Today.Day <= 15 ? 1 : 2, UseEmployeeRecords = true, DaysAbsent = 0 },
                 null, null, null, token);
         var payrollDetails = await payroll.FindAsync(User, id.Value, token);
         if (payrollDetails is null) return NotFound();
         if (IsAdmin || payrollDetails.Entry.Status is not (PayrollStatus.Pending or PayrollStatus.Returned))
             return RedirectToAction(nameof(Details), new { id });
-        return await EditorAsync(payrollDetails.Snapshot.Input, id, payrollDetails.Entry.Revision, null, token);
+        var existing = payrollDetails.Snapshot.Input;
+        if (existing.OvertimeHours.GetValueOrDefault() != 0 || existing.PremiumWork.Count > 0 ||
+            existing.CashAdvance != 0 || existing.Shortage != 0)
+            existing.UseEmployeeRecords = false;
+        return await EditorAsync(existing, id, payrollDetails.Entry.Revision, null, token);
     }
 
     [HttpPost("new")]
@@ -75,7 +83,7 @@ public sealed class PayrollController(IPayrollService payroll) : Controller
             input.Month = details.Entry.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
             input.Cutoff = details.Entry.Cutoff;
         }
-        if (!ModelState.IsValid) return await EditorAsync(input, id, revision, null, token);
+        if (!await ApplyEmployeeRecordsAsync(input, token)) return await EditorAsync(input, id, revision, null, token);
         if (intent == "preview")
         {
             var preview = PayrollCalculation.Calculate(input);
@@ -112,6 +120,28 @@ public sealed class PayrollController(IPayrollService payroll) : Controller
         var details = await payroll.FindAsync(User, id, token);
         if (details is null || details.Entry.Status is not (PayrollStatus.Approved or PayrollStatus.Paid)) return NotFound();
         return File(PayrollPayslipPdf.Render(details), "application/pdf", $"payslip-{details.Entry.Month:yyyy-MM}-{details.Entry.Cutoff}-{id:N}.pdf");
+    }
+
+    private async Task<bool> ApplyEmployeeRecordsAsync(PayrollInput input, CancellationToken token)
+    {
+        var recorded = await payroll.EmployeeInputsAsync(User, input.EmployeeId.GetValueOrDefault(), input.Month, input.Cutoff, token);
+        var error = input.UseEmployeeRecords ? recorded.Error : recorded.CompensationError;
+        if (error is not null)
+        {
+            ModelState.AddModelError(string.Empty, error);
+            return false;
+        }
+        recorded.ApplyTo(input);
+        ModelState.Remove("Input.MonthlyBasicSalary");
+        ModelState.Remove("Input.SssApplies");
+        ModelState.Remove("Input.PhilHealthApplies");
+        ModelState.Remove("Input.PagIbigApplies");
+        if (input.UseEmployeeRecords)
+        {
+            ModelState.Remove("Input.DaysWorked");
+            ModelState.Remove("Input.DaysAbsent");
+        }
+        return ModelState.IsValid && TryValidateModel(input, "Input");
     }
 
     private async Task<IActionResult> EditorAsync(PayrollInput input, Guid? id, Guid? revision, PayrollCalculation? preview, CancellationToken token) =>

@@ -99,6 +99,10 @@ public sealed class CashDrawerTests(LocalAppFactory app) : IClassFixture<LocalAp
         Assert.Equal($"/RetailCheckout/{saleId}", sale.Headers.Location?.OriginalString);
         using var replayedRetail = await RetailAsync(saleId);
         Assert.Equal(sale.Headers.Location, replayedRetail.Headers.Location);
+        var receipt = await cashierBrowser.GetStringAsync(sale.Headers.Location!, token);
+        Assert.Contains("Sale recorded", receipt);
+        Assert.Contains("New retail sale", receipt);
+        Assert.DoesNotContain("Sale recorded", await cashierBrowser.GetStringAsync(sale.Headers.Location!, token));
 
         var billPath = $"/VisitBilling/{visit.Id}";
         using var issued = await PostAsync(cashierBrowser, billPath + "/Issue", cashierCsrf, new());
@@ -151,6 +155,9 @@ public sealed class CashDrawerTests(LocalAppFactory app) : IClassFixture<LocalAp
         Assert.Equal(625m, closedShift.ExpectedAtClose);
         var closedPage = await managerBrowser.GetStringAsync(drawer, token);
         Assert.Contains("25.00", closedPage);
+        Assert.Contains("Cash shift closed.", closedPage);
+        Assert.Contains("View shift reconciliation", closedPage);
+        Assert.DoesNotContain("The shift changed.", closedPage);
 
         var blockedSaleId = Guid.NewGuid();
         using var afterCloseSale = await RetailAsync(blockedSaleId);

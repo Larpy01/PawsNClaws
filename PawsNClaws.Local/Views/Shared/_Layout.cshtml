@@ -29,6 +29,10 @@
     {
         <link rel="stylesheet" href="~/css/modules.css" media="screen" asp-append-version="true" />
     }
+    @if (controller == "Dashboard")
+    {
+        <link rel="stylesheet" href="~/css/dashboard.css" media="screen" asp-append-version="true" />
+    }
 </head>
 <body class="@(workspace ? "workspace-body" : null)">
     @if (workspace)
@@ -76,5 +80,9 @@
         <script src="~/js/shell.js" asp-append-version="true" defer></script>
     }
     @await RenderSectionAsync("Scripts", required: false)
+    @if (workspace)
+    {
+        <script src="~/js/workspace-drafts.js" asp-append-version="true" defer></script>
+    }
 </body>
 </html>

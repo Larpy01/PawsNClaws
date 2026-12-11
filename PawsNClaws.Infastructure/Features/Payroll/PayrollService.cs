@@ -32,11 +32,51 @@ public sealed class PayrollService(LocalDbContext db) : IPayrollService
         return entry is null ? null : new(entry, ReadSnapshot(entry));
     }
 
+    public async Task<PayrollEmployeeInputs> EmployeeInputsAsync(ClaimsPrincipal actor, Guid employeeId, string? month, int cutoff,
+        CancellationToken token)
+    {
+        if (cutoff is < 1 or > 2 || !DateOnly.TryParseExact(month + "-01", "yyyy-MM-dd", CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var date) || date < new DateOnly(2025, 1, 1)
+                || date > DateOnly.FromDateTime(DateTime.UtcNow.AddHours(8)))
+            return Unavailable("Choose a valid payroll month and cutoff.");
+        if (!await EligibleEmployees(actor).AnyAsync(user => user.Id == employeeId, token))
+            return Unavailable("Choose an employee you are allowed to prepare payroll for.");
+
+        var start = cutoff == 1 ? date : date.AddDays(15);
+        var end = cutoff == 1 ? date.AddDays(14) : date.AddDays(DateTime.DaysInMonth(date.Year, date.Month) - 1);
+        var days = await db.Set<EmployeeAttendance>().Where(row => row.EmployeeId == employeeId &&
+            row.Date >= start && row.Date <= end).Select(row => row.Status).ToListAsync(token);
+        var missing = end.DayNumber - start.DayNumber + 1 - days.Count;
+        var worked = days.Count(status => status == AttendanceStatus.Worked);
+        var absent = days.Count(status => status == AttendanceStatus.Absent);
+        var compensation = await db.Set<EmployeePayRate>().AsNoTracking()
+            .Where(rate => rate.EmployeeId == employeeId && rate.EffectiveMonth <= date)
+            .OrderByDescending(rate => rate.EffectiveMonth).FirstOrDefaultAsync(token);
+        var attendanceError = missing > 0
+            ? $"Attendance is missing for {missing} day(s). Record worked, absent, or day off for each date."
+            : null;
+        const string missingCompensation = "An Admin needs to set compensation for this employee and pay period.";
+        return new(worked, absent, compensation?.MonthlySalary ?? 0, attendanceError ?? (compensation is null ? missingCompensation : null))
+        {
+            CompensationError = compensation is null ? missingCompensation : null,
+            PayGrade = compensation?.PayGrade,
+            SssApplies = compensation?.SssApplies ?? true,
+            PhilHealthApplies = compensation?.PhilHealthApplies ?? true,
+            PagIbigApplies = compensation?.PagIbigApplies ?? true
+        };
+    }
+
+    private static PayrollEmployeeInputs Unavailable(string message) => new(0, 0, 0, message) { CompensationError = message };
+
     public async Task<PayrollResult> SubmitAsync(ClaimsPrincipal actor, Guid? id, Guid? revision,
         PayrollInput input, CancellationToken token)
     {
         var actorId = ActorId(actor);
         var admin = actor.IsInRole(LocalRoles.Admin);
+        var recorded = await EmployeeInputsAsync(actor, input.EmployeeId.GetValueOrDefault(), input.Month, input.Cutoff, token);
+        var inputError = input.UseEmployeeRecords ? recorded.Error : recorded.CompensationError;
+        if (inputError is not null) return PayrollResult.Failed(inputError);
+        recorded.ApplyTo(input);
         var errors = new List<ValidationResult>();
         if (!Validator.TryValidateObject(input, new ValidationContext(input), errors, validateAllProperties: true))
             return PayrollResult.Failed(errors[0].ErrorMessage ?? "Review the payroll details.");

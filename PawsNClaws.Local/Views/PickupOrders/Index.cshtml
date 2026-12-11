@@ -31,6 +31,7 @@ else
     </div>
 }
 <nav class="d-flex gap-3" aria-label="Pickup order pages">
+    <partial name="_ServerPageStatus" model="(page, Model.Count)" />
     @if (page > 1) { <a asp-route-page="@(page - 1)" asp-route-history="@history">Previous</a> }
     @if (Model.Count > TablePagination.PageSize && page < 10_000)
     { <a asp-route-page="@(page + 1)" asp-route-history="@history">Next</a> }

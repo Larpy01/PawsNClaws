@@ -168,7 +168,7 @@
                 <div class="row g-3">
                     <div class="col-md-6"><label class="form-label" for="cost">Supplier cost per base unit (₱)</label><input class="form-control" id="cost" name="UnitCost" type="number" min="0" step="0.01" /></div>
                     <div class="col-md-6">
-                        <label class="form-label" for="supplier-vat">Supplier invoice VAT (₱)</label>
+                        <label class="form-label" for="supplier-vat">Supplier invoice VAT (₱)</label><partial name="_InlineHelp" model='"inventory-vat"' />
                         <input class="form-control" id="supplier-vat" name="SupplierInvoiceVat" type="number" min="0" step="0.01" aria-describedby="supplier-vat-help" />
                         <div class="form-text" id="supplier-vat-help">Optional. Enter the VAT documented for the accepted items and include the invoice reference.</div>
                     </div>
@@ -199,7 +199,9 @@ else if (canReceive)
 {
     <section class="module-panel" aria-labelledby="stock-operation-heading">
         <h2 id="stock-operation-heading">Record a stock operation</h2>
-        <form class="row g-3 mt-1 module-form" asp-action="Post" method="post" enctype="multipart/form-data">
+        <form class="row g-3 mt-1 module-form" asp-action="Post" method="post" enctype="multipart/form-data"
+              data-confirm-word-source="@(canReview ? "ProductId" : null)" data-confirm-only-action="Dispose"
+              data-confirm-typed-prompt="This permanently deducts the selected stock from the batch.">
             <input type="hidden" name="OperationId" value="@Guid.NewGuid()" />
             <div class="col-md-4"><label class="form-label" for="operation-action">Operation</label>
                 <select class="form-select" id="operation-action" name="Action" required>
@@ -220,7 +222,7 @@ else if (canReceive)
             </div>
             <div class="col-md-4"><label class="form-label" for="operation-product">Product</label>
                 <select id="operation-product" name="ProductId" class="form-select" required>
-                    @foreach (var row in Model.Stock) { <option value="@row.ProductId">@row.Sku · @row.Name (@row.Unit)</option> }
+                    @foreach (var row in Model.Stock) { <option value="@row.ProductId" data-confirm-word="@row.Sku">@row.Sku · @row.Name (@row.Unit)</option> }
                 </select>
             </div>
             <div class="col-md-4"><label class="form-label" for="operation-batch">Batch (for disposal, adjustment, or quarantine)</label>
@@ -243,6 +245,13 @@ else if (canReceive)
             </div>
             <div class="col-md-6"><label class="form-label" for="movement-reason">Reason or grooming job reference</label><textarea class="form-control" id="movement-reason" name="Reason" maxlength="500" required></textarea></div>
             <div class="col-md-6"><label class="form-label" for="movement-photos">Photos for disposal or negative adjustment</label><input class="form-control" id="movement-photos" name="Photos" type="file" accept="image/jpeg,image/png" multiple /></div>
+            @if (canReview)
+            {
+                <div class="col-md-6" data-confirmation-fallback>
+                    <label class="form-label" for="operation-confirmation">Type the selected product SKU for direct disposal</label>
+                    <input class="form-control" id="operation-confirmation" name="Confirmation" data-confirmation-value maxlength="100" autocomplete="off" spellcheck="false" />
+                </div>
+            }
             <div class="col-12"><button class="btn btn-primary" type="submit" data-confirm="Record the selected stock operation with the quantities and reason shown?">Record operation</button></div>
         </form>
     </section>
@@ -306,7 +315,13 @@ else if (canReceive)
                         <input type="hidden" name="RequestId" value="@request.Id" />
                         <label class="form-label" for="decision-@request.Id">Decision comment (required to reject)</label>
                         <input class="form-control mb-2" id="decision-@request.Id" name="Reason" maxlength="500" />
-                        <button class="btn btn-sm btn-primary" type="submit" name="Action" value="Approve" data-confirm="Approve this disposal and deduct the stock?">Approve disposal</button>
+                        <div data-confirmation-fallback>
+                            <label class="form-label" for="confirm-disposal-@request.Id">Type <strong>@products[request.ProductId].Sku</strong> to approve disposal</label>
+                            <input class="form-control mb-2" id="confirm-disposal-@request.Id" name="Confirmation" data-confirmation-value maxlength="100" autocomplete="off" spellcheck="false" />
+                        </div>
+                        <button class="btn btn-sm btn-outline-danger" type="submit" name="Action" value="Approve"
+                                data-confirm="Approving this request permanently deducts its stock."
+                                data-confirm-word="@products[request.ProductId].Sku" data-confirm-accept-label="Approve disposal">Approve disposal</button>
                         <button class="btn btn-sm btn-outline-danger" type="submit" name="Action" value="Reject" data-confirm="Reject this stock-out request?">Reject</button>
                     </form>
                 }
@@ -378,8 +393,11 @@ else if (canReceive)
             </tbody>
         </table>
     </div>
+    <nav class="d-flex gap-3" aria-label="Stock movement pages">
+        <partial name="_ServerPageStatus" model='@( (Page("movementPage"), Model.Movements.Count) )' />
     @if (Page("movementPage") > 1) { <a asp-all-route-data="ledgerFilters" asp-route-section="ledger" asp-route-movementPage="@(Page("movementPage") - 1)" asp-route-requestPage="@Page("requestPage")" asp-route-receiptPage="@Page("receiptPage")">Previous movements page</a> }
     @if (Model.Movements.Count > TablePagination.PageSize && Page("movementPage") < 10_000) { <a class="ms-2" asp-all-route-data="ledgerFilters" asp-route-section="ledger" asp-route-movementPage="@(Page("movementPage") + 1)" asp-route-requestPage="@Page("requestPage")" asp-route-receiptPage="@Page("receiptPage")">Next movements page</a> }
+    </nav>
 </section>
 
 <section class="my-4" aria-labelledby="receipts-heading">
@@ -401,8 +419,11 @@ else if (canReceive)
             </tbody>
         </table>
     </div>
-    @if (Page("receiptPage") > 1) { <a asp-route-section="ledger" asp-route-receiptPage="@(Page("receiptPage") - 1)" asp-route-requestPage="@Page("requestPage")" asp-route-movementPage="@Page("movementPage")">Newer receipts</a> }
-    @if (Model.Receipts.Count > TablePagination.PageSize && Page("receiptPage") < 10_000) { <a class="ms-2" asp-route-section="ledger" asp-route-receiptPage="@(Page("receiptPage") + 1)" asp-route-requestPage="@Page("requestPage")" asp-route-movementPage="@Page("movementPage")">Older receipts</a> }
+    <nav class="d-flex gap-3" aria-label="Receiving history pages">
+        <partial name="_ServerPageStatus" model='@( (Page("receiptPage"), Model.Receipts.Count) )' />
+    @if (Page("receiptPage") > 1) { <a asp-all-route-data="ledgerFilters" asp-route-section="ledger" asp-route-receiptPage="@(Page("receiptPage") - 1)" asp-route-requestPage="@Page("requestPage")" asp-route-movementPage="@Page("movementPage")">Newer receipts</a> }
+    @if (Model.Receipts.Count > TablePagination.PageSize && Page("receiptPage") < 10_000) { <a class="ms-2" asp-all-route-data="ledgerFilters" asp-route-section="ledger" asp-route-receiptPage="@(Page("receiptPage") + 1)" asp-route-requestPage="@Page("requestPage")" asp-route-movementPage="@Page("movementPage")">Older receipts</a> }
+    </nav>
 </section>
 </div>
 }

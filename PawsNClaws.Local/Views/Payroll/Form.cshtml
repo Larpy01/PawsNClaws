@@ -20,9 +20,11 @@
     }
 }
 @section PageActions {
-    <a asp-action="Index" class="btn btn-outline-secondary">Back to payroll</a>
+    <a asp-action="Index" class="btn gap-2 btn-outline-secondary"><partial name="_WorkspaceIcon" model='"arrow-left"' /> Back to payroll</a>
 }
-<form asp-action="Form" asp-route-id="@Model.Id" method="post" id="payroll-form" data-calculation-url="@Url.Action("Calculate")">
+<form asp-action="Form" asp-route-id="@Model.Id" method="post" id="payroll-form" data-calculation-url="@Url.Action("Calculate")"
+      data-employee-inputs-url="@Url.Action("EmployeeInputs")">
+    <input asp-for="Input.UseEmployeeRecords" type="hidden" />
     <div asp-validation-summary="All" class="text-danger mb-3" role="alert"></div>
     @if (Model.Id.HasValue)
     {
@@ -30,7 +32,7 @@
     }
     <section class="module-panel">
         <h2>Employee and pay period</h2>
-        <p>Use one record per employee per cutoff. Use the employee's approved monthly basic salary.</p>
+        <p>Use one record per employee per cutoff. Compensation and contribution settings come from the employee’s saved profile.</p>
         <div class="module-grid">
             <div>
                 <label asp-for="Input.EmployeeId" class="form-label"></label>
@@ -50,7 +52,7 @@
                 <span asp-validation-for="Input.Month" class="text-danger"></span>
             </div>
             <div>
-                <label asp-for="Input.Cutoff" class="form-label"></label>
+                <label asp-for="Input.Cutoff" class="form-label"></label><partial name="_InlineHelp" model='"payroll-cutoff"' />
                 <select asp-for="Input.Cutoff" class="form-select" disabled="@Model.Id.HasValue">
                     <option value="1">First cutoff · Days 1–15</option>
                     <option value="2">Second cutoff · Day 16 to month-end</option>
@@ -59,7 +61,24 @@
                 <span asp-validation-for="Input.Cutoff" class="text-danger"></span>
             </div>
         </div>
-        <p class="mt-3" id="payroll-attendance-help">Enter the totals from the logbook for this cutoff. For Absent/Day Off, count only unpaid absences from scheduled shifts. Enter approved overtime on ordinary workdays and use 0 where none apply.</p>
+        <div class="workspace-page-actions mt-3">
+            <button type="button" class="btn btn-outline-primary action-with-icon" data-load-employee-inputs>
+                <partial name="_WorkspaceIcon" model='"calendar"' /> Use recorded attendance
+            </button>
+            <button type="button" class="btn btn-outline-secondary" data-manual-employee-inputs
+                    aria-controls="payroll-manual-figures" aria-expanded="@((!input.UseEmployeeRecords).ToString().ToLowerInvariant())">Enter figures manually</button>
+            <a asp-controller="Attendance" asp-action="Index">Open attendance</a>
+            @if (Model.IsAdmin)
+            {
+                <a asp-controller="EmployeeCompensation" asp-action="Index">Manage compensation and benefits</a>
+            }
+        </div>
+        <p class="form-text" role="status" data-employee-inputs-status>Choose an employee to load attendance and compensation.</p>
+        <p class="form-text mb-0" data-payroll-contribution-note>Employee contribution deductions are applied on the second cutoff.</p>
+    </section>
+    <fieldset class="module-panel" id="payroll-manual-figures" hidden="@input.UseEmployeeRecords" disabled="@input.UseEmployeeRecords" data-payroll-manual-figures>
+        <legend class="fs-5">Manual figures</legend>
+        <p id="payroll-attendance-help">Only unpaid absences reduce basic pay. Enter approved ordinary overtime separately.</p>
         <div class="module-grid">
             <div>
                 <label asp-for="Input.DaysWorked" class="form-label"></label>
@@ -67,7 +86,7 @@
                 <span asp-validation-for="Input.DaysWorked" class="text-danger"></span>
             </div>
             <div>
-                <label asp-for="Input.DaysAbsent" class="form-label">Absent/Day Off</label>
+                <label asp-for="Input.DaysAbsent" class="form-label">Days absent without pay</label>
                 <input asp-for="Input.DaysAbsent" class="form-control" type="number" min="0" max="16" step="1" required aria-describedby="payroll-attendance-help" />
                 <span asp-validation-for="Input.DaysAbsent" class="text-danger"></span>
             </div>
@@ -78,8 +97,9 @@
             </div>
         </div>
         <details class="mt-3" id="payroll-premium-work" open="@(input.PremiumWork.Count > 0)">
-            <summary class="btn btn-outline-primary">Holiday or rest-day work (optional)</summary>
+            <summary>Holiday or rest-day work (optional)</summary>
             <p class="mt-3">Add one entry per work date. Include the date in Days worked and enter all hours for that date here.</p>
+            <p class="form-text">The national calendar suggests holiday types for 2026 and 2027. Check the employee’s schedule and separately declared holidays before applying a suggestion.</p>
             <p>Scheduled rest-day work adds 130% of the basic hourly rate for the first 8 hours and 169% for each hour after that. For holidays, payroll credits the basic pay already covered by the monthly salary and adds the applicable holiday premium and overtime.</p>
             @if (input.PremiumWork.Any(work => work.BasicPayIncluded.HasValue))
             {
@@ -91,78 +111,19 @@
                     <partial name="_PremiumWorkRow" model="input.PremiumWork[index]" view-data="PremiumRowData(index.ToString(CultureInfo.InvariantCulture))" />
                 }
             </div>
-            <button type="button" class="btn btn-outline-primary" data-add-premium>Add work date</button>
+            <button type="button" class="btn gap-2 btn-outline-primary" data-add-premium><partial name="_WorkspaceIcon" model='"plus"' /> Add work date</button>
             <template data-premium-template>
                 <partial name="_PremiumWorkRow" model="new PayrollPremiumWork()" view-data='PremiumRowData("TemplateIndex")' />
             </template>
         </details>
-    </section>
-    <section class="module-panel">
-        <h2>Salary, tax and benefits</h2>
-        <p>Cutoff pay starts at half the monthly basic salary, then accounts for unpaid absences, overtime, and holiday or rest-day work. Employee contributions are deducted on the second cutoff.</p>
         @if (Model.Id.HasValue && Model.Input.HasLegacyPayAdjustments())
         {
-            <p class="alert alert-warning">This request used separate pay amounts or adjustments. Review the preview before submitting a revision using monthly basic salary.</p>
+            <p class="alert alert-warning">This request used separate pay amounts or adjustments. Review the estimate before submitting a revision.</p>
         }
-        <div class="module-grid mb-3">
-            <div>
-                <label asp-for="Input.MonthlyBasicSalary" class="form-label"></label>
-                <input asp-for="Input.MonthlyBasicSalary" class="form-control" type="number" min="0.01" max="999999999" step="0.01" required />
-                <span asp-validation-for="Input.MonthlyBasicSalary" class="text-danger"></span>
-            </div>
-            <div>
-                <label for="payroll-grossPay" class="form-label">Gross pay this cutoff</label>
-                <input id="payroll-grossPay" class="form-control" data-payroll-total="grossPay" value="-" disabled />
-            </div>
-        </div>
-        <div class="module-grid">
-            <div>
-                <label for="payroll-absenceDeduction" class="form-label">Unpaid absence deduction</label>
-                <input id="payroll-absenceDeduction" class="form-control" data-payroll-total="absenceDeduction" value="-" disabled />
-            </div>
-            <div>
-                <label for="payroll-overtimePay" class="form-label">Overtime pay</label>
-                <input id="payroll-overtimePay" class="form-control" data-payroll-total="overtimePay" value="-" disabled />
-            </div>
-            <div>
-                <label for="payroll-premiumWorkPay" class="form-label">Additional holiday or rest-day pay</label>
-                <input id="payroll-premiumWorkPay" class="form-control" data-payroll-total="premiumWorkPay" value="-" disabled />
-            </div>
-            <div>
-                <label for="payroll-taxablePay" class="form-label">Taxable pay this cutoff</label>
-                <input id="payroll-taxablePay" class="form-control" data-payroll-total="taxablePay" value="-" disabled />
-            </div>
-            <div>
-                <label for="payroll-withholding" class="form-label">BIR withholding tax</label>
-                <input id="payroll-withholding" class="form-control" data-payroll-total="withholding" value="—" disabled />
-            </div>
-            <div>
-                <label for="payroll-employeeSss" class="form-label">SSS employee deduction</label>
-                <input id="payroll-employeeSss" class="form-control" data-payroll-total="employeeSss" value="—" disabled />
-            </div>
-            <div>
-                <label for="payroll-employeePhilHealth" class="form-label">PhilHealth employee deduction</label>
-                <input id="payroll-employeePhilHealth" class="form-control" data-payroll-total="employeePhilHealth" value="—" disabled />
-            </div>
-            <div>
-                <label for="payroll-employeePagIbig" class="form-label">Pag-IBIG employee deduction</label>
-                <input id="payroll-employeePagIbig" class="form-control" data-payroll-total="employeePagIbig" value="—" disabled />
-            </div>
-            <div>
-                <label for="payroll-employeeContributions" class="form-label">Total employee contributions</label>
-                <input id="payroll-employeeContributions" class="form-control" data-payroll-total="employeeContributions" value="—" disabled />
-            </div>
-            <div>
-                <label for="payroll-netPay" class="form-label">Estimated net pay</label>
-                <input id="payroll-netPay" class="form-control" data-payroll-total="netPay" value="—" disabled />
-            </div>
-        </div>
-        <p class="form-text mt-2" id="payroll-calculation-status" role="status">Enter the monthly basic salary and attendance to see the calculation.</p>
-    </section>
-    <details class="module-panel" id="payroll-deductions" open="@showDeductions">
-        <summary class="btn btn-outline-primary">Documented deductions (optional)</summary>
-        <p class="mt-3">Enter authorized repayments only. A cashier shortage requires a documented review, a chance for the employee to respond, and a lawful basis for the deduction.</p>
-        <div class="module-grid">
+        <details class="mt-3" id="payroll-deductions" open="@showDeductions">
+            <summary>Documented deductions (optional)</summary>
+            <p class="mt-3">Enter authorized repayments only. A cashier shortage requires a documented review, a chance for the employee to respond, and a lawful basis for the deduction.</p>
+            <div class="module-grid">
                 <div>
                     <label asp-for="Input.CashAdvance" class="form-label"></label>
                     <input asp-for="Input.CashAdvance" class="form-control" type="number" min="0" max="999999999" step="0.01" />
@@ -198,28 +159,54 @@
                     <input asp-for="Input.ShortageReference" class="form-control" maxlength="150" />
                     <span asp-validation-for="Input.ShortageReference" class="text-danger"></span>
                 </div>
-        </div>
-        <div class="form-check mt-3">
+            </div>
+            <div class="form-check mt-3">
             <input asp-for="Input.ShortageReviewed" class="form-check-input" />
             <label asp-for="Input.ShortageReviewed" class="form-check-label"></label>
-        </div>
-    </details>
-    @if (Model.Preview is { } preview)
-    {
-        <section class="module-panel" aria-label="Payroll preview">
-            <h2>Calculation preview</h2>
-            <p>Saving recalculates payroll from the values above. Preview again after making changes.</p>
-            <partial name="_PayrollAmounts" model='new PayrollSnapshot(Model.Input, preview, PayrollInput.RulesVersion)' />
-        </section>
-    }
+            </div>
+        </details>
+    </fieldset>
+    <section class="module-panel" aria-labelledby="payroll-estimate-heading">
+        <h2 id="payroll-estimate-heading">Cutoff pay estimate</h2>
+        <dl class="module-metrics">
+            <div><dt>Estimated take-home pay</dt><dd data-payroll-total="netPay">@(Model.Preview is { } netPay ? PhilippineMoney.Format(netPay.NetPay) : "—")</dd></div>
+            <div><dt>Gross pay</dt><dd data-payroll-total="grossPay">@(Model.Preview is { } grossPay ? PhilippineMoney.Format(grossPay.Gross) : "—")</dd></div>
+            <div><dt>Employee contributions</dt><dd data-payroll-total="employeeContributions">@(Model.Preview is { } employeeContributions ? PhilippineMoney.Format(employeeContributions.EmployeeContributions) : "—")</dd></div>
+            <div><dt>Withholding tax</dt><dd data-payroll-total="withholding">@(Model.Preview is { } withholding ? PhilippineMoney.Format(withholding.Withholding) : "—")</dd></div>
+        </dl>
+        <p class="form-text mt-2" id="payroll-calculation-status" role="status">@(Model.Preview is null ? "Choose an employee and pay period to see the estimate, or use Calculate preview." : "Calculated from the values submitted for preview.")</p>
+        <details class="mt-3">
+            <summary>Pay estimate breakdown</summary>
+            <dl class="row mt-3 mb-0">
+                <dt class="col-sm-7">Unpaid absence deduction</dt><dd class="col-sm-5" data-payroll-total="absenceDeduction">@(Model.Preview is { } absenceDeduction ? PhilippineMoney.Format(absenceDeduction.AbsenceDeduction) : "—")</dd>
+                <dt class="col-sm-7">Overtime pay</dt><dd class="col-sm-5" data-payroll-total="overtimePay">@(Model.Preview is { } overtimePay ? PhilippineMoney.Format(overtimePay.OvertimePay) : "—")</dd>
+                <dt class="col-sm-7">Additional holiday or rest-day pay</dt><dd class="col-sm-5" data-payroll-total="premiumWorkPay">@(Model.Preview is { } premiumWorkPay ? PhilippineMoney.Format(premiumWorkPay.PremiumWorkPay) : "—")</dd>
+                <dt class="col-sm-7">Taxable pay</dt><dd class="col-sm-5" data-payroll-total="taxablePay">@(Model.Preview is { } taxablePay ? PhilippineMoney.Format(taxablePay.TaxablePay) : "—")</dd>
+                <dt class="col-sm-7">SSS employee deduction</dt><dd class="col-sm-5" data-payroll-total="employeeSss">@(Model.Preview is { } employeeSss ? PhilippineMoney.Format(employeeSss.EmployeeSss) : "—")</dd>
+                <dt class="col-sm-7">PhilHealth employee deduction</dt><dd class="col-sm-5" data-payroll-total="employeePhilHealth">@(Model.Preview is { } employeePhilHealth ? PhilippineMoney.Format(employeePhilHealth.EmployeePhilHealth) : "—")</dd>
+                <dt class="col-sm-7">Pag-IBIG employee deduction</dt><dd class="col-sm-5" data-payroll-total="employeePagIbig">@(Model.Preview is { } employeePagIbig ? PhilippineMoney.Format(employeePagIbig.EmployeePagIbig) : "—")</dd>
+            </dl>
+        </details>
+    </section>
     <div class="workspace-page-actions">
-        <button type="submit" class="btn btn-outline-primary" name="intent" value="preview">Calculate preview</button>
-        <button type="submit" class="btn btn-primary" name="intent" value="save"
+        <button type="submit" class="btn gap-2 btn-outline-primary" name="intent" value="preview"><partial name="_WorkspaceIcon" model='"chart"' /> Calculate preview</button>
+        <button type="submit" class="btn gap-2 btn-primary" name="intent" value="save"
+                data-confirm-accept-label="@(Model.IsAdmin ? "Create approved payroll" : "Send for approval")"
                 data-confirm="@(Model.IsAdmin ? "Calculate and approve payroll using these amounts? Confirm any deductions have supporting documents." : "Submit these payroll details to Admin for approval?")">
+            <partial name="_WorkspaceIcon" model='"check"' />
             @(Model.IsAdmin ? "Create approved payroll" : "Send for approval")
         </button>
     </div>
+    @if (Model.Preview is { } preview)
+    {
+        <section class="module-panel mt-3" data-payroll-server-preview aria-label="Payroll preview">
+            <h2>Full calculation preview</h2>
+            <p>Saving recalculates payroll from the values above.</p>
+            <partial name="_PayrollAmounts" model='new PayrollSnapshot(Model.Input, preview, PayrollInput.RulesVersion)' />
+        </section>
+    }
 </form>
 @section Scripts {
     <script src="~/js/payroll-form.js" asp-append-version="true" defer></script>
+    <script src="~/js/payroll-holidays.js" asp-append-version="true" defer></script>
 }

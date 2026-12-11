@@ -279,6 +279,30 @@ public sealed class WebsiteBookingTests
     }
 
     [Fact]
+    public async Task Duplicate_registration_shows_one_validation_message()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var website = new WebsiteFactory();
+        using var browser = website.CreateBrowser();
+        var fields = new Dictionary<string, string>
+        {
+            ["FirstName"] = "QA", ["LastName"] = "Customer",
+            ["Email"] = "duplicate-registration@example.test",
+            ["Password"] = TestEmployee.GeneratePassword(),
+            ["IsAdult"] = "true", ["AcceptTerms"] = "true"
+        };
+
+        using var accepted = await PostAsync(browser, "/Account/Register", new(fields));
+        Assert.Equal(HttpStatusCode.Redirect, accepted.StatusCode);
+
+        using var duplicate = await PostAsync(browser, "/Account/Register", new(fields));
+        Assert.Equal(HttpStatusCode.OK, duplicate.StatusCode);
+        var page = await duplicate.Content.ReadAsStringAsync(token);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(page,
+            "This email cannot be used to create an account\\. If you already registered, sign in\\."));
+    }
+
+    [Fact]
     public void Matching_local_pets_query_translates_to_sql_server()
     {
         using var db = new LocalDbContext(new DbContextOptionsBuilder<LocalDbContext>()

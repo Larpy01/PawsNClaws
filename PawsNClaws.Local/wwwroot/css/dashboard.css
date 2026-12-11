@@ -1,0 +1,56 @@
+.shop-kpi.workspace-kpi {
+  position: relative;
+  grid-template-rows: minmax(2.25rem, auto) 1fr auto;
+  text-align: start;
+}
+
+.shop-kpi-label {
+  color: var(--muted);
+  font-size: .86rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.shop-kpi-action {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  color: var(--ink);
+  font-size: .82rem;
+  font-weight: 650;
+}
+
+.shop-kpi-action .shell-icon { width: 1rem; height: 1rem; }
+
+.shop-kpi-summary {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% - .25rem) 0 auto;
+  padding: .55rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: .82rem;
+  visibility: hidden;
+}
+
+.shop-kpi:is(:hover, :focus-visible) .shop-kpi-summary { visibility: visible; }
+.shop-kpi:focus-visible { outline: 3px solid var(--paws-focus); outline-offset: 2px; }
+
+.shop-insights.workspace-insights { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shop-forecast-dialog.shell-dialog { width: min(42rem, calc(100% - 2rem)); }
+.shop-forecast-plot { --plot-height: clamp(7rem, 18vw, 12rem); }
+.shop-forecast-line { stroke-dasharray: 5 4; }
+
+.shop-forecast-dash {
+  display: inline-block;
+  width: .9rem;
+  margin-inline-end: .35rem;
+  border-top: 2px dashed var(--teal);
+  vertical-align: middle;
+}
+
+@media (max-width: 767px) {
+  .shop-insights.workspace-insights { grid-template-columns: minmax(0, 1fr); }
+}

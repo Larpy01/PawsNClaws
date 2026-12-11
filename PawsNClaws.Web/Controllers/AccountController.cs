@@ -49,10 +49,11 @@ public sealed class AccountController(CustomerPortal portal, SignInManager<Cloud
             TempData["PortalMessage"] = "Your account was created. Sign in to add your pet.";
             return RedirectToAction(nameof(Login), new { returnUrl });
         }
-        foreach (var error in result.Errors)
-            ModelState.AddModelError(string.Empty, error.Code is "DuplicateEmail" or "DuplicateUserName"
-                ? "This email cannot be used to create an account. If you already registered, sign in."
-                : error.Description);
+        var messages = result.Errors.Select(error => error.Code is "DuplicateEmail" or "DuplicateUserName"
+            ? "This email cannot be used to create an account. If you already registered, sign in."
+            : error.Description);
+        foreach (var message in messages.Distinct(StringComparer.Ordinal))
+            ModelState.AddModelError(string.Empty, message);
         return View(input);
     }
 

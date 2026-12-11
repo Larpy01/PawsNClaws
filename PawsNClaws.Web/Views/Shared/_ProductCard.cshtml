@@ -5,13 +5,33 @@
     var label = string.IsNullOrWhiteSpace(Model.Name) ? "P" : StringInfo.GetNextTextElement(Model.Name);
     var max = Math.Min(Model.AvailableQuantity, PickupOrders.MaxQuantity);
     var quantityId = $"quantity-{Model.Id:N}";
+    // The QA fixtures use fixed product IDs, which survive catalog sync and name changes.
+    var photo = Model.Id.ToString("D") switch
+    {
+        "9f620802-41c0-4f36-99b6-9977f6bfe101" => "dog-biscuits",
+        "9f620802-41c0-4f36-99b6-9977f6bfe102" => "cat-food",
+        "9f620802-41c0-4f36-99b6-9977f6bfe103" => "dog-bowl",
+        "9f620802-41c0-4f36-99b6-9977f6bfe104" => "bone-toy",
+        "9f620802-41c0-4f36-99b6-9977f6bfe105" => "tug-toy",
+        "9f620802-41c0-4f36-99b6-9977f6bfe106" => "lint-roller",
+        _ => null
+    };
 }
 <article class="product-card @(max <= 0 ? "product-card-unavailable" : null)">
     <div class="product-art">
+        @if (photo is not null)
+        {
+            <img class="product-photo" src="@Url.Content($"~/images/catalog/{photo}.jpg")" alt="" loading="lazy" decoding="async" />
+        }
+        else
+        {
+            <span class="product-initial" aria-hidden="true">@label.ToUpperInvariant()</span>
+        }
         @if (!string.IsNullOrWhiteSpace(Model.Category)) { <span class="category-chip">@Model.Category</span> }
-        <span class="product-initial" aria-hidden="true">@label.ToUpperInvariant()</span>
     </div>
-    <div class="product-heading"><h3>@Model.Name</h3><strong>₱@Model.Price.ToString("N2", CultureInfo.InvariantCulture)</strong></div>
+    <div class="product-card-body">
+    <h3 class="product-name">@Model.Name</h3>
+    <p class="product-price"><strong>₱@Model.Price.ToString("N2", CultureInfo.InvariantCulture)</strong></p>
     @if (!string.IsNullOrWhiteSpace(Model.Description)) { <p>@Model.Description</p> }
     <p class="product-stock">@(Model.AvailableQuantity > 0
         ? $"{Model.AvailableQuantity:N0} {(Model.AvailableQuantity == 1 ? "unit" : "units")} in stock"
@@ -33,4 +53,5 @@
             <button class="button" type="button" disabled aria-label="Add @Model.Name to cart">Add to cart</button>
         </div>
     }
+    </div>
 </article>

@@ -1,0 +1,50 @@
+@model WorkspaceFavorites
+<div class="shell-nav-group shell-expanded" data-workspace-favorites="@Model.Scope" hidden>
+    <div class="d-flex align-items-center justify-content-between gap-1">
+        <div class="shell-group-name" id="workspace-favorites-label">Favorites</div>
+        <button class="shell-button" type="button" data-open-dialog="workspace-favorites-dialog"
+                aria-haspopup="dialog" aria-label="Manage favorites" title="Manage favorites">
+            <partial name="_WorkspaceIcon" model='"settings"' />
+        </button>
+    </div>
+    <ul class="shell-dialog-list" aria-labelledby="workspace-favorites-label" data-favorite-navigation>
+        @foreach (var choice in Model.Choices)
+        {
+            <li data-favorite-href="@choice.Href" hidden>
+                <a href="@choice.Href" aria-current="@(choice.Current ? "location" : null)"
+                   class="d-flex align-items-center gap-2">
+                    <partial name="_WorkspaceIcon" model="choice.Icon" /> @choice.Label
+                </a>
+            </li>
+        }
+    </ul>
+    <dialog class="shell-dialog" id="workspace-favorites-dialog" aria-labelledby="workspace-favorites-title">
+        <div class="shell-dialog-heading">
+            <h2 id="workspace-favorites-title">Manage favorites</h2>
+            <button class="shell-button" type="button" data-close-dialog aria-label="Close favorites">
+                <partial name="_WorkspaceIcon" model='"close"' />
+            </button>
+        </div>
+        <label class="form-label" for="workspace-favorite-page">Page to pin</label>
+        <div class="d-flex gap-2 align-items-center">
+            <select class="form-select" id="workspace-favorite-page" data-favorite-page autofocus>
+                <option value="">Choose a page</option>
+                @foreach (var choice in Model.Choices)
+                {
+                    <option value="@choice.Href">@choice.Label</option>
+                }
+            </select>
+            <button class="btn btn-primary" type="button" data-favorite-add disabled>Pin</button>
+        </div>
+        <p class="small mt-3 mb-2" data-favorite-empty>No favorites pinned.</p>
+        <ol class="list-unstyled mb-2" data-favorite-order aria-label="Pinned pages"></ol>
+        <p class="small mb-0" role="status" data-favorite-status></p>
+        <div class="toast-container" data-favorite-undo hidden>
+            <div class="alert alert-info d-flex flex-wrap align-items-center gap-2 mb-0">
+                <span role="status" data-favorite-undo-message></span>
+                <button type="button" class="btn btn-sm btn-outline-primary">Undo</button>
+            </div>
+        </div>
+    </dialog>
+    <script src="~/js/workspace-favorites.js" asp-append-version="true" defer></script>
+</div>

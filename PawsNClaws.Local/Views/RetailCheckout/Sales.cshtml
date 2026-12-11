@@ -5,7 +5,9 @@
 @inject IAuthorizationService AuthorizationService
 @model IReadOnlyList<RetailSaleSummary>
 @{
-    ViewData["Title"] = "Retail sale history";
+    var receiptHistory = ViewData["ReceiptHistory"] is true;
+    var historyAction = receiptHistory ? "Receipts" : "Sales";
+    ViewData["Title"] = receiptHistory ? "Receipt history" : "Retail sale history";
     var page = (int)ViewData["Page"]!;
     var canSell = (await AuthorizationService.AuthorizeAsync(User, Permissions.PosCreateSale)).Succeeded;
     string Filter(string key) => Context.Request.Query[key].ToString();
@@ -13,12 +15,22 @@
         .Where(key => Filter(key).Length > 0).ToDictionary(key => key, Filter);
 }
 @{ ViewData["PageHeading"] = ViewData["Title"]; }
-<nav class="module-nav" aria-label="Retail screens">
-    @if (canSell) { <a asp-action="Index">New sale</a> }
-    <a asp-action="Sales" aria-current="page">Sale history</a>
-    <a asp-controller="CashDrawer" asp-action="Index">Cash drawer</a>
-</nav>
-<form asp-action="Sales" method="get" class="module-panel row g-2 align-items-end">
+@if (receiptHistory)
+{
+    <nav class="module-nav" aria-label="Reports">
+        <a asp-controller="OperationsReports" asp-action="Index">Operations reports</a>
+        <a asp-route="RetailReceiptHistory" aria-current="page">Receipt history</a>
+    </nav>
+}
+else
+{
+    <nav class="module-nav" aria-label="Retail screens">
+        @if (canSell) { <a asp-action="Index">New sale</a> }
+        <a asp-action="Sales" aria-current="page">Sale history</a>
+        <a asp-controller="CashDrawer" asp-action="Index">Cash drawer</a>
+    </nav>
+}
+<form asp-action="@historyAction" method="get" class="module-panel row g-2 align-items-end">
     <div class="col-sm-6 col-lg-3"><label for="sale-search" class="form-label">Reference, product, or SKU</label><input id="sale-search" name="search" type="search" maxlength="100" value="@Filter("search")" class="form-control" /></div>
     <div class="col-sm-6 col-lg-3"><label for="sale-cashier" class="form-label">Cashier</label><input id="sale-cashier" name="cashier" type="search" maxlength="100" value="@Filter("cashier")" class="form-control" /></div>
     <div class="col-sm-6 col-lg-3"><label for="sale-payment" class="form-label">Payment method</label><select id="sale-payment" name="payment" class="form-select">
@@ -32,7 +44,7 @@
     <div class="col-sm-6 col-lg-3"><label for="sale-sort" class="form-label">Sort by</label><select id="sale-sort" name="sort" class="form-select">
         <option value="newest">Newest first</option><option selected="@(Filter("sort") == "oldest")" value="oldest">Oldest first</option><option selected="@(Filter("sort") == "highest")" value="highest">Highest total</option><option selected="@(Filter("sort") == "lowest")" value="lowest">Lowest total</option>
     </select></div>
-    <div class="col-auto"><button class="btn btn-primary">Apply filters</button> <a asp-action="Sales" class="btn btn-outline-secondary">Clear</a></div>
+    <div class="col-auto"><button class="btn btn-primary">Apply filters</button> <a asp-action="@historyAction" class="btn btn-outline-secondary">Clear</a></div>
 </form>
 @if (Model.Count == 0)
 {
@@ -47,7 +59,7 @@ else
     <div class="table-responsive" tabindex="0" role="region" aria-label="Retail sales">
         <table class="table" data-server-pagination>
             <caption class="visually-hidden">Retail sales</caption>
-            <thead><tr><th scope="col">Sale reference</th><th scope="col">Recorded</th><th scope="col" class="text-end">Total</th><th scope="col">Cashier</th><th scope="col">Payment</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Sale reference</th><th scope="col">Recorded</th><th scope="col" class="text-end">Total</th><th scope="col">Cashier</th><th scope="col">Payment</th><th scope="col">Status</th><th scope="col">Receipt</th></tr></thead>
             <tbody>
             @foreach (var sale in Model.Take(TablePagination.PageSize))
             {
@@ -55,13 +67,15 @@ else
                     <td>@PhilippineDateTime.FormatUtc(sale.RecordedAtUtc)</td><td class="text-end">@PhilippineMoney.Format(sale.Total)</td>
                     <td>@(sale.Cashier ?? "Unavailable")</td>
                     <td>@(sale.PaymentMethod == RetailPaymentMethod.Online ? "GCash / Online" : "Cash")</td>
-                    <td><partial name="_StatusBadge" model='@(sale.VoidedAtUtc.HasValue ? ("Refunded", "neutral") : ("Completed", "success"))' /></td></tr>
+                    <td><partial name="_StatusBadge" model='@(sale.VoidedAtUtc.HasValue ? ("Refunded", "neutral") : ("Completed", "success"))' /></td>
+                    <td><a asp-action="Receipt" asp-route-id="@sale.Id" aria-label="Open receipt @RetailSaleReference.Format(sale.Id)">Open receipt</a></td></tr>
             }
             </tbody>
         </table>
     </div>
 }
 <nav aria-label="Sale history pages">
-    @if (page > 1) { <a asp-action="Sales" asp-all-route-data="filters" asp-route-page="@(page - 1)">Previous page</a> }
-    @if (Model.Count > TablePagination.PageSize && page < 10_000) { <a asp-action="Sales" asp-all-route-data="filters" asp-route-page="@(page + 1)">Next page</a> }
+    <partial name="_ServerPageStatus" model="(page, Model.Count)" />
+    @if (page > 1) { <a asp-action="@historyAction" asp-all-route-data="filters" asp-route-page="@(page - 1)">Previous page</a> }
+    @if (Model.Count > TablePagination.PageSize && page < 10_000) { <a asp-action="@historyAction" asp-all-route-data="filters" asp-route-page="@(page + 1)">Next page</a> }
 </nav>

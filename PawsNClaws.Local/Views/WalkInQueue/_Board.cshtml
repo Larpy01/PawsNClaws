@@ -13,7 +13,7 @@
 {
     <section class="module-panel module-empty">
         <h2>No pets are waiting</h2>
-        <p class="mb-0">Use Add walk-in to find a customer and add their pet to the queue.</p>
+        <p class="mb-0">Use Add walk-in to find a pet or register a customer.</p>
     </section>
 }
 @foreach (var entry in Model.Open)
@@ -48,7 +48,7 @@
                         <input class="form-control" name="reason" required maxlength="500" />
                     </label>
                 }
-                <button class="btn @(entry.Id == next?.Id ? "btn-primary" : "btn-outline-secondary")">@(entry.Id == next?.Id ? "Call next pet" : "Call out of order")</button>
+                <button class="btn action-with-icon @(entry.Id == next?.Id ? "btn-primary" : "btn-outline-secondary")"><partial name="_WorkspaceIcon" model='"queue"' /> @(entry.Id == next?.Id ? "Call next pet" : "Call out of order")</button>
             </form>
         }
         <details>
@@ -58,7 +58,7 @@
                 <label class="form-label d-block">Why is @entry.Pet leaving the queue?
                     <input class="form-control" name="reason" required maxlength="500" />
                 </label>
-                <button class="btn btn-outline-danger" data-confirm="Remove this pet from the walk-in queue?">Remove pet</button>
+                <button class="btn btn-outline-danger action-with-icon" data-confirm="Remove this pet from the walk-in queue?" data-confirm-accept-label="Remove pet"><partial name="_WorkspaceIcon" model='"close"' /> Remove pet</button>
             </form>
         </details>
     </section>

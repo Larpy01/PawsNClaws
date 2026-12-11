@@ -21,11 +21,20 @@ public sealed class DashboardMetrics(LocalDbContext db) : IDashboardMetrics
             .GroupBy(x => x.PickedUpAtUtc!.Value.AddHours(8).Date)
             .Select(g => new { Day = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => DateOnly.FromDateTime(x.Day), x => x.Count, token);
-        var sales = await db.Set<RetailSale>()
+        var todayStartUtc = endUtc.AddDays(-1);
+        var walkInArrivals = await db.Set<WalkInEntry>()
+            .Where(x => x.ArrivedAtUtc >= startUtc && x.ArrivedAtUtc < todayStartUtc)
+            .GroupBy(x => x.ArrivedAtUtc.AddHours(8).Date)
+            .Select(g => new { Day = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => DateOnly.FromDateTime(x.Day), x => x.Count, token);
+        var salesByDayAndMethod = await db.Set<RetailSale>()
             .Where(x => x.RecordedAtUtc >= startUtc && x.RecordedAtUtc < endUtc)
-            .GroupBy(x => x.PaymentMethod)
-            .Select(g => new { Method = g.Key, Total = g.Sum(x => x.Total) })
-            .ToDictionaryAsync(x => x.Method, x => x.Total, token);
+            .GroupBy(x => new { Day = x.RecordedAtUtc.AddHours(8).Date, Method = x.PaymentMethod })
+            .Select(g => new { g.Key.Day, g.Key.Method, Total = g.Sum(x => x.Total) })
+            .ToListAsync(token);
+        var sales = salesByDayAndMethod.GroupBy(x => x.Method).ToDictionary(g => g.Key, g => g.Sum(x => x.Total));
+        var dailyGrossSales = salesByDayAndMethod.GroupBy(x => DateOnly.FromDateTime(x.Day))
+            .ToDictionary(g => g.Key, g => g.Sum(x => x.Total));
         var walkIns = await db.Set<WalkInEntry>()
             .CountAsync(x => x.ArrivedAtUtc >= endUtc.AddDays(-1) && x.ArrivedAtUtc <= nowUtc &&
                 x.IsOpen && x.Status == WalkInStatus.Waiting, token);
@@ -42,6 +51,10 @@ public sealed class DashboardMetrics(LocalDbContext db) : IDashboardMetrics
         return new(days, sales.GetValueOrDefault(RetailPaymentMethod.Cash), sales.GetValueOrDefault(RetailPaymentMethod.Online),
             appointments.GetValueOrDefault(today), pickups.GetValueOrDefault(today), walkIns)
         {
+            ForecastHistory = days.Where(day => day.Date < today)
+                .Select(day => new DashboardForecastDay(day.Date, day.PrimaryCount, day.SecondaryCount,
+                    walkInArrivals.GetValueOrDefault(day.Date), dailyGrossSales.GetValueOrDefault(day.Date)))
+                .ToArray(),
             PreviousWalkIns = previousWalkIns,
             PreviousGrossSales = previousGrossSales
         };
