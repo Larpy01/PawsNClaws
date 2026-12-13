@@ -7,6 +7,7 @@ using PawsNClaws.Application.Features.Inventory;
 using PawsNClaws.Application.Features.Products;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Domain.Enums;
+using PawsNClaws.Infastructure.Features.Products;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Infastructure.Persistence.Local;
 
@@ -38,7 +39,19 @@ public sealed partial class InventoryService(
             product.TracksExpiry = settings.TracksExpiry;
             product.IsVisibleOnline = settings.Online;
             product.Category = Optional(settings.Category, 80);
-            product.Barcode = Optional(settings.Barcode, 64);
+            var barcode = Optional(settings.Barcode, 64);
+            if (!string.Equals(product.Barcode?.Trim(), barcode, StringComparison.OrdinalIgnoreCase))
+            {
+                if (barcode is not null)
+                {
+                    var saved = await db.Products.AsNoTracking()
+                        .Where(x => x.Id != product.Id && x.Barcode != null)
+                        .Select(x => x.Barcode).ToListAsync(ct);
+                    Require(!saved.Any(other => string.Equals(other?.Trim(), barcode, StringComparison.OrdinalIgnoreCase)),
+                        "The barcode already belongs to another product.");
+                }
+                product.Barcode = barcode;
+            }
             product.Description = Optional(settings.Description, 500);
             product.UnitCost = Money(settings.UnitCost);
             var stock = await StockAsync(product.Id, ct);
@@ -74,10 +87,16 @@ public sealed partial class InventoryService(
             Require(product.IsActive, "The product is missing or inactive.");
             Require(delivered > 0 && delivered == accepted + rejected,
                 "Delivered quantity must equal accepted plus rejected quantity.");
-            var supplier = Required(command.Supplier, 150, "Supplier is required.");
+            var supplier = CatalogText.NormalizeName(Required(command.Supplier, 150, "Supplier is required."));
             var normalizedName = supplier.ToUpperInvariant();
-            var supplierEntry = await db.Set<InventorySupplier>()
-                .SingleOrDefaultAsync(x => x.NormalizedName == normalizedName, ct);
+            var suppliers = db.Set<InventorySupplier>();
+            var supplierEntry = await suppliers.SingleOrDefaultAsync(x => x.NormalizedName == normalizedName, ct);
+            if (supplierEntry is null)
+            {
+                var existingSuppliers = await suppliers.AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct);
+                supplierEntry = existingSuppliers.FirstOrDefault(x =>
+                    string.Equals(supplier, CatalogText.NormalizeName(x.Name), StringComparison.OrdinalIgnoreCase));
+            }
             if (supplierEntry is null)
             {
                 supplierEntry = new InventorySupplier { Name = supplier, NormalizedName = normalizedName };

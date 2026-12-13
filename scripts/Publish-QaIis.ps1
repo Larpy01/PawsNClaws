@@ -35,7 +35,6 @@ if ($release -ieq $site -or $release.StartsWith("$site\", [StringComparison]::Or
 foreach ($setting in @{
     DOTNET_ENVIRONMENT = 'QA'
     ASPNETCORE_ENVIRONMENT = 'QA'
-    TextBee__Enabled = 'false'
     Grooming__HomeService__DepositPercent = '50'
 }.GetEnumerator()) {
     $node = $environment.SelectSingleNode("environmentVariable[@name='$($setting.Key)']")

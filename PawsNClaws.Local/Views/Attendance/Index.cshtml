@@ -11,11 +11,12 @@
 }
 @if (TempData["AttendanceSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
 @if (TempData["AttendanceError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
-<form asp-action="Index" method="get" class="workspace-page-actions mb-3">
+<form asp-action="Index" method="get" class="workspace-page-actions mb-3" data-auto-filter>
     <label class="form-label mb-0" for="attendance-date">Attendance date</label>
-    <input type="date" class="form-control w-auto" id="attendance-date" name="date" value="@date"
+    <input type="date" class="form-control w-auto" id="attendance-date" name="date" data-filter-input value="@date"
            min="2025-01-01" max="@PhilippineDateTime.Today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)" required />
-    <button class="btn btn-primary action-with-icon"><partial name="_WorkspaceIcon" model='"calendar"' /> View attendance</button>
+    <button type="submit" class="btn btn-outline-primary" data-filter-submit>Apply date</button>
+    <span class="form-text" id="attendance-date-hint" data-filter-hint hidden>Changing the date refreshes attendance.</span>
 </form>
 <div class="table-responsive" tabindex="0" role="region" aria-label="Attendance">
     <table class="table align-middle">
@@ -66,4 +67,8 @@
             </form>
         </dialog>
     }
+}
+
+@section Scripts {
+    <script src="~/js/auto-filter.js" asp-append-version="true" defer></script>
 }

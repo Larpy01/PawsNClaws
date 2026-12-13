@@ -54,6 +54,13 @@ public sealed class GroomingCatalogTests(LocalAppFactory app) : IClassFixture<Lo
         using var created = await SaveAsync(client, newPath, input);
         Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
 
+        input["Name"] = "  test   GROOMING service  ";
+        using var duplicate = await SaveAsync(client, newPath, input);
+        Assert.Equal(HttpStatusCode.OK, duplicate.StatusCode);
+        Assert.Contains("A service with this name and pet eligibility already exists.",
+            await duplicate.Content.ReadAsStringAsync(token));
+        input["Name"] = "Test grooming service";
+
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
         var service = await db.GroomingServices.AsNoTracking().SingleAsync(token);

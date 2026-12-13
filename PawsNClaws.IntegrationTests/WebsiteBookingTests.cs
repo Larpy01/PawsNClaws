@@ -300,6 +300,17 @@ public sealed class WebsiteBookingTests
         var page = await duplicate.Content.ReadAsStringAsync(token);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(page,
             "This email cannot be used to create an account\\. If you already registered, sign in\\."));
+
+        fields["Email"] = "different-registration@example.test";
+        fields["FirstName"] = "qa Middle";
+        fields["LastName"] = "customer";
+        using var sameName = await PostAsync(browser, "/Account/Register", new(fields));
+        Assert.Equal(HttpStatusCode.OK, sameName.StatusCode);
+        Assert.Contains("Unable to register with these details.", await sameName.Content.ReadAsStringAsync(token));
+        await using var scope = website.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        Assert.Equal(1, await db.Customers.CountAsync(token));
+        Assert.Equal(1, await db.Users.CountAsync(token));
     }
 
     [Fact]
@@ -717,7 +728,7 @@ public sealed class WebsiteBookingTests
         password ??= TestEmployee.GeneratePassword();
         using var registered = await PostAsync(browser, "/Account/Register", new()
         {
-            ["FirstName"] = "QA_MARK", ["LastName"] = "Customer", ["Email"] = email, ["Password"] = password,
+            ["FirstName"] = "QA_MARK", ["LastName"] = email.Split('@')[0], ["Email"] = email, ["Password"] = password,
             ["IsAdult"] = "true", ["AcceptTerms"] = "true"
         });
         Assert.Equal(HttpStatusCode.Redirect, registered.StatusCode);

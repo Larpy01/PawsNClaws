@@ -88,3 +88,4 @@ public interface ICustomerRecords
 }
 
 public sealed class ProfileConflictException : Exception { }
+public sealed class DuplicateProfileException : Exception { }

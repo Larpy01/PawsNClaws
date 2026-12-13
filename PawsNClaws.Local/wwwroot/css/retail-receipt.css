@@ -16,13 +16,13 @@ body { margin: 1rem auto; max-width: 31rem; padding: 0 1rem; }
 .receipt small { display: block; }
 .receipt dl { margin: 0; }
 .receipt dl div { display: grid; grid-template-columns: 1fr auto; gap: .5em; margin-block: .25em; }
-.receipt dd { text-align: right; margin: 0; }
+.receipt dd { text-align: right; margin: 0; overflow-wrap: anywhere; }
 .receipt-total { font-weight: 750; border-block: 1px solid; padding-block: .3em; }
 @media print {
    @page { margin: 3mm; }
    :root { color: #000; font: 9pt/1.32 system-ui, sans-serif; }
    body { max-width: 74mm; margin: 0 auto; padding: 0; }
    .receipt { border: 0; padding: 0; }
-   .receipt-actions { display: none; }
+   .receipt-actions, .receipt-confirmation { display: none; }
    .receipt tr, .receipt dl { break-inside: avoid; }
 }

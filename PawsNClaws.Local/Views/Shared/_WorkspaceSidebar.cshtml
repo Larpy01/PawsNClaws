@@ -131,9 +131,6 @@
         <button class="shell-search" type="button" data-open-dialog="shell-command" aria-label="Search workspace" aria-keyshortcuts="Control+J Meta+J">
             <partial name="_WorkspaceIcon" model='"search"' /><span>Search</span>
         </button>
-        <button class="shell-search shell-help" type="button" data-open-dialog="shell-help" aria-haspopup="dialog" aria-label="Help and keyboard shortcuts">
-            <partial name="_WorkspaceIcon" model='"help"' /><span>Help</span>
-        </button>
     </div>
     <div class="shell-header-side">
         <span class="shell-sync-status" role="status"
@@ -153,38 +150,3 @@
     <ul class="shell-dialog-list" data-record-results aria-label="Matching records" hidden></ul><p data-command-empty role="status" class="mb-0"></p>
 </dialog>
 <div class="shell-rail-tooltip" data-rail-tooltip hidden aria-hidden="true"></div>
-<dialog class="shell-dialog" id="shell-help" aria-labelledby="shell-help-title">
-    <div class="shell-dialog-heading">
-        <h2 id="shell-help-title">Help and keyboard shortcuts</h2>
-        <button type="button" class="shell-button" data-close-dialog aria-label="Close help"><partial name="_WorkspaceIcon" model='"close"' /></button>
-    </div>
-    <h3 class="h6">Where to start</h3>
-    @if (technical)
-    {
-        <p>Use System health to review services, Security &amp; audit to review events, and Backup &amp; recovery for recovery copies.</p>
-    }
-    else if (management)
-    {
-        <p>Start with Shop overview. Use Attendance before preparing a payroll cutoff, and use Operations reports to review a period.</p>
-    }
-    else if (User.IsInRole(LocalRoles.Cashier))
-    {
-        <p>Start with Cash drawer, then use Retail checkout for shop sales or Pickup orders for website orders.</p>
-    }
-    else if (User.IsInRole(LocalRoles.Groomer))
-    {
-        <p>Open My grooming tasks to see your assigned work. Record supplies through Inventory when needed.</p>
-    }
-    else
-    {
-        <p>Open Inventory to check stock, record a delivery, or review movements in the ledger.</p>
-    }
-    <h3 class="h6">Keyboard shortcuts</h3>
-    <dl class="mb-0">
-        <dt><kbd>Tab</kbd> or <kbd>Shift</kbd> + <kbd>Tab</kbd></dt><dd>Move between controls. Focusing a KPI or sidebar icon shows its summary or label.</dd>
-        <dt><kbd>Enter</kbd> or <kbd>Space</kbd></dt><dd>Activate a focused button, disclosure, or KPI. Press Enter on a form’s submit button to submit it.</dd>
-        <dt><kbd>Esc</kbd></dt><dd>Dismiss the active dialog or navigation drawer and return to its opener.</dd>
-        <dt><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>B</kbd></dt><dd>Toggle the sidebar.</dd>
-        <dt><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>J</kbd></dt><dd>Open workspace search. Use the arrow keys to move through results.</dd>
-    </dl>
-</dialog>

@@ -106,8 +106,8 @@ public sealed class GroomingAppointmentTests(LocalAppFactory app) : IClassFixtur
         Assert.Equal(firstGroomer.Id, saved.GroomerId);
         Assert.Equal(startLocal.AddHours(-8), saved.StartsAtUtc);
         Assert.Equal(saved.StartsAtUtc.AddMinutes(30), saved.EndsAtUtc);
-        Assert.True(await db.Set<SmsNotification>().AnyAsync(x => x.Kind == SmsNotificationKind.AppointmentConfirmed &&
-            x.SourceId == saved.Id && x.Status == SmsNotificationStatus.Pending, token));
+        Assert.False(await db.Set<SmsNotification>().AnyAsync(x => x.Kind == SmsNotificationKind.AppointmentConfirmed &&
+            x.SourceId == saved.Id, token));
 
         using var petCollision = await BookAsync(managerBrowser, $"{boardPath}/New/{duplicatePetEstimate}", secondGroomer.Id, startLocal.AddMinutes(15));
         Assert.Equal(HttpStatusCode.OK, petCollision.StatusCode);

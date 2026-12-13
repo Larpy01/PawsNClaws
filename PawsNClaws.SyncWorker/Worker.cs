@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using PawsNClaws.Domain.Entities;
+using PawsNClaws.Infastructure.Features.Customers;
 using PawsNClaws.Infastructure.Persistence.Cloud;
 using PawsNClaws.Infastructure.Persistence.Local;
 
@@ -71,8 +72,10 @@ public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) 
         var ids = pending.Select(customer => customer.Id).ToArray();
         var emails = pending.Select(customer => customer.Email.ToUpperInvariant()).Distinct().ToArray();
         var phones = pending.Where(customer => customer.ShopPhone != null).Select(customer => customer.ShopPhone!).Distinct().ToArray();
-        await using var transaction = local.Database.IsRelational()
-            ? await local.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, token) : null;
+        await using var transaction = await CustomerDuplicateProtection.BeginCustomerWriteAsync(local, token);
+        var savedNames = await local.Set<CustomerRecord>().AsNoTracking()
+            .Select(record => new CustomerName(record.FirstName, record.LastName)).ToListAsync(token);
+        var nameKeys = savedNames.Select(name => CustomerDuplicateProtection.NameKey(name.FirstName, name.LastName)).ToHashSet();
         var records = await local.Set<CustomerRecord>().Where(record => ids.Contains(record.Id) ||
                 (record.Email != null && emails.Contains(record.Email.ToUpper())) ||
                 (record.Phone != null && phones.Contains(record.Phone)))
@@ -84,7 +87,8 @@ public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) 
             var conflict = records.Any(record => record.Id != customer.Id &&
                 (string.Equals(record.Email, customer.Email, StringComparison.OrdinalIgnoreCase) ||
                  (customer.ShopPhone != null && record.Phone == customer.ShopPhone)));
-            if (conflict)
+            // A shared name does not prove that the website profile belongs to an existing shop customer.
+            if (conflict || match is null && !nameKeys.Add(CustomerDuplicateProtection.NameKey(customer.FirstName, customer.LastName)))
             {
                 conflicts++;
             }
@@ -110,7 +114,7 @@ public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) 
         if (transaction is not null) await transaction.CommitAsync(token);
         await cloud.SaveChangesAsync(token);
         if (conflicts > 0)
-            logger.LogInformation("Skipped {Count} website profiles with matching shop contact details. Existing shop records were preserved.", conflicts);
+            logger.LogInformation("Skipped {Count} website profiles with matching shop name or contact details. Existing shop records were preserved.", conflicts);
     }
 
     private async Task ReceiveBookingsAsync(CancellationToken token)
@@ -195,14 +199,24 @@ public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) 
         var ids = changed.Select(item => item.Id).ToArray();
         var records = await cloud.WebsiteGroomingRequests.Where(item => ids.Contains(item.Id))
             .ToDictionaryAsync(item => item.Id, token);
+        var pushEnabled = scope.ServiceProvider.GetService<OneSignalOptions>()?.Enabled == true;
+        var subscribedCustomers = new HashSet<Guid>();
+        if (pushEnabled)
+        {
+            var customerIds = records.Values.Select(request => request.CustomerId).Distinct().ToArray();
+            subscribedCustomers = (await cloud.Customers
+                .Where(customer => customerIds.Contains(customer.Id) && customer.BookingPushEnabledAtUtc != null &&
+                    customer.DataDeletionRequestedAtUtc == null)
+                .Select(customer => customer.Id).ToListAsync(token)).ToHashSet();
+        }
+
+        var now = DateTime.UtcNow;
         foreach (var item in changed)
         {
-            if (!records.TryGetValue(item.Id, out var request)) continue;
-            request.AppointmentStartsAtUtc = item.AppointmentStartsAtUtc;
-            request.AppointmentCancelled = item.AppointmentCancelled;
-            request.RequestCancelled = item.RequestCancelled;
-            request.CancellationReason = item.CancellationReason;
-            item.PublishedRevision = item.DecisionRevision;
+            if (!records.TryGetValue(item.Id, out var request) || item.DecisionRevision is not { } revision) continue;
+            BookingPushOutbox.ApplyDecision(cloud, request, item, revision, now,
+                subscribedCustomers.Contains(request.CustomerId));
+            item.PublishedRevision = revision;
         }
         await cloud.SaveChangesAsync(token);
         await local.SaveChangesAsync(token);

@@ -57,9 +57,14 @@ public sealed class RetailOnlinePaymentTests(LocalAppFactory app) : IClassFixtur
         using var paid = await PayAsync(saleId, "  000123-abc  ");
         Assert.Equal(HttpStatusCode.Redirect, paid.StatusCode);
         var salePath = $"{checkout}/{saleId}";
-        Assert.Equal(salePath, paid.Headers.Location?.OriginalString);
+        var receiptPath = salePath + "/Receipt";
+        Assert.Equal(receiptPath, paid.Headers.Location?.OriginalString);
+        var receipt = await cashierClient.GetStringAsync(receiptPath, token);
+        Assert.Contains("Online payment reference number", receipt);
+        Assert.Contains(paymentReference, receipt);
+        Assert.DoesNotContain("<dt>Change</dt>", receipt);
         using var replay = await PayAsync(saleId, paymentReference);
-        Assert.Equal(salePath, replay.Headers.Location?.OriginalString);
+        Assert.Equal(receiptPath, replay.Headers.Location?.OriginalString);
         using var sameIdDifferentMethod = await PayAsync(saleId, "", method: "Cash");
         Assert.Contains("already belongs to another sale", await sameIdDifferentMethod.Content.ReadAsStringAsync(token));
         using var duplicate = await PayAsync(Guid.NewGuid(), paymentReference);

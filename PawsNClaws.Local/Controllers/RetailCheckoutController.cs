@@ -35,7 +35,7 @@ public sealed class RetailCheckoutController(IRetailCheckout checkout) : Control
                 await checkout.CheckoutAsync(User, operationId, selected, tendered.Value, expectedTotal,
                     paymentMethod, onlinePaymentReference, token);
                 TempData["CompletedRetailSale"] = operationId.ToString("N");
-                return RedirectToAction(nameof(Details), new { id = operationId });
+                return RedirectToAction(nameof(Receipt), new { id = operationId });
             }
             catch (InventoryRuleException ex)
             {

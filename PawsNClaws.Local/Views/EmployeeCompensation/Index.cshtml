@@ -12,11 +12,12 @@
 @if (TempData["CompensationSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
 @if (TempData["CompensationError"] is string error) { <p class="alert alert-danger" role="alert">@error</p> }
 <p>Set the approved pay grade, monthly basic salary, and applicable statutory contributions for each employee. A record applies from its effective month until the next saved record takes effect.</p>
-<form asp-action="Index" method="get" class="workspace-page-actions mb-3">
+<form asp-action="Index" method="get" class="workspace-page-actions mb-3" data-auto-filter>
     <label class="form-label mb-0" for="compensation-month">Effective month</label>
-    <input type="month" class="form-control w-auto" id="compensation-month" name="month" value="@month"
+    <input type="month" class="form-control w-auto" id="compensation-month" name="month" data-filter-input value="@month"
            min="2025-01" max="@PhilippineDateTime.Today.ToString("yyyy-MM", CultureInfo.InvariantCulture)" required />
-    <button class="btn btn-primary action-with-icon"><partial name="_WorkspaceIcon" model='"calendar"' /> View compensation</button>
+    <button type="submit" class="btn btn-outline-primary" data-filter-submit>Apply month</button>
+    <span class="form-text" id="compensation-month-hint" data-filter-hint hidden>Changing the month refreshes compensation.</span>
 </form>
 <div class="table-responsive" tabindex="0" role="region" aria-label="Employee compensation">
     <table class="table align-middle">
@@ -79,4 +80,8 @@
             <div class="workspace-page-actions"><button type="button" class="btn btn-outline-danger" data-close-dialog>Cancel</button><button type="submit" class="btn btn-primary">Save compensation</button></div>
         </form>
     </dialog>
+}
+
+@section Scripts {
+    <script src="~/js/auto-filter.js" asp-append-version="true" defer></script>
 }

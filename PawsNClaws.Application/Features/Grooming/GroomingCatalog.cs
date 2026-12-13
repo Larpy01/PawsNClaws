@@ -39,7 +39,7 @@ public sealed class GroomingServiceForm : IValidatableObject
 
 public sealed record GroomingCatalogEntry(Guid Id, GroomingServiceForm Service);
 
-public enum CatalogSaveResult { Saved, NotFound, Conflict }
+public enum CatalogSaveResult { Saved, NotFound, Conflict, Duplicate }
 
 public interface IGroomingCatalog
 {

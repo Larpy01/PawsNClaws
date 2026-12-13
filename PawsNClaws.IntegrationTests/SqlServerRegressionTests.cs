@@ -48,6 +48,35 @@ public sealed class SqlServerRegressionTests : IAsyncLifetime
     }
 
     [SqlServerFact]
+    public async Task Concurrent_customer_creation_rejects_the_same_given_name_and_surname()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var seeded = CreateContext();
+        await seeded.Database.MigrateAsync(token);
+
+        async Task<bool> TryCreateAsync(string firstName)
+        {
+            await using var db = CreateContext();
+            var profiles = new PawsNClaws.Infastructure.Features.Customers.CustomerRecords(db);
+            try
+            {
+                await profiles.SaveCustomerAsync(null, new PawsNClaws.Application.Features.Customers.CustomerForm
+                {
+                    FirstName = firstName, LastName = "Masudog", RecordConsent = true
+                }, Guid.NewGuid(), token);
+                return true;
+            }
+            catch (PawsNClaws.Application.Features.Customers.DuplicateProfileException)
+            {
+                return false;
+            }
+        }
+
+        var results = await Task.WhenAll(TryCreateAsync("Ralph"), TryCreateAsync(" ralph Viktor "));
+        Assert.Single(results, saved => saved);
+        Assert.Equal(1, await seeded.Set<CustomerRecord>().CountAsync(token));
+    }
+    [SqlServerFact]
     public async Task Sql_server_enforces_both_product_unique_indexes()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

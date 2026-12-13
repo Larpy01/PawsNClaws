@@ -5,6 +5,8 @@
     Layout = null;
     var reference = RetailSaleReference.Format(Model.Id);
     var isOnline = Model.PaymentMethod == RetailPaymentMethod.Online;
+    var completed = TempData.Peek("CompletedRetailSale") is string completedId && completedId == Model.Id.ToString("N");
+    if (completed) TempData.Remove("CompletedRetailSale");
 }
 <!DOCTYPE html>
 <html lang="en">
@@ -17,9 +19,18 @@
 </head>
 <body>
     <nav class="receipt-actions" aria-label="Receipt actions">
-        <a asp-action="Details" asp-route-id="@Model.Id">Back to sale</a>
+        <a id="receipt-back" asp-action="Sales">Back</a>
+        <a asp-action="Details" asp-route-id="@Model.Id">Sale details</a>
+        @if (completed && !Model.VoidedAtUtc.HasValue)
+        {
+            <a asp-action="Index">New retail sale</a>
+        }
         <button id="print-receipt" type="button" hidden>Print receipt</button>
     </nav>
+    @if (completed && !Model.VoidedAtUtc.HasValue)
+    {
+        <p class="receipt-confirmation" role="status">Sale recorded</p>
+    }
     <main class="receipt">
         <header>
             <h1>Paws N’ Claws</h1>
@@ -59,6 +70,10 @@
             }
             <div class="receipt-total"><dt>Total</dt><dd>@PhilippineMoney.Format(Model.Total)</dd></div>
             <div><dt>Payment method</dt><dd>@(isOnline ? "GCash / Online" : "Cash")</dd></div>
+            @if (isOnline && !string.IsNullOrWhiteSpace(Model.OnlinePaymentReference))
+            {
+                <div><dt>Online payment reference number</dt><dd>@Model.OnlinePaymentReference</dd></div>
+            }
             <div><dt>Amount received</dt><dd>@PhilippineMoney.Format(Model.Tendered)</dd></div>
             @if (!isOnline)
             {

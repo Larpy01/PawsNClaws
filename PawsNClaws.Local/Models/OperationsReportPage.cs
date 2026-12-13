@@ -9,9 +9,14 @@ public enum OperationsReportType { SalesAndDrawer, RetailPayments, ShopActivity 
 
 public sealed record OperationsReportForm(DateOnly From, DateOnly To, OperationsReportType? ReportType, OperationsReportPage? Result);
 
-public sealed record OperationsReportChart(string Title, IReadOnlyList<(string Label, decimal Value)> Bars, bool Currency = false);
+public sealed record OperationsReportChart(string Title, IReadOnlyList<(string Label, decimal Value)> Bars, bool Currency = false)
+{
+    public decimal MaximumMagnitude => Bars.Max(bar => Math.Abs(bar.Value));
+    public bool HasNegativeValues => Bars.Any(bar => bar.Value < 0);
+}
 
-public sealed record OperationsReportSection(string Title, string? Description, IEnumerable<ReportMetric> Metrics, OperationsReportChart Chart);
+public sealed record OperationsReportSection(string Title, string? Description, IEnumerable<ReportMetric> Metrics,
+    IReadOnlyList<OperationsReportChart> Charts);
 
 public sealed record OperationsReportPage(DateOnly Date, bool Monthly, DateOnly FirstDay, DateOnly LastDay,
     OperationsReport Report, OperationsReportType? ReportType = null)
@@ -23,22 +28,38 @@ public sealed record OperationsReportPage(DateOnly Date, bool Monthly, DateOnly 
             if (ReportType is null or OperationsReportType.SalesAndDrawer)
                 yield return new("Sales, payments, and drawer variances",
                     "Grooming bills and cash received are tracked separately. Deposits show the amount verified in this period. Retail refunds appear on the date they were recorded.",
-                    Money, new OperationsReportChart("Cash drawer variances",
-                        [("Shortages", Report.CashShortages), ("Overages", Report.CashOverages)], Currency: true));
+                    Money,
+                    [
+                        new("Cash drawer variances",
+                            [("Shortages", Report.CashShortages), ("Overages", Report.CashOverages)], Currency: true),
+                        new("Grooming bills and payments",
+                            [("Grooming billed", Report.GroomingBilled), ("Grooming cash received", Report.GroomingCashReceived),
+                             ("Verified home-service deposits", Report.VerifiedDeposits)], Currency: true)
+                    ]);
 
             if (ReportType is null or OperationsReportType.RetailPayments)
                 yield return new("Retail sales and refunds by payment method",
                     "Use the online totals to reconcile retail transfers. Grooming cash and verified deposits are in Sales, payments, and drawer variances.",
-                    RetailPayments, new OperationsReportChart("Cash and online payment activity",
-                        [("Cash sales", Report.CashRetail.Sales), ("Cash refunds", Report.CashRetail.Refunds),
-                         ("Online sales", Report.OnlineRetail.Sales), ("Online refunds", Report.OnlineRetail.Refunds)], Currency: true));
+                    RetailPayments,
+                    [
+                        new("Cash and online payment activity",
+                            [("Cash sales", Report.CashRetail.Sales), ("Cash refunds", Report.CashRetail.Refunds),
+                             ("Online sales", Report.OnlineRetail.Sales), ("Online refunds", Report.OnlineRetail.Refunds)], Currency: true),
+                        new("Net retail by payment method",
+                            [("Net cash retail", Report.CashRetail.Net), ("Net online retail", Report.OnlineRetail.Net)], Currency: true)
+                    ]);
 
             if (ReportType is null or OperationsReportType.ShopActivity)
                 yield return new("Shop activity", null, Activity,
-                    new OperationsReportChart("Recorded shop activity",
-                        [("Retail sales", Report.RetailSales), ("Retail refunds", Report.RetailRefunds),
-                         ("Grooming check-ins", Report.GroomingCheckIns), ("Pet pickups", Report.GroomingPickups),
-                         ("Walk-ins added", Report.WalkIns)]));
+                    [
+                        new("Recorded shop activity",
+                            [("Retail sales", Report.RetailSales), ("Retail refunds", Report.RetailRefunds),
+                             ("Grooming check-ins", Report.GroomingCheckIns), ("Pet pickups", Report.GroomingPickups),
+                             ("Walk-ins added", Report.WalkIns)]),
+                        new("Appointments and walk-ins",
+                            [("In-shop appointments scheduled", Report.Appointments), ("Cancelled in-shop appointments", Report.CancelledAppointments),
+                             ("Walk-ins added", Report.WalkIns), ("Walk-ins called", Report.WalkInsCalled)])
+                    ]);
         }
     }
 

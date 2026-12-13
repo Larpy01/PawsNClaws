@@ -96,7 +96,7 @@ public sealed class CashDrawerTests(LocalAppFactory app) : IClassFixture<LocalAp
             });
         using var sale = await RetailAsync(saleId);
         Assert.Equal(HttpStatusCode.Redirect, sale.StatusCode);
-        Assert.Equal($"/RetailCheckout/{saleId}", sale.Headers.Location?.OriginalString);
+        Assert.Equal($"/RetailCheckout/{saleId}/Receipt", sale.Headers.Location?.OriginalString);
         using var replayedRetail = await RetailAsync(saleId);
         Assert.Equal(sale.Headers.Location, replayedRetail.Headers.Location);
         var receipt = await cashierBrowser.GetStringAsync(sale.Headers.Location!, token);

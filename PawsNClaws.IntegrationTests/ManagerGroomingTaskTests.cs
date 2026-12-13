@@ -96,16 +96,13 @@ public sealed class ManagerGroomingTaskTests(LocalAppFactory app) : IClassFixtur
             using var completed = await ProgressAsync(finisher, index, true, index == 1 ? adminToken : managerToken);
             Assert.Equal(taskPage, completed.Headers.Location?.OriginalString);
             Assert.Contains($"Groomer instruction {index}", await managerBrowser.GetStringAsync(taskPage, token));
-            if (index < 2)
-                Assert.False(await db.Set<SmsNotification>().AnyAsync(x => x.Kind == SmsNotificationKind.ReadyForPickup &&
-                    x.SourceId == checkInId, token));
         }
 
         var employeeIds = new[] { first.Id, second.Id, third.Id };
         var checklist = await db.Set<GroomingCheckIn>().AsNoTracking().Where(x => x.VisitId == visit.Id)
             .Select(x => x.TaskChecklist).SingleAsync(token);
-        Assert.True(await db.Set<SmsNotification>().AnyAsync(x => x.Kind == SmsNotificationKind.ReadyForPickup &&
-            x.SourceId == checkInId && x.Status == SmsNotificationStatus.Pending, token));
+        Assert.False(await db.Set<SmsNotification>().AnyAsync(x => x.Kind == SmsNotificationKind.ReadyForPickup &&
+            x.SourceId == checkInId, token));
         var tasks = JsonSerializer.Deserialize<GroomingTask[]>(checklist!)!;
         Assert.Equal(employeeIds, tasks.Select(x => x.Groomer.Id));
         using var document = JsonDocument.Parse(checklist!);

@@ -38,6 +38,12 @@ public sealed class GroomingPlanningTests(LocalAppFactory app) : IClassFixture<L
         });
         Assert.Equal(HttpStatusCode.Redirect, package.StatusCode);
         var bundle = await db.Set<GroomingPackage>().AsNoTracking().SingleAsync(token);
+        using var repeatedPackage = await PostAsync(client, "Package", new()
+        {
+            ["Name"] = "basic   GROOMING", ["ServiceIds[0]"] = bath.Id.ToString(), ["IsActive"] = "true"
+        });
+        Assert.Equal(HttpStatusCode.OK, repeatedPackage.StatusCode);
+        Assert.Contains("A package with this name already exists.", await repeatedPackage.Content.ReadAsStringAsync(token));
 
         foreach (var (condition, price) in new[] { ("", "500"), ("Matted", "650") })
         {
@@ -47,6 +53,14 @@ public sealed class GroomingPlanningTests(LocalAppFactory app) : IClassFixture<L
             });
             Assert.Equal(HttpStatusCode.Redirect, rule.StatusCode);
         }
+        using var repeatedRule = await PostAsync(client, "Price", new()
+        {
+            ["TargetId"] = bundle.Id.ToString(), ["Species"] = "All", ["Condition"] = " matted ",
+            ["Amount"] = "700", ["IsActive"] = "true"
+        });
+        Assert.Equal(HttpStatusCode.OK, repeatedRule.StatusCode);
+        Assert.Contains("A price rule already exists", await repeatedRule.Content.ReadAsStringAsync(token));
+
         using var recipe = await PostAsync(client, "Recipe", new()
         {
             ["ServiceId"] = bath.Id.ToString(), ["ProductId"] = shampoo.Id.ToString(),

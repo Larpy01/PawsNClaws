@@ -33,6 +33,9 @@ public sealed class OperationsReportsTests(LocalAppFactory app) : IClassFixture<
         var chart = results.IndexOf("class=\"workspace-panel operations-bars", StringComparison.Ordinal);
         var table = results.IndexOf("aria-label=\"Retail sales and refunds by payment method\"", StringComparison.Ordinal);
         Assert.True(chart >= 0 && table > chart);
+        Assert.InRange(results.IndexOf("Net retail by payment method", StringComparison.Ordinal), chart, table);
+        Assert.DoesNotContain("Grooming bills and payments", results);
+        Assert.DoesNotContain("Appointments and walk-ins", results);
         Assert.DoesNotContain("aria-label=\"Shop activity\"", results);
         Assert.DoesNotContain("aria-label=\"Sales, payments, and drawer variances\"", results);
         Assert.Contains("Download PDF", results);
@@ -51,6 +54,20 @@ public sealed class OperationsReportsTests(LocalAppFactory app) : IClassFixture<
         Assert.Contains("Net online retail", text);
         Assert.DoesNotContain("Shop activity", text);
         Assert.DoesNotContain("Cash and online payment activity", text);
+        Assert.DoesNotContain("Net retail by payment method", text);
+
+        using var illustratedExport = await browser.GetAsync(reports + "/Export" + selection + "&includeCharts=true", token);
+        illustratedExport.EnsureSuccessStatusCode();
+        Assert.Equal("operations-2026-11-01-to-2026-11-02-with-graphs.pdf",
+            illustratedExport.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        var illustratedBytes = await illustratedExport.Content.ReadAsByteArrayAsync(token);
+        using var illustratedPdf = PdfReader.Open(new MemoryStream(illustratedBytes), PdfDocumentOpenMode.Import);
+        Assert.Equal(2, illustratedPdf.PageCount);
+        var charts = Encoding.Latin1.GetString(illustratedPdf.Pages[1].Contents.CreateSingleContent().Stream.UnfilteredValue);
+        Assert.Contains("Cash and online payment activity", charts);
+        Assert.Contains("Net retail by payment method", charts);
+        Assert.DoesNotContain("Grooming bills and payments", charts);
+        Assert.DoesNotContain("Appointments and walk-ins", charts);
 
         using var reversed = await browser.GetAsync(reports + "?reportType=RetailPayments&from=2026-11-02&to=2026-11-01", token);
         Assert.Equal(HttpStatusCode.BadRequest, reversed.StatusCode);
@@ -131,6 +148,20 @@ public sealed class OperationsReportsTests(LocalAppFactory app) : IClassFixture<
         AssertMetric(html, "Verified home-service deposits", "₱50.00");
         Assert.Contains("operations-bar-track", html);
         Assert.Contains("width: 50%", html);
+        Assert.Contains("Grooming bills and payments", html);
+        Assert.Contains("Appointments and walk-ins", html);
+        Assert.Contains("Negative values extend left of zero.", html);
+        Assert.Contains("width: 10%; margin-left: 40%", html);
+
+        const string payments = "?reportType=RetailPayments&from=2026-11-01&to=2026-11-01&includeCharts=true";
+        using var chartExport = await adminClient.GetAsync(report + "/Export" + payments, token);
+        chartExport.EnsureSuccessStatusCode();
+        var chartBytes = await chartExport.Content.ReadAsByteArrayAsync(token);
+        using var chartPdf = PdfReader.Open(new MemoryStream(chartBytes), PdfDocumentOpenMode.Import);
+        var chartPage = Encoding.Latin1.GetString(chartPdf.Pages[1].Contents.CreateSingleContent().Stream.UnfilteredValue);
+        Assert.Contains("Negative values extend left of zero.", chartPage);
+        Assert.Contains("PHP -20.00", chartPage);
+        Assert.Matches(@"\bre\b", chartPage);
         AssertMetric(html, "Cash drawer shortages", "₱10.00");
         AssertMetric(html, "Cash drawer overages", "₱5.00");
         AssertMetric(html, "Walk-ins added", "1");
@@ -162,10 +193,8 @@ public sealed class OperationsReportsTests(LocalAppFactory app) : IClassFixture<
         Assert.Contains("/Account/AccessDenied", denied.Headers.Location?.OriginalString);
         using var deniedExport = await cashierClient.GetAsync(report + "/Export" + day, token);
         Assert.Contains("/Account/AccessDenied", deniedExport.Headers.Location?.OriginalString);
-        using var queue = await managerClient.GetAsync(report + "/Sms", token);
-        Assert.Equal(HttpStatusCode.OK, queue.StatusCode);
-        using var deniedQueue = await cashierClient.GetAsync(report + "/Sms", token);
-        Assert.Contains("/Account/AccessDenied", deniedQueue.Headers.Location?.OriginalString);
+        using var removedSmsQueue = await managerClient.GetAsync(report + "/Sms", token);
+        Assert.Equal(HttpStatusCode.NotFound, removedSmsQueue.StatusCode);
     }
 
     private static void AssertMetric(string html, string label, string value) =>

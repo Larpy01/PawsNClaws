@@ -168,12 +168,18 @@
 .shell-submenu.has-current > summary { color: var(--foreground); font-weight: 700; }
 .shell-frame[data-sidebar-expanded="false"] .shell-submenu.has-current > summary { background: var(--accent); }
 .shell-disclosure-mark { position: relative; flex: none; width: 1rem; height: 1rem; margin-inline-start: auto; }
-.shell-disclosure-mark::before, .shell-disclosure-mark::after {
-  content: ""; position: absolute; inset: 50% auto auto 50%; width: .65rem;
-  border-top: 2px solid currentColor; transform: translate(-50%, -50%);
+.shell-disclosure-mark::before {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: .45rem;
+  height: .45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translate(-50%, -65%) rotate(45deg);
+  transition: transform 160ms ease-out;
 }
-.shell-disclosure-mark::after { transform: translate(-50%, -50%) rotate(90deg); }
-details[open] > summary .shell-disclosure-mark::after { display: none; }
+details[open] > summary .shell-disclosure-mark::before { transform: translate(-50%, -35%) rotate(225deg); }
 .shell-submenu summary, .shell-account summary { list-style: none; }
 .shell-submenu summary::-webkit-details-marker, .shell-account summary::-webkit-details-marker { display: none; }
 .shell-submenu .shell-submenu-links { margin: 4px 0 4px 20px; padding-inline-start: 4px; border-inline-start: 1px solid var(--border); }
@@ -231,6 +237,45 @@ details[open] > summary .shell-disclosure-mark::after { display: none; }
 .shell-button { width: 36px; height: 36px; min-width: 36px; border-radius: 8px; display: grid; place-items: center; }
 .shell-search { display: flex; align-items: center; gap: 7px; height: 36px; padding-inline: 7px; border-radius: 8px; font-size: .875rem; }
 .shell-frame > .workspace-content { grid-area: 2 / 2 / 3 / 3; }
+.shell-support-launcher,
+.shell-support-menu {
+  --support-inset-end: max(.75rem, env(safe-area-inset-right));
+  --support-inset-bottom: max(.75rem, env(safe-area-inset-bottom));
+  position: fixed;
+  inset: auto var(--support-inset-end) var(--support-inset-bottom) auto;
+}
+.shell-support-launcher {
+  z-index: 19;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  padding: 0;
+  border: var(--paws-border-width) solid var(--paws-border-strong);
+  border-radius: 50%;
+  background: var(--paws-primary);
+  color: var(--paws-on-primary);
+  box-shadow: 0 4px 16px #0003;
+}
+.shell-support-launcher .shell-icon { width: 1.5rem; height: 1.5rem; }
+.shell-support-menu {
+  inset-block-end: calc(var(--support-inset-bottom) + 3.5rem);
+  width: min(13rem, calc(100vw - var(--support-inset-end) - .75rem));
+  max-height: calc(100dvh - var(--support-inset-bottom) - 4.25rem);
+  margin: 0;
+  padding: .375rem;
+  border: var(--paws-border-width) solid var(--paws-border-strong);
+  border-radius: .75rem;
+  background: var(--paws-surface);
+  box-shadow: 0 4px 16px #0003;
+  --foreground: var(--paws-foreground);
+  --muted-foreground: var(--paws-foreground);
+  --accent: var(--paws-accent);
+}
+.shell-support-menu button { width: 100%; min-height: 44px; }
+@media screen {
+  .shell-frame > .workspace-content { padding-block-end: max(4.25rem, calc(env(safe-area-inset-bottom) + 3.75rem)); }
+}
 .shell-backdrop { display: none; }
 .shell-dialog {
   z-index: 80;
@@ -281,16 +326,13 @@ details[open] > summary .shell-disclosure-mark::after { display: none; }
   .shell-header-side { gap: 3px; }
   .shell-search span { display: none; }
 }
-@media (max-width: 767px) {
-  .shell-help span { display: none; }
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .shell-frame, .shell-sidebar, .shell-expanded { transition: none; }
+  .shell-frame, .shell-sidebar, .shell-expanded, .shell-disclosure-mark::before { transition: none; }
 }
 
 @media print {
-  .shell-sidebar, .shell-header, .shell-backdrop, .shell-dialog { display: none !important; }
+  .shell-sidebar, .shell-header, .shell-backdrop, .shell-dialog, .shell-support-launcher, .shell-support-menu { display: none !important; }
   .shell-frame, .shell-frame[data-sidebar-expanded] { display: block; }
 }
 .shell-sync-status {

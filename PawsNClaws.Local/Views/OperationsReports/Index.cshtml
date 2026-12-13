@@ -18,12 +18,16 @@
     @if (result?.ReportType is { } type)
     {
         <a asp-action="Export" asp-route-reportType="@type" asp-route-from="@from" asp-route-to="@to"
-           class="btn btn-primary">Download PDF</a>
+           asp-route-includeCharts="true" class="btn btn-primary">Download PDF with graphs</a>
+        <a asp-action="Export" asp-route-reportType="@type" asp-route-from="@from" asp-route-to="@to"
+           class="btn btn-outline-primary">Download data-only PDF</a>
     }
     else if (result is not null)
     {
         <a asp-action="Export" asp-route-date="@(result.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))"
-           asp-route-monthly="@result.Monthly" class="btn btn-primary">Download PDF</a>
+           asp-route-monthly="@result.Monthly" asp-route-includeCharts="true" class="btn btn-primary">Download PDF with graphs</a>
+        <a asp-action="Export" asp-route-date="@(result.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))"
+           asp-route-monthly="@result.Monthly" class="btn btn-outline-primary">Download data-only PDF</a>
     }
 }
 
@@ -73,8 +77,11 @@
 
     @foreach (var reportSection in result.Sections)
     {
-        <div class="mb-3">
-            <partial name="_OperationsBars" model="reportSection.Chart" />
+        <div class="row row-cols-1 row-cols-xl-2 g-3 mb-3">
+            @foreach (var chart in reportSection.Charts)
+            {
+                <div class="col"><partial name="_OperationsBars" model="chart" /></div>
+            }
         </div>
         <h2 class="h5">@reportSection.Title</h2>
         @if (reportSection.Description is not null) { <p>@reportSection.Description</p> }

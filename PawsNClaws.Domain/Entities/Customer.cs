@@ -1,4 +1,4 @@
-﻿namespace PawsNClaws.Domain.Entities;
+namespace PawsNClaws.Domain.Entities;
 
 public class Customer
 {
@@ -17,6 +17,8 @@ public class Customer
     public string? TermsVersion { get; set; }
 
     public DateTime? DataDeletionRequestedAtUtc { get; set; }
+
+    public DateTime? BookingPushEnabledAtUtc { get; set; }
 
     public string? ShopPhone { get; set; }
     public Guid? ShopProfileRevision { get; set; }

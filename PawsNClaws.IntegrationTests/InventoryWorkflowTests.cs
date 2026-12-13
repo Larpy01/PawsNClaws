@@ -157,6 +157,29 @@ public sealed class InventoryWorkflowTests : IAsyncLifetime
             new(Guid.NewGuid(), product.Id, "Supplier", null, null, null, 0.5m, 0.5m, 0, null, null), [], ct));
     }
 
+    [Fact]
+    public async Task Barcode_duplicates_are_rejected_and_supplier_name_variants_are_reused()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var first = await AddProductAsync(ct);
+        first.Barcode = "  AbC-123 ";
+        var second = new Product { Name = "Second inventory item", SKU = "TEST-ITEM-2" };
+        var supplier = new InventorySupplier { Name = "  North   Pet Supply  ", NormalizedName = "NORTH   PET SUPPLY" };
+        _db.AddRange(second, supplier);
+        await _db.SaveChangesAsync(ct);
+
+        var manager = Actor(Guid.NewGuid(), LocalRoles.Manager, Permissions.InventoryAdjust, Permissions.InventoryReceive);
+        var settings = new CatalogSettings(second.Id, "Each", true, false, false, false, null, "abc-123", null, null, 0);
+        var error = await Assert.ThrowsAsync<InventoryRuleException>(() => Service.SetCatalogAsync(manager, settings, ct));
+        Assert.Equal("The barcode already belongs to another product.", error.Message);
+        Assert.Null(await _db.Products.Where(x => x.Id == second.Id).Select(x => x.Barcode).SingleAsync(ct));
+
+        await Service.ReceiveAsync(manager, new(Guid.NewGuid(), second.Id, "north pet supply", null, null,
+            null, 1, 1, 0, null, null), [], ct);
+        Assert.Equal(supplier.Id, (await _db.Set<StockReceipt>().SingleAsync(ct)).SupplierId);
+        Assert.Single(await _db.Set<InventorySupplier>().ToListAsync(ct));
+    }
+
     private async Task<Product> AddProductAsync(CancellationToken ct, bool consumable = false)
     {
         var product = new Product { Name = "Test inventory item", SKU = "TEST-ITEM", Unit = consumable ? "mL" : "Each",

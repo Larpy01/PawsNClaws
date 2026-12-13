@@ -91,6 +91,48 @@ public sealed class CustomerRecordTests(LocalAppFactory app) : IClassFixture<Loc
         Assert.Equal(4, await db.Set<ProfileChange>().CountAsync(x => x.CustomerId == pet.CustomerId && x.EmployeeId == actor.Id, token));
     }
 
+    [Fact]
+    public async Task Customer_names_use_first_given_name_and_full_surname_and_pet_names_are_unique_per_owner()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var actor = await app.CreateEmployeeAsync(LocalRoles.Manager);
+        using var client = app.CreateBrowser();
+        using var login = await LocalAppFactory.SignInAsync(client, actor);
+        using var saved = await PostAsync(client, "/Customers/New", new()
+        {
+            ["FirstName"] = "Ralph", ["LastName"] = "De La Cruz"
+        });
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        var owner = saved.Headers.Location!.OriginalString;
+
+        using var duplicate = await PostAsync(client, "/Customers/New", new()
+        {
+            ["FirstName"] = "ralph Viktor", ["LastName"] = "de  la   cruz"
+        });
+        Assert.Equal(HttpStatusCode.OK, duplicate.StatusCode);
+        Assert.Contains("A customer with this first name and surname already exists.",
+            await duplicate.Content.ReadAsStringAsync(token));
+
+        using var distinct = await PostAsync(client, "/Customers/New", new()
+        {
+            ["FirstName"] = "Ralph", ["LastName"] = "Cruz"
+        });
+        Assert.Equal(HttpStatusCode.Redirect, distinct.StatusCode);
+        var otherOwner = distinct.Headers.Location!.OriginalString;
+        using var pet = await PostAsync(client, owner + "/Pets/New", new() { ["Name"] = "Rook", ["Species"] = "Dog" });
+        Assert.Equal(HttpStatusCode.Redirect, pet.StatusCode);
+
+        using var duplicatePet = await PostAsync(client, owner + "/Pets/New", new()
+        {
+            ["Name"] = " rOoK ", ["Species"] = "Dog"
+        });
+        Assert.Equal(HttpStatusCode.OK, duplicatePet.StatusCode);
+        Assert.Contains("This customer already has a pet with that name.", await duplicatePet.Content.ReadAsStringAsync(token));
+
+        using var otherPet = await PostAsync(client, otherOwner + "/Pets/New", new() { ["Name"] = "Rook", ["Species"] = "Dog" });
+        Assert.Equal(HttpStatusCode.Redirect, otherPet.StatusCode);
+    }
+
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string path,
         Dictionary<string, string> values, string? tokenPath = null)
     {

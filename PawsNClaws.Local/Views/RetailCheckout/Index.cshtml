@@ -118,10 +118,13 @@ else
                        data-validation-range-underflow="Cash received must cover the sale total."
                        value="@tendered?.ToString(CultureInfo.InvariantCulture)" class="form-control money-input" required />
             </label>
-            <div class="module-nav" id="retail-cash-presets" aria-label="Quick cash amounts" hidden>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-cash-amount="exact">Exact</button>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-cash-amount="500">₱500</button>
-                <button type="button" class="btn btn-sm btn-outline-primary" data-cash-amount="1000">₱1,000</button>
+            <div class="module-nav" id="retail-cash-presets" role="group" aria-label="Cash denominations" hidden>
+                <button type="button" class="btn btn-outline-primary" data-cash-amount="exact" data-validates-field="retail-tendered">Exact</button>
+                @foreach (var denomination in new[] { 1, 5, 10, 20, 50, 100, 200, 500, 1000 })
+                {
+                    var label = denomination.ToString("N0", CultureInfo.InvariantCulture);
+                    <button type="button" class="btn btn-outline-primary" data-cash-amount="@denomination" data-validates-field="retail-tendered" aria-label="Add ₱@label">+₱@label</button>
+                }
             </div>
             <p id="retail-change" class="fw-bold" role="status" hidden></p>
             <button class="btn btn-primary action-with-icon" id="retail-submit"><partial name="_WorkspaceIcon" model='"check"' /> <span data-submit-label>Complete sale</span></button>

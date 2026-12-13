@@ -41,6 +41,7 @@ public class LocalDbContext
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.Entity<LocalApplicationUser>().HasIndex(user => user.NormalizedEmail).IsUnique();
 
         builder.Entity<EmployeeAttendance>(entry =>
         {

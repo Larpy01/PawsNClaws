@@ -43,6 +43,8 @@ public sealed class RetailCheckoutTests(LocalAppFactory app) : IClassFixture<Loc
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(catalog, "Find by product name or SKU"));
         Assert.Contains("id=\"retail-cart-lines\"", catalog);
         Assert.DoesNotContain("Add another item", catalog);
+        foreach (var denomination in new[] { 1, 5, 10, 20, 50, 100, 200, 500, 1000 })
+            Assert.Contains($"data-cash-amount=\"{denomination}\"", catalog);
         using var unauthorized = await other.GetAsync(checkout, token);
         Assert.Contains("/Account/AccessDenied", unauthorized.Headers.Location?.OriginalString);
         var csrf = await LocalAppFactory.GetAntiforgeryTokenAsync(browser, checkout);
@@ -85,8 +87,8 @@ public sealed class RetailCheckoutTests(LocalAppFactory app) : IClassFixture<Loc
         using var sold = await CheckoutAsync(operationId, "400", validCart);
         Assert.Equal(HttpStatusCode.Redirect, sold.StatusCode);
         var receiptPath = sold.Headers.Location?.OriginalString;
-        Assert.Equal($"{checkout}/{operationId}", receiptPath);
-        var receipt = await browser.GetStringAsync(receiptPath!, token);
+        Assert.Equal($"{checkout}/{operationId}/Receipt", receiptPath);
+        var receipt = await browser.GetStringAsync($"{checkout}/{operationId}", token);
         Assert.Contains("aria-current=\"location\" href=\"/RetailCheckout/Sales\">Sale history</a>", receipt);
         Assert.Contains(shampoo.Name, receipt);
         Assert.Contains(brush.Name, receipt);
@@ -94,10 +96,12 @@ public sealed class RetailCheckoutTests(LocalAppFactory app) : IClassFixture<Loc
         Assert.Contains("60.00", receipt);
         Assert.Contains("Non-VAT sale", receipt);
 
-        var printPath = $"{receiptPath}/Receipt";
+        var printPath = receiptPath!;
         Assert.Contains($"href=\"{printPath}\"", receipt);
         var printable = await browser.GetStringAsync(printPath, token);
         Assert.Contains("Print receipt", printable);
+        Assert.Contains("Sale recorded", printable);
+        Assert.Contains("id=\"receipt-back\" href=\"/RetailCheckout/Sales\">Back</a>", printable);
         Assert.Contains(shampoo.Name, printable);
         Assert.Contains(brush.Name, printable);
         Assert.Contains("340.00", printable);

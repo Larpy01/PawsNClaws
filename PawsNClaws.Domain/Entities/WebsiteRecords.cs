@@ -23,6 +23,7 @@ public sealed class WebsiteGroomingRequest
     public bool AppointmentCancelled { get; set; }
     public bool RequestCancelled { get; set; }
     public string? CancellationReason { get; set; }
+    public Guid? BookingPushRevision { get; set; }
 }
 
 public sealed class WebsiteProduct

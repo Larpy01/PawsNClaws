@@ -74,6 +74,7 @@ public sealed class GroomingPlanning(LocalDbContext db) : IGroomingPlanning
 
     public async Task<PlanningResult> SavePackageAsync(Guid? id, GroomingPackageForm form, CancellationToken token)
     {
+        await using var transaction = await GroomingCatalogWrite.BeginAsync(db, "packages", token);
         var package = id.HasValue
             ? await db.Set<GroomingPackage>().Include(x => x.Services).SingleOrDefaultAsync(x => x.Id == id, token)
             : new GroomingPackage();
@@ -81,6 +82,15 @@ public sealed class GroomingPlanning(LocalDbContext db) : IGroomingPlanning
             return new(Missing: true);
         if (id.HasValue && package.Version != form.Version)
             return new(Conflict: true);
+
+        var nameKey = GroomingCatalogWrite.Key(form.Name);
+        if (!id.HasValue || nameKey != GroomingCatalogWrite.Key(package.Name))
+        {
+            var names = await db.Set<GroomingPackage>().AsNoTracking().Where(row => row.Id != package.Id)
+                .Select(row => row.Name).ToListAsync(token);
+            if (names.Any(name => GroomingCatalogWrite.Key(name) == nameKey))
+                return new(Error: "A package with this name already exists.");
+        }
 
         var ids = form.ServiceIds.Distinct().ToArray();
         var services = await db.GroomingServices.Where(x => ids.Contains(x.Id)).ToListAsync(token);
@@ -100,11 +110,14 @@ public sealed class GroomingPlanning(LocalDbContext db) : IGroomingPlanning
             package.Services.Add(new GroomingPackageService { PackageId = package.Id, ServiceId = service.Id, Service = service });
         if (!id.HasValue)
             db.Add(package);
-        return await SaveAsync(package.Id, token);
+        var result = await SaveAsync(package.Id, token);
+        if (result.Id.HasValue && transaction is not null) await transaction.CommitAsync(token);
+        return result;
     }
 
     public async Task<PlanningResult> SavePriceAsync(Guid? id, GroomingPriceForm form, CancellationToken token)
     {
+        await using var transaction = await GroomingCatalogWrite.BeginAsync(db, "price-rules", token);
         var rule = id.HasValue ? await db.Set<GroomingPriceRule>().FindAsync([id.Value], token) : new GroomingPriceRule();
         if (rule is null)
             return new(Missing: true);
@@ -121,18 +134,35 @@ public sealed class GroomingPlanning(LocalDbContext db) : IGroomingPlanning
         if (breed is not null && species is null)
             return new(Error: "Specify the species when pricing by breed.");
 
+        var size = PriceFilter(form.Size);
+        var condition = PriceFilter(form.Condition);
+        var filters = PriceKey(species, breed, size, condition);
+        if (!id.HasValue || (rule.ServiceId ?? rule.PackageId) != form.TargetId ||
+            PriceKey(rule.Species, rule.Breed, rule.Size, rule.Condition) != filters ||
+            (form.IsActive && !rule.IsActive))
+        {
+            var existing = await db.Set<GroomingPriceRule>().AsNoTracking()
+                .Where(row => row.Id != rule.Id &&
+                    (service ? row.ServiceId == form.TargetId : row.PackageId == form.TargetId))
+                .Select(row => new { row.Species, row.Breed, row.Size, row.Condition }).ToListAsync(token);
+            if (existing.Any(row => PriceKey(row.Species, row.Breed, row.Size, row.Condition) == filters))
+                return new(Error: "A price rule already exists for this selection and pet criteria. Edit the existing rule.");
+        }
+
         rule.ServiceId = service ? form.TargetId : null;
         rule.PackageId = service ? null : form.TargetId;
         rule.Species = species;
         rule.Breed = breed;
-        rule.Size = PriceFilter(form.Size);
-        rule.Condition = PriceFilter(form.Condition);
+        rule.Size = size;
+        rule.Condition = condition;
         rule.Amount = form.Amount;
         rule.IsActive = form.IsActive;
         rule.Version = Guid.NewGuid();
         if (!id.HasValue)
             db.Add(rule);
-        return await SaveAsync(rule.Id, token);
+        var result = await SaveAsync(rule.Id, token);
+        if (result.Id.HasValue && transaction is not null) await transaction.CommitAsync(token);
+        return result;
     }
 
     public async Task<PlanningResult> SaveRecipeAsync(Guid? id, GroomingRecipeForm form, CancellationToken token)
@@ -281,6 +311,11 @@ public sealed class GroomingPlanning(LocalDbContext db) : IGroomingPlanning
     }
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+    private static (string Species, string Breed, string Size, string Condition) PriceKey(
+        string? species, string? breed, string? size, string? condition) =>
+        (GroomingCatalogWrite.Key(PriceFilter(species)), GroomingCatalogWrite.Key(PriceFilter(breed)),
+            GroomingCatalogWrite.Key(PriceFilter(size)), GroomingCatalogWrite.Key(PriceFilter(condition)));
+
     private static string? PriceFilter(string? value) =>
         string.Equals(value?.Trim(), "All", StringComparison.OrdinalIgnoreCase) ? null : Clean(value);
     private static bool Matches(string? filter, string? actual) => Clean(filter) is not { } expected ||

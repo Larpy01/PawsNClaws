@@ -4,7 +4,7 @@
 <section class="panel form-panel" aria-labelledby="sign-out-heading">
     <h1 id="sign-out-heading">Sign out?</h1>
     <p>You’ll need to sign in again to see your account. Items in your cart will be cleared.</p>
-    <form asp-action="Logout" method="post">
+    <form asp-action="Logout" method="post" data-booking-push-sign-out>
         <div class="actions">
             <a class="button danger-outline" asp-controller="@(Model ? "CustomerProfile" : "Account")"
                asp-action="@(Model ? "Settings" : "Index")">Stay signed in</a>

@@ -2,7 +2,6 @@ using System.Security.Claims;
 using Microsoft.Data.SqlClient;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using PawsNClaws.Application.Features.Notifications;
 using PawsNClaws.Infastructure.Features.Administration;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Local.Models;
@@ -14,7 +13,7 @@ namespace PawsNClaws.Local.Controllers;
 [AutoValidateAntiforgeryToken]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics, EmployeeAuditLogService audit,
-    EmployeeManagementService employees, ISmsQueueStatus sms, IConfiguration configuration,
+    EmployeeManagementService employees, IConfiguration configuration,
     DatabaseRecovery recovery, ILogger<TechnicalConsoleController> logger) : Controller
 {
     [HttpGet("audit")]
@@ -118,17 +117,5 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
 
     [HttpGet("integrations")]
     public async Task<IActionResult> Integrations(CancellationToken token) =>
-        View(new TechnicalIntegrations(configuration.GetValue<bool>("TextBee:Enabled"), await sms.ListAsync(token)));
-
-    [HttpPost("integrations/retry-sms")]
-    public async Task<IActionResult> RetrySms(CancellationToken token)
-    {
-        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var actor)) return Forbid();
-        if (!configuration.GetValue<bool>("TextBee:Enabled"))
-            return BadRequest("SMS dispatch is disabled.");
-        var count = await diagnostics.RetrySmsNetworkFailuresAsync(actor, token);
-        TempData["TechnicalSuccess"] = count == 0 ? "No network failures are waiting for a retry." :
-            $"Queued {count} SMS notification(s) for the next dispatch cycle.";
-        return RedirectToAction(nameof(Integrations));
-    }
+        View(await diagnostics.ReadWebsiteSyncStatusAsync(token));
 }

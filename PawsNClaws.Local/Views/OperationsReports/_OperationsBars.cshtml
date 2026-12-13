@@ -1,9 +1,10 @@
 @using System.Globalization
 @model OperationsReportChart
 @{
-    var max = Model.Bars.Max(bar => Math.Abs(bar.Value));
+    var max = Model.MaximumMagnitude;
+    var signed = Model.HasNegativeValues;
 }
-<section class="workspace-panel operations-bars">
+<section class="workspace-panel operations-bars h-100">
     <h2>@Model.Title</h2>
     @if (max == 0)
     {
@@ -11,14 +12,29 @@
     }
     else
     {
+        @if (signed)
+        {
+            <p class="workspace-chart-empty">Negative values extend left of zero.</p>
+        }
         <dl>
         @foreach (var bar in Model.Bars)
         {
-            var width = (Math.Abs(bar.Value) / max * 100).ToString("0.###", CultureInfo.InvariantCulture);
+            var width = Math.Abs(bar.Value) / max * (signed ? 50 : 100);
             <div>
                 <dt>@bar.Label</dt>
                 <dd>@(Model.Currency ? PhilippineMoney.Format(bar.Value) : bar.Value.ToString("N0", CultureInfo.CurrentCulture))</dd>
-                <span class="operations-bar-track" aria-hidden="true"><span style="width: @(width)%"></span></span>
+                <span class="operations-bar-track position-relative" aria-hidden="true">
+                    @if (signed)
+                    {
+                        var offset = bar.Value < 0 ? 50 - width : 50;
+                        <span style="width: @(width.ToString("0.###", CultureInfo.InvariantCulture))%; margin-left: @(offset.ToString("0.###", CultureInfo.InvariantCulture))%"></span>
+                        <i class="position-absolute top-0 bottom-0 start-50 border-start"></i>
+                    }
+                    else
+                    {
+                        <span style="width: @(width.ToString("0.###", CultureInfo.InvariantCulture))%"></span>
+                    }
+                </span>
             </div>
         }
         </dl>

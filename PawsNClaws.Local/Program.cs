@@ -14,8 +14,6 @@ using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Infastructure.Persistence.Local;
 using PawsNClaws.Local;
 using PawsNClaws.Local.Controllers;
-using PawsNClaws.Local.Notifications;
-using PawsNClaws.Infastructure.Features.Notifications;
 using PawsNClaws.Infastructure.Identity;
 
 var isTechnicalCommand = args.FirstOrDefault() == TechnicalAccountCommands.ResetPassword;
@@ -192,12 +190,6 @@ builder.Services.AddScoped<PawsNClaws.Infastructure.Features.Reports.DashboardMe
 builder.Services.AddSingleton<PawsNClaws.Application.Features.Reports.IDashboardMetrics,
     PawsNClaws.Local.Models.CachedDashboardMetrics>();
 builder.Services.AddScoped<IRetailCheckout>(services => services.GetRequiredService<InventoryService>());
-builder.Services.AddScoped<SmsDispatcher>();
-builder.Services.AddScoped<PawsNClaws.Application.Features.Notifications.ISmsQueueStatus, SmsQueueStatus>();
-builder.Services.AddHttpClient<TextBeeClient>(client => client.Timeout = TimeSpan.FromSeconds(20))
-    .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false })
-    .RemoveAllLoggers();
-builder.Services.AddHostedService<SmsDeliveryWorker>();
 builder.Services.AddScoped<PawsNClaws.Application.Features.Grooming.IGroomingCatalog,
     PawsNClaws.Infastructure.Features.Grooming.GroomingCatalog>();
 builder.Services.AddScoped<PawsNClaws.Application.Features.Grooming.IGroomingPlanning,

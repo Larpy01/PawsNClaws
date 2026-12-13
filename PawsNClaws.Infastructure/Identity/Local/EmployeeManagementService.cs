@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using PawsNClaws.Application.Features.Employees.DTOs;
 using PawsNClaws.Application.Features.Employees.Interfaces;
@@ -127,8 +128,15 @@ public sealed class EmployeeManagementService
             IsActive = true
         };
 
-        var created = await _users.CreateAsync(
-            user, request.Password);
+        IdentityResult created;
+        try
+        {
+            created = await _users.CreateAsync(user, request.Password);
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqlException { Number: 2601 or 2627 })
+        {
+            return (false, ["An employee with this email already exists."]);
+        }
 
         if (!created.Succeeded)
         {

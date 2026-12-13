@@ -6,7 +6,6 @@ using PawsNClaws.Application.Features.Grooming;
 using PawsNClaws.Application.Features.Inventory;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Infastructure.Features.Inventory;
-using PawsNClaws.Infastructure.Features.Notifications;
 using PawsNClaws.Infastructure.Persistence.Local;
 
 namespace PawsNClaws.Infastructure.Features.Grooming;
@@ -167,8 +166,6 @@ public sealed class GroomingVisits(LocalDbContext db) : IGroomingVisits
             : task with { Started = DateTime.UtcNow, StartedByEmployeeId = employee };
         db.Attach(new GroomingCheckIn { Id = row.Id }).Property(x => x.TaskChecklist).CurrentValue = JsonSerializer.Serialize(tasks);
         visit.RevisionToken = Guid.NewGuid();
-        if (complete && tasks.All(x => x.Completed.HasValue))
-            SmsOutbox.Enqueue(db, SmsNotificationKind.ReadyForPickup, row.Id);
         try { await db.SaveChangesAsync(token); return true; }
         catch (DbUpdateConcurrencyException) { return false; }
     }

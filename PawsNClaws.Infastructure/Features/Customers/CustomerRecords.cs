@@ -69,6 +69,7 @@ public sealed class CustomerRecords(LocalDbContext db) : ICustomerRecords
 
     public async Task<Guid?> SaveCustomerAsync(Guid? id, CustomerForm form, Guid actor, CancellationToken token)
     {
+        await using var transaction = await CustomerDuplicateProtection.BeginCustomerWriteAsync(db, token);
         var record = id.HasValue
             ? await db.Set<CustomerRecord>().SingleOrDefaultAsync(x => x.Id == id, token)
             : new CustomerRecord { Id = Guid.NewGuid() };
@@ -76,6 +77,12 @@ public sealed class CustomerRecords(LocalDbContext db) : ICustomerRecords
             return null;
         if (id.HasValue && record.Version != form.Version)
             throw new ProfileConflictException();
+        var key = CustomerDuplicateProtection.NameKey(form.FirstName, form.LastName);
+        if ((!id.HasValue || CustomerDuplicateProtection.NameKey(record.FirstName, record.LastName) != key)
+            && await CustomerDuplicateProtection.NameExistsAsync(db.Set<CustomerRecord>().AsNoTracking()
+                .Where(owner => owner.Id != record.Id).Select(owner => new CustomerName(owner.FirstName, owner.LastName)),
+                key, token))
+            throw new DuplicateProfileException();
         if (!id.HasValue)
             db.Add(record);
         record.FirstName = form.FirstName.Trim();
@@ -93,11 +100,13 @@ public sealed class CustomerRecords(LocalDbContext db) : ICustomerRecords
             Action = id.HasValue ? "CustomerUpdated" : "CustomerCreated"
         });
         await SaveAsync(token);
+        if (transaction is not null) await transaction.CommitAsync(token);
         return record.Id;
     }
 
     public async Task<Guid?> SavePetAsync(Guid ownerId, Guid? id, PetForm form, Guid actor, CancellationToken token)
     {
+        await using var transaction = await CustomerDuplicateProtection.BeginPetWriteAsync(db, ownerId, token);
         if (!await db.Set<CustomerRecord>().AnyAsync(x => x.Id == ownerId, token))
             return null;
         var record = id.HasValue
@@ -107,6 +116,11 @@ public sealed class CustomerRecords(LocalDbContext db) : ICustomerRecords
             return null;
         if (id.HasValue && record.Version != form.Version)
             throw new ProfileConflictException();
+        var key = CustomerDuplicateProtection.Normalize(form.Name);
+        if ((!id.HasValue || CustomerDuplicateProtection.Normalize(record.Name) != key)
+            && await CustomerDuplicateProtection.PetNameExistsAsync(db.Set<PetRecord>().AsNoTracking()
+                .Where(pet => pet.CustomerId == ownerId && pet.Id != record.Id).Select(pet => pet.Name), key, token))
+            throw new DuplicateProfileException();
         if (!id.HasValue)
             db.Add(record);
         record.Name = form.Name.Trim();
@@ -131,6 +145,7 @@ public sealed class CustomerRecords(LocalDbContext db) : ICustomerRecords
             Action = id.HasValue ? "PetUpdated" : "PetCreated"
         });
         await SaveAsync(token);
+        if (transaction is not null) await transaction.CommitAsync(token);
         return record.Id;
     }
 

@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using PawsNClaws.Application.Features.Notifications;
 using PawsNClaws.Application.Features.Reports;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Local.Models;
@@ -11,7 +10,7 @@ namespace PawsNClaws.Local.Controllers;
 [Authorize(Policy = Permissions.ReportsView, Roles = LocalRoles.Admin + "," + LocalRoles.Manager)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [Route("Reports/Operations")]
-public sealed class OperationsReportsController(IOperationsReports reports, ISmsQueueStatus smsQueue) : Controller
+public sealed class OperationsReportsController(IOperationsReports reports) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(DateOnly? date, bool monthly, DateOnly? from, DateOnly? to,
@@ -28,24 +27,17 @@ public sealed class OperationsReportsController(IOperationsReports reports, ISms
             : View(new OperationsReportForm(page.FirstDay, page.LastDay, page.ReportType, page));
     }
 
-    [HttpGet("Sms")]
-    public async Task<IActionResult> Sms(bool needsReview, CancellationToken token)
-    {
-        if (!ModelState.IsValid) return BadRequest();
-        ViewData["NeedsReview"] = needsReview;
-        return View(await smsQueue.ListAsync(token, needsReview));
-    }
-
     [HttpGet("Export")]
     public async Task<IActionResult> Export(DateOnly? date, bool monthly, DateOnly? from, DateOnly? to,
-        OperationsReportType? reportType, CancellationToken token)
+        OperationsReportType? reportType, bool includeCharts, CancellationToken token)
     {
         var page = await ReadAsync(date, monthly, from, to, reportType, token);
         if (page is null) return BadRequest("Choose a report type and a valid date range.");
         var period = page.ReportType.HasValue && page.FirstDay != page.LastDay
             ? $"{page.FirstDay:yyyy-MM-dd}-to-{page.LastDay:yyyy-MM-dd}"
             : page.Monthly ? $"{page.FirstDay:yyyy-MM}" : $"{page.FirstDay:yyyy-MM-dd}";
-        return File(OperationsReportPdf.Render(page), "application/pdf", $"operations-{period}.pdf");
+        var exportName = includeCharts ? $"operations-{period}-with-graphs.pdf" : $"operations-{period}.pdf";
+        return File(OperationsReportPdf.Render(page, includeCharts), "application/pdf", exportName);
     }
 
     private async Task<OperationsReportPage?> ReadAsync(DateOnly? date, bool monthly, DateOnly? from, DateOnly? to,

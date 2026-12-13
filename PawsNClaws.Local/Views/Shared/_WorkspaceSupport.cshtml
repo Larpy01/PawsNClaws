@@ -1,0 +1,70 @@
+@using PawsNClaws.Infastructure.Identity.Local
+@{
+    var technical = User.IsInRole(LocalRoles.SuperAdmin);
+    var management = User.IsInRole(LocalRoles.Admin) || User.IsInRole(LocalRoles.Manager);
+    var theme = WorkspaceAppearance.GetTheme(Context);
+    var contrast = WorkspaceAppearance.GetContrast(Context);
+}
+<button class="shell-support-launcher" type="button" popovertarget="shell-support-menu" aria-label="Help and accessibility" title="Help and accessibility">
+    <partial name="_WorkspaceIcon" model='"help"' />
+</button>
+<div class="shell-support-menu" id="shell-support-menu" popover="auto">
+    <button class="shell-nav-row" type="button" data-open-dialog="shell-help" aria-haspopup="dialog">
+        <partial name="_WorkspaceIcon" model='"help"' /> Help
+    </button>
+    <button class="shell-nav-row" type="button" data-open-dialog="shell-accessibility" aria-haspopup="dialog">
+        <partial name="_WorkspaceIcon" model='"settings"' /> Accessibility
+    </button>
+</div>
+<dialog class="shell-dialog" id="shell-help" aria-labelledby="shell-help-title">
+    <div class="shell-dialog-heading">
+        <h2 id="shell-help-title">Help and keyboard shortcuts</h2>
+        <button type="button" class="shell-button" data-close-dialog aria-label="Close help"><partial name="_WorkspaceIcon" model='"close"' /></button>
+    </div>
+    <h3 class="h6">Where to start</h3>
+    @if (technical)
+    {
+        <p>Use System health to review services, Security &amp; audit to review events, and Backup &amp; recovery for recovery copies.</p>
+    }
+    else if (management)
+    {
+        <p>Start with Shop overview. Use Attendance before preparing a payroll cutoff, and use Operations reports to review a period.</p>
+    }
+    else if (User.IsInRole(LocalRoles.Cashier))
+    {
+        <p>Start with Cash drawer, then use Retail checkout for shop sales or Pickup orders for website orders.</p>
+    }
+    else if (User.IsInRole(LocalRoles.Groomer))
+    {
+        <p>Open My grooming tasks to see your assigned work. Record supplies through Inventory when needed.</p>
+    }
+    else
+    {
+        <p>Open Inventory to check stock, record a delivery, or review movements in the ledger.</p>
+    }
+    <h3 class="h6">Keyboard shortcuts</h3>
+    <dl class="mb-0">
+        <dt><kbd>Tab</kbd> or <kbd>Shift</kbd> + <kbd>Tab</kbd></dt><dd>Move between controls. Focusing a KPI or sidebar icon shows its summary or label.</dd>
+        <dt><kbd>Enter</kbd> or <kbd>Space</kbd></dt><dd>Activate a focused button, disclosure, or KPI. Press Enter on a form’s submit button to submit it.</dd>
+        <dt><kbd>Esc</kbd></dt><dd>Dismiss the active dialog or navigation drawer and return to its opener.</dd>
+        <dt><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>B</kbd></dt><dd>Toggle the sidebar.</dd>
+        <dt><kbd>Ctrl</kbd> / <kbd>⌘</kbd> + <kbd>J</kbd></dt><dd>Open workspace search. Use the arrow keys to move through results.</dd>
+    </dl>
+</dialog>
+<dialog class="shell-dialog workspace-preferences" id="shell-accessibility" aria-labelledby="shell-accessibility-title">
+    <div class="shell-dialog-heading">
+        <h2 id="shell-accessibility-title">Accessibility</h2>
+        <button type="button" class="shell-button" data-close-dialog aria-label="Close accessibility"><partial name="_WorkspaceIcon" model='"close"' /></button>
+    </div>
+    <p>Changes take effect immediately for your current session.</p>
+    <fieldset>
+        <legend>Theme</legend>
+        <label><input type="radio" name="quick-theme" data-appearance="theme" value="light" checked="@(theme == "light")" /> Light</label>
+        <label><input type="radio" name="quick-theme" data-appearance="theme" value="dark" checked="@(theme == "dark")" /> Dark</label>
+    </fieldset>
+    <fieldset>
+        <legend>Contrast</legend>
+        <label><input type="radio" name="quick-contrast" data-appearance="contrast" value="standard" checked="@(contrast == "standard")" /> Standard</label>
+        <label><input type="radio" name="quick-contrast" data-appearance="contrast" value="high" checked="@(contrast == "high")" /> High</label>
+    </fieldset>
+</dialog>

@@ -37,8 +37,7 @@ public static class WorkspaceNavigation
         new("users", "Employees", "Administration",
             new WorkspaceLink("Employees", "Employees", "Index", Permissions.UsersView),
             new WorkspaceLink("Compensation and benefits", "EmployeeCompensation", "Index", Permissions.UsersView, LocalRoles.Admin)),
-        new("history", "Employee audit log", "Administration", new WorkspaceLink("Employee audit log", "EmployeeAuditLogs", "Index", Permissions.UsersView, LocalRoles.Admin)),
-        new("mail", "SMS delivery queue", "Administration", new WorkspaceLink("SMS delivery queue", "OperationsReports", "Sms", Permissions.ReportsView, ManagementOnly: true))
+        new("history", "Employee audit log", "Administration", new WorkspaceLink("Employee audit log", "EmployeeAuditLogs", "Index", Permissions.UsersView, LocalRoles.Admin))
     ];
 
     public static IReadOnlyList<WorkspaceItem> Technical { get; } =

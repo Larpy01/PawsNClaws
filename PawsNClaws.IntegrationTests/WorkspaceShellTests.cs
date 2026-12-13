@@ -59,6 +59,10 @@ public sealed class WorkspaceShellTests(LocalAppFactory app) : IClassFixture<Loc
         Assert.Contains("data-bs-theme=\"dark\"", html);
         Assert.Contains("id=\"shell-command\"", html);
         Assert.Contains("id=\"shell-help\"", html);
+        Assert.Contains("popovertarget=\"shell-support-menu\"", html);
+        Assert.Contains("data-open-dialog=\"shell-accessibility\"", html);
+        Assert.Contains("data-appearance=\"contrast\"", html);
+        Assert.DoesNotContain("shell-search shell-help", html);
         Assert.Contains("data-sidebar-toggle", html);
         Assert.Contains("Appointments today", html);
         Assert.Contains("Grooming activity", html);

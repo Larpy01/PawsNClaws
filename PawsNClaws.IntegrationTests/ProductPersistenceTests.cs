@@ -46,6 +46,35 @@ public sealed class ProductPersistenceTests(LocalAppFactory app) : IClassFixture
     }
 
     [Fact]
+    public async Task Legacy_name_and_sku_variants_block_duplicates_without_rewriting_the_original()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var suffix = Guid.NewGuid().ToString("N");
+        await using var scope = app.Services.CreateAsyncScope();
+        var products = scope.ServiceProvider.GetRequiredService<IProductService>();
+        var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        var legacy = new PawsNClaws.Domain.Entities.Product
+        {
+            SKU = $" legacy-{suffix} ",
+            Name = $"  Legacy\t  item {suffix} "
+        };
+        db.Products.Add(legacy);
+        await db.SaveChangesAsync(token);
+
+        var duplicateName = await products.CreateAsync(new($"OTHER-{suffix}", $"LEGACY ITEM {suffix}", 10m), token);
+        var duplicateSku = await products.CreateAsync(new($"LEGACY-{suffix}", $"Other item {suffix}", 10m), token);
+        Assert.Equal("The product name already exists.", Assert.Single(duplicateName.Errors));
+        Assert.Equal("The product SKU already exists.", Assert.Single(duplicateSku.Errors));
+
+        var update = await products.UpdateAsync(new(legacy.Id, $"LEGACY-{suffix}", $"Legacy item {suffix}", 12m, true), token);
+        Assert.True(update.Succeeded);
+        var saved = await db.Products.AsNoTracking().SingleAsync(x => x.Id == legacy.Id, token);
+        Assert.Equal($" legacy-{suffix} ", saved.SKU);
+        Assert.Equal($"  Legacy\t  item {suffix} ", saved.Name);
+        Assert.Equal(12m, saved.Price);
+    }
+
+    [Fact]
     public async Task Updating_a_product_can_retain_its_own_sku_and_name()
     {
         var cancellationToken = TestContext.Current.CancellationToken;

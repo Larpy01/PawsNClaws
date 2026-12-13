@@ -71,13 +71,23 @@ Run `./scripts/Test-NuGetVulnerabilities.ps1` from the repository root in PowerS
 | Component | Observed use |
 | --- | --- |
 | Public website | ASP.NET Core Identity, antiforgery, cart sessions, and short-lived status messages use first-party cookies. The storefront uses native form controls and server validation. No advertising, analytics, remote font, review, or marketing SDK was found in the public layout. |
-| Local staff app | Bootstrap, jQuery, and validation assets are served locally where referenced. PDFsharp and SkiaSharp are server-side document and image libraries. TextBee is an optional server-side transactional SMS integration that receives the recipient's number, message, and device identifier if configured. |
-| SyncWorker and hosting | The worker exchanges booking and pickup records and publishes the catalog using the configured shop and website SQL databases. Verify deployment-level logs, the hosting provider's processing terms, and TextBee's retention and access terms before release. |
+| Local staff app | Bootstrap, jQuery, and validation assets are served locally where referenced. PDFsharp and SkiaSharp are server-side document and image libraries. |
+| SyncWorker and hosting | The worker exchanges booking and pickup records and publishes the catalog using the configured shop and website SQL databases. Verify deployment-level logs, and the hosting provider's processing terms before release. |
 
 The current app has no marketing subscription to unsubscribe from. If promotional messaging is introduced, add a separate unchecked opt-in, record the choice, and provide a working unsubscribe path before sending marketing.
 
 References for this review include the [Data Privacy Act and NPC guidance](https://privacy.gov.ph/data-privacy-act/), [NPC erasure guidance](https://privacy.gov.ph/right-to-erasure-or-blocking/), [Internet Transactions Act](https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/96902), [DTI guidance on returns](https://fairtrade.dti.gov.ph/faq/is-no-return-no-exchange-policy-allowed/), [IPOPHL photography guidance](https://www.ipophil.gov.ph/news/ipophl-answers-faqs-on-photography-and-copyright/), and [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
 
+## Booking push notifications
+
+OneSignal delivers opt-in website booking confirmations and cancellations. Paws N’ Claws records the booking status in the customer account before its worker attempts delivery. Booking details stay in the account. The notification contains a generic message and opens the account over HTTPS.
+
+1. Create a separate web-only OneSignal app for each QA and production storefront origin. Configure its exact HTTPS origin and the service worker supplied by the storefront. Enable Token Identity Verification in OneSignal. Keep localhost tests on port 7000 and use a test provider response for local automated tests.
+2. Apply the cloud migration for booking push before enabling the feature. Configure the storefront with `OneSignal__Enabled`, `OneSignal__AppId`, and `OneSignal__IdentityVerificationKey`. Store the ES256 private key in the hosting secret store. Configure the sync worker with `OneSignal__Enabled`, the same `OneSignal__AppId`, `OneSignal__ApiKey`, and `OneSignal__PortalUrl` pointing to the HTTPS customer account, such as `https://shop.example/Account`. The API key belongs only on the worker.
+3. In QA, sign in as a synthetic customer, opt in on a supported browser and confirm a booking. Check the customer-visible confirmation and the notification, then cancel the booking and check the same flow. Replay the sync cycle and check for duplicates. Verify permission denial, opt-out, sign-out and account switching on a shared browser.
+4. To pause enrollment and delivery, turn off `OneSignal__Enabled` on both hosts. Keep the cloud migration applied so compatible builds can still read and write the same schema. Let existing notices expire before re-enabling an environment after a long interruption.
+
+[OneSignal Web Push setup](https://documentation.onesignal.com/docs/en/web-push-setup) · [Token Identity Verification](https://documentation.onesignal.com/docs/en/identity-verification) · [Idempotent API requests](https://documentation.onesignal.com/reference/idempotent-notification-requests)
 ## Storefront cache and CDN
 
 - The homepage requests featured products as the section approaches the viewport. The website holds featured products and the first three unfiltered Shop pages in memory for 15 seconds per website process. Search, cart edits, and checkout read current data from the website database. Website stock is the latest snapshot published by SyncWorker. The local POS checks shop inventory again at collection.

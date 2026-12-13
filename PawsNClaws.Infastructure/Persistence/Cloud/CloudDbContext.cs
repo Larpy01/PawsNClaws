@@ -1,4 +1,4 @@
-﻿
+
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +24,7 @@ public class CloudDbContext
     public DbSet<WebsiteGroomingRequest> WebsiteGroomingRequests => Set<WebsiteGroomingRequest>();
     public DbSet<WebsiteProduct> WebsiteProducts => Set<WebsiteProduct>();
     public DbSet<WebsiteOrder> WebsiteOrders => Set<WebsiteOrder>();
+    public DbSet<WebsiteBookingPush> WebsiteBookingPushes => Set<WebsiteBookingPush>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -42,10 +43,20 @@ public class CloudDbContext
             entity.Property(request => request.Phone).HasMaxLength(11);
             entity.Property(request => request.Notes).HasMaxLength(500);
             entity.Property(request => request.CancellationReason).HasMaxLength(500);
+            entity.Property(request => request.BookingPushRevision).IsConcurrencyToken();
             entity.HasIndex(request => new { request.CustomerId, request.SubmittedAtUtc });
             entity.HasIndex(request => new { request.DeliveredToShopAtUtc, request.SubmittedAtUtc, request.Id });
             entity.HasOne<WebsitePet>().WithMany().HasForeignKey(request => new { request.CustomerId, request.PetId })
                 .HasPrincipalKey(pet => new { pet.CustomerId, pet.Id }).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<WebsiteBookingPush>(entity =>
+        {
+            entity.HasIndex(message => new { message.BookingId, message.DecisionRevision }).IsUnique();
+            entity.HasIndex(message => new { message.FinishedAtUtc, message.NextAttemptUtc });
+            entity.Property(message => message.Attempts).IsConcurrencyToken();
+            entity.Property(message => message.FinishedAtUtc).IsConcurrencyToken();
+            entity.HasOne<WebsiteGroomingRequest>().WithMany().HasForeignKey(message => message.BookingId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<WebsiteProduct>(entity =>
         {

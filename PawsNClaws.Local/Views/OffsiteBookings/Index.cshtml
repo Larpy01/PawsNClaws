@@ -32,11 +32,11 @@
 </nav>
 @if (history)
 {
-    <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3">
+    <form asp-action="Index" method="get" class="row g-2 align-items-end mb-3" data-auto-filter>
         <input name="history" type="hidden" value="true" />
         <div class="col-sm-auto">
             <label for="offsite-status" class="form-label">Status</label>
-            <select name="status" id="offsite-status" class="form-select">
+            <select name="status" id="offsite-status" data-filter-input class="form-select">
                 <option value="">All reviewed requests</option>
                 @foreach (var (value, label) in statusLabels.Where(item => item.Key != OffsiteStatus.Requested))
                 {
@@ -44,7 +44,8 @@
                 }
             </select>
         </div>
-        <div class="col-sm-auto"><button class="btn btn-outline-primary">Filter</button></div>
+        <div class="col-sm-auto" data-filter-submit><button type="submit" class="btn btn-outline-primary">Apply status</button></div>
+        <p class="form-text mb-0" id="offsite-status-hint" data-filter-hint hidden>Changing the status refreshes these requests.</p>
     </form>
 }
 @if (TempData["OffsiteSuccess"] is string success) { <p class="alert alert-success" role="status">@success</p> }
@@ -53,14 +54,9 @@
 {
     <section class="module-panel module-empty">
         <h2>@(status.HasValue ? "No requests match this status" : history ? "No reviewed requests" : "No requests to review")</h2>
-        @if (status.HasValue)
-        {
-            <a asp-action="Index" asp-route-history="true" class="btn btn-outline-primary">Show all reviewed requests</a>
-        }
-        else
+        @if (!status.HasValue)
         {
             <p>To create a request, choose a pet with a price estimate.</p>
-            <a asp-controller="Customers" asp-action="Index" class="btn btn-outline-primary">Find a customer</a>
         }
     </section>
 }
@@ -237,4 +233,8 @@
             </form>
         }
     </section>
+}
+
+@section Scripts {
+    <script src="~/js/auto-filter.js" asp-append-version="true" defer></script>
 }

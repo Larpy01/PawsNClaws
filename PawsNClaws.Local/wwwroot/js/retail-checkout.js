@@ -33,6 +33,7 @@ if (checkout) {
     const presets = checkout.querySelector("#retail-cash-presets");
     const lineLimit = fallbackSelects.length;
     const resultLimit = 20;
+    const cashFormat = /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/;
     let cashAmount = online.checked ? "" : amount.value;
 
     function formatCentavos(cents) {
@@ -74,7 +75,7 @@ if (checkout) {
         emptyCart.hidden = cart.size > 0;
         cartTable.hidden = cart.size === 0;
         cartPages.hidden = cart.size === 0;
-        change.hidden = online.checked || cart.size === 0 || !/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(amount.value);
+        change.hidden = online.checked || cart.size === 0 || !cashFormat.test(amount.value);
         if (change.hidden) return;
         const difference = toCentavos(amount.value) - centavos;
         const label = difference < 0n ? "Short by " + money(-difference) : "Change due: " + money(difference);
@@ -202,10 +203,15 @@ if (checkout) {
     presets.addEventListener("click", event => {
         const preset = event.target.closest("[data-cash-amount]")?.dataset.cashAmount;
         if (!preset || online.checked) return;
-        cashAmount = preset === "exact" ? checkout.elements.expectedTotal.value : preset;
+        if (preset !== "exact" && (amount.validity.badInput || (amount.value && !cashFormat.test(amount.value)))) {
+            amount.focus();
+            return;
+        }
+        cashAmount = preset === "exact"
+            ? checkout.elements.expectedTotal.value
+            : formatCentavos(toCentavos(amount.value) + BigInt(preset) * 100n);
         amount.value = cashAmount;
-        updateTotal();
-        amount.focus();
+        amount.dispatchEvent(new Event("input", { bubbles: true }));
     });
     checkout.addEventListener("change", event => {
         if (event.target.name === "paymentMethod") showPaymentFields();

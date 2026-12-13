@@ -159,6 +159,9 @@ namespace PawsNClaws.Infastructure.Persistence.Cloud.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("BookingPushEnabledAtUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("datetime2");
 
@@ -206,6 +209,51 @@ namespace PawsNClaws.Infastructure.Persistence.Cloud.Migrations
                     b.ToTable("Customers");
                 });
 
+            modelBuilder.Entity("PawsNClaws.Domain.Entities.WebsiteBookingPush", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Attempts")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("BookingId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DecisionRevision")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FinishedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("NextAttemptUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("Outcome")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId", "DecisionRevision")
+                        .IsUnique();
+
+                    b.HasIndex("FinishedAtUtc", "NextAttemptUtc");
+
+                    b.ToTable("WebsiteBookingPushes");
+                });
+
             modelBuilder.Entity("PawsNClaws.Domain.Entities.WebsiteGroomingRequest", b =>
                 {
                     b.Property<Guid>("Id")
@@ -217,6 +265,10 @@ namespace PawsNClaws.Infastructure.Persistence.Cloud.Migrations
 
                     b.Property<DateTime?>("AppointmentStartsAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("BookingPushRevision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(500)
@@ -483,6 +535,15 @@ namespace PawsNClaws.Infastructure.Persistence.Cloud.Migrations
                     b.HasOne("PawsNClaws.Infastructure.Identity.Cloud.CloudApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("PawsNClaws.Domain.Entities.WebsiteBookingPush", b =>
+                {
+                    b.HasOne("PawsNClaws.Domain.Entities.WebsiteGroomingRequest", null)
+                        .WithMany()
+                        .HasForeignKey("BookingId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -78,5 +78,5 @@ public sealed record BookingPage(BookingForm Input, IReadOnlyList<WebsitePet> Pe
 public sealed record BookingSummary(string Pet, DateOnly PreferredDate, bool DeliveredToShop,
     DateTime? AppointmentStartsAtUtc, bool AppointmentCancelled, bool RequestCancelled, string? CancellationReason);
 public sealed record PortalPage(string FirstName, IReadOnlyList<WebsitePet> Pets, IReadOnlyList<BookingSummary> Requests,
-    IReadOnlyList<WebsiteOrder> Orders, DateTime? DataDeletionRequestedAtUtc, ShopProfileForm ShopProfile);
+    IReadOnlyList<WebsiteOrder> Orders, DateTime? DataDeletionRequestedAtUtc, ShopProfileForm ShopProfile, bool BookingPushEnabled = false);
 public sealed record ShopPage(string? Query, IReadOnlyList<WebsiteProduct> Products, int Page, bool HasMore);

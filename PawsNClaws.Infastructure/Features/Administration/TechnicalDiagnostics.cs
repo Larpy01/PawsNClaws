@@ -14,26 +14,9 @@ public sealed class TechnicalDiagnostics(LocalDbContext db)
 {
     public Task<bool> CanConnectAsync(CancellationToken token) => db.Database.CanConnectAsync(token);
 
-    public async Task<int> RetrySmsNetworkFailuresAsync(Guid actor, CancellationToken token)
-    {
-        var now = DateTime.UtcNow;
-        await using var transaction = await db.Database.BeginTransactionAsync(token);
-        var count = await db.Set<SmsNotification>().Where(item =>
-                item.Status == SmsNotificationStatus.Pending && item.Outcome == "network_unavailable" &&
-                item.NextAttemptUtc > now)
-            .ExecuteUpdateAsync(update => update.SetProperty(item => item.NextAttemptUtc, now), token);
-        if (count > 0)
-        {
-            db.EmployeeAuditLogs.Add(new EmployeeAuditLog
-            {
-                ActorUserId = actor, TargetUserId = actor, Action = "Security.SmsRetryScheduled",
-                NewValue = count.ToString(System.Globalization.CultureInfo.InvariantCulture)
-            });
-            await db.SaveChangesAsync(token);
-        }
-        await transaction.CommitAsync(token);
-        return count;
-    }
+    public Task<WebsiteSyncStatus?> ReadWebsiteSyncStatusAsync(CancellationToken token) =>
+        db.Set<WebsiteSyncStatus>().AsNoTracking()
+            .SingleOrDefaultAsync(item => item.Id == WebsiteSyncStatus.CurrentId, token);
 
     public async Task<BackupHistory> ReadBackupsAsync(CancellationToken token)
     {

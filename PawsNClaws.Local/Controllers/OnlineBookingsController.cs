@@ -8,6 +8,7 @@ using PawsNClaws.Application.Features.Customers;
 using PawsNClaws.Application.Features.Grooming;
 using PawsNClaws.Domain.Entities;
 using PawsNClaws.Infastructure.Features;
+using PawsNClaws.Infastructure.Features.Customers;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Infastructure.Persistence.Local;
 using PawsNClaws.Local.Models;
@@ -99,8 +100,7 @@ public sealed class OnlineBookingsController(LocalDbContext db, ICustomerRecords
         lastName = lastName?.Trim();
         try
         {
-            await using var transaction = db.Database.IsRelational()
-                ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, token) : null;
+            await using var transaction = await CustomerDuplicateProtection.BeginCustomerWriteAsync(db, token);
             var request = await db.WebsiteBookingInbox.AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, token);
             if (request is null) return NotFound();
             if (request.RequestCancelled)
@@ -140,6 +140,10 @@ public sealed class OnlineBookingsController(LocalDbContext db, ICustomerRecords
                 return ShowProfileNotice(id, "The profile could not be saved. Review the customer record and try again.");
             if (transaction is not null) await transaction.CommitAsync(token);
             return ShowProfileNotice(id, "Local pet profile ready. Create or select a price estimate to schedule the visit.");
+        }
+        catch (DuplicateProfileException)
+        {
+            return ShowProfileNotice(id, "This customer or pet already has a local profile. Verify and select the existing record.");
         }
         catch (Exception exception) when (exception is ProfileConflictException or DbUpdateException or
             Microsoft.Data.SqlClient.SqlException { Number: 1205 or 1222 })

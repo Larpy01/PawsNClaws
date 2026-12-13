@@ -13,6 +13,8 @@
     const backdrop = frame?.querySelector(".shell-backdrop");
     const main = frame?.querySelector(".workspace-content");
     const header = frame?.querySelector(".shell-header");
+    const supportLauncher = frame?.querySelector(".shell-support-launcher");
+    const supportMenu = frame?.querySelector(".shell-support-menu");
     const submenus = [...(nav?.querySelectorAll(".shell-submenu") ?? [])];
     const accountMenus = [...document.querySelectorAll(".shell-account")];
     const command = document.querySelector("#shell-command");
@@ -96,6 +98,8 @@
         }
         header.inert = overlay;
         main.inert = overlay;
+        supportLauncher.inert = overlay;
+        if (overlay && supportMenu.hidePopover && supportMenu.matches(":popover-open")) supportMenu.hidePopover();
         sidebarToggles.forEach(button => button.setAttribute("aria-expanded", String(expanded)));
         sidebarPreferences.forEach(input => {
             input.checked = input.value === String(preferredExpanded);
@@ -151,6 +155,8 @@
 
     function openDialog(dialog, trigger) {
         if (!dialog || dialog.open) return;
+        const fromSupport = supportMenu.contains(trigger);
+        if (supportMenu.hidePopover && supportMenu.matches(":popover-open")) supportMenu.hidePopover();
         closeAccounts();
         if (dialog === command) {
             query.value = "";
@@ -161,7 +167,7 @@
         if (trigger) {
             dialog.addEventListener("close", () => {
                 const account = trigger.closest(".shell-account");
-                const returnTarget = account?.querySelector("summary") ?? trigger;
+                const returnTarget = fromSupport ? supportLauncher : account?.querySelector("summary") ?? trigger;
                 if (returnTarget.closest("[inert]") && !backdrop.hidden) overlayClose.focus();
                 else returnTarget.focus();
             }, { once: true });
@@ -336,7 +342,7 @@
             event.preventDefault();
             toggleSidebar();
         }
-        if (modal) return;
+        if (modal || (event.key === "Escape" && supportMenu.hidePopover && supportMenu.matches(":popover-open"))) return;
         if (event.key === "Escape") {
             hideRailTooltip();
             if (flyout) {

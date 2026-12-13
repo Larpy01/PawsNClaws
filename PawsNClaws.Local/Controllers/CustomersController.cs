@@ -53,6 +53,11 @@ public sealed class CustomersController(ICustomerRecords records) : Controller
                 return RedirectToAction(nameof(Pet), new { ownerId = saved, fromWalkIn = true });
             return saved.HasValue ? RedirectToAction(nameof(Details), new { id = saved }) : NotFound();
         }
+        catch (DuplicateProfileException)
+        {
+            ModelState.AddModelError(string.Empty, "A customer with this first name and surname already exists. Search for their existing profile.");
+            return View(form);
+        }
         catch (ProfileConflictException)
         {
             return Conflict("Another employee changed this record. Reopen the profile before making corrections.");
@@ -95,6 +100,14 @@ public sealed class CustomersController(ICustomerRecords records) : Controller
             if (saved.HasValue && fromWalkIn && !petId.HasValue)
                 return RedirectToAction("Index", "WalkInQueue", new { ownerId, selectedPetId = saved });
             return saved.HasValue ? RedirectToAction(nameof(Details), new { id = ownerId }) : NotFound();
+        }
+        catch (DuplicateProfileException)
+        {
+            var owner = await records.FindAsync(ownerId, token);
+            if (owner is null) return NotFound();
+            ViewData["Owner"] = owner.Details.FirstName + " " + owner.Details.LastName;
+            ModelState.AddModelError(nameof(PetForm.Name), "This customer already has a pet with that name.");
+            return View(form);
         }
         catch (ProfileConflictException)
         {

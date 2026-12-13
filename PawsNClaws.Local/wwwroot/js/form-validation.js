@@ -90,7 +90,9 @@
 
     document.addEventListener("focusout", event => {
         const field = event.target;
-        if (canValidate(field) && field.type !== "radio") showError(field, validationMessage(field));
+        if (!canValidate(field) || field.type === "radio") return;
+        if (field.id && event.relatedTarget?.dataset?.validatesField === field.id) return;
+        showError(field, validationMessage(field));
     });
     for (const type of ["input", "change"]) {
         document.addEventListener(type, event => {

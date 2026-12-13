@@ -29,7 +29,14 @@ public sealed class GroomingCatalogController(IGroomingCatalog catalog) : Contro
         if (!ModelState.IsValid)
             return View(form);
 
-        return await catalog.SaveAsync(id, form, token) switch
+        var result = await catalog.SaveAsync(id, form, token);
+        if (result == CatalogSaveResult.Duplicate)
+        {
+            ModelState.AddModelError(nameof(form.Name), "A service with this name and pet eligibility already exists.");
+            return View(form);
+        }
+
+        return result switch
         {
             CatalogSaveResult.NotFound => NotFound(),
             CatalogSaveResult.Conflict => Conflict("Another employee changed this service. Reopen the form before saving."),

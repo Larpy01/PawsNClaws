@@ -10,7 +10,16 @@ var cloud = builder.Configuration.GetConnectionString("CloudConnection")
     ?? throw new InvalidOperationException("Configure ConnectionStrings:CloudConnection on the sync host.");
 builder.Services.AddDbContext<LocalDbContext>(options => options.UseSqlServer(local));
 builder.Services.AddDbContext<CloudDbContext>(options => options.UseSqlServer(cloud));
+var oneSignal = new OneSignalOptions(builder.Configuration);
+oneSignal.Validate();
+builder.Services.AddSingleton(oneSignal);
 builder.Services.AddHostedService<Worker>();
+if (oneSignal.Enabled)
+{
+    builder.Services.AddSingleton(_ => new OneSignalBookingPushClient(
+        new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 65_536 }, oneSignal));
+    builder.Services.AddHostedService<BookingPushDispatcher>();
+}
 
 var host = builder.Build();
 host.Run();

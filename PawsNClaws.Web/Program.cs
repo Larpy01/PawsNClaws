@@ -63,6 +63,8 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/Account/Login";
     options.AccessDeniedPath = "/Account/Login";
 });
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<BookingPushIdentity>();
 builder.Services.AddScoped<CustomerPortal>();
 builder.Services.AddScoped<CustomerProfileService>();
 builder.Services.AddScoped<PickupOrders>();

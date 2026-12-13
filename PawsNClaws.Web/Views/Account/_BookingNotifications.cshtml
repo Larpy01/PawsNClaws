@@ -1,0 +1,23 @@
+@model PortalPage
+@inject PawsNClaws.Web.Services.BookingPushIdentity BookingPush
+@{
+    var canEnroll = BookingPush.CanEnroll(Context.Request) && !Model.DataDeletionRequestedAtUtc.HasValue;
+}
+@if (canEnroll || Model.BookingPushEnabled)
+{
+    <section class="panel account-orders" id="booking-notifications" aria-labelledby="booking-notifications-title"
+             data-booking-push-panel data-account-enabled="@(Model.BookingPushEnabled ? "true" : "false")">
+        <h2 id="booking-notifications-title">Booking notifications</h2>
+        <p>Get browser notifications when the shop confirms or cancels a grooming booking. Sign in to see the details. Turning notifications back on can resume alerts on other subscribed browsers.</p>
+        <p data-booking-push-status aria-live="polite">@(Model.BookingPushEnabled ? "Booking notifications are enabled for your account." : "Booking notifications are off.")</p>
+        @if (canEnroll)
+        {
+            <button class="button secondary" type="button" data-booking-push-enable hidden>Enable on this browser</button>
+            <noscript><p>Enable JavaScript to set up notifications on this browser.</p></noscript>
+        }
+        <form asp-controller="BookingNotifications" asp-action="Disable" method="post" data-booking-push-disable
+              hidden="@(!Model.BookingPushEnabled)">
+            <button class="button secondary" type="submit">Turn off for my account</button>
+        </form>
+    </section>
+}

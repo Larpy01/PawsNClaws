@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using PawsNClaws.Infastructure.Identity.Cloud;
 using PawsNClaws.Web.Models;
 using PawsNClaws.Web.Services;
+using DuplicateProfileException = PawsNClaws.Application.Features.Customers.DuplicateProfileException;
 
 namespace PawsNClaws.Web.Controllers;
 
@@ -43,7 +44,7 @@ public sealed class AccountController(CustomerPortal portal, SignInManager<Cloud
         returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
         ViewData["ReturnUrl"] = returnUrl;
         if (!ModelState.IsValid) return View(input);
-        var result = await portal.RegisterAsync(input);
+        var result = await portal.RegisterAsync(input, HttpContext.RequestAborted);
         if (result.Succeeded)
         {
             TempData["PortalMessage"] = "Your account was created. Sign in to add your pet.";
@@ -76,12 +77,17 @@ public sealed class AccountController(CustomerPortal portal, SignInManager<Cloud
     public async Task<IActionResult> Pet([FromRoute] Guid? id, PetForm input, CancellationToken token)
     {
         if (await portal.CustomerIdAsync(User, token) is not Guid customerId) return Forbid();
-        var pet = id.HasValue ? await portal.FindPetAsync(customerId, id.Value, token) : null;
-        if (id.HasValue && pet is null) return NotFound();
         ViewData["PetId"] = id;
         if (!ModelState.IsValid) return View(input);
-        await portal.SavePetAsync(customerId, pet, input, token);
-        return RedirectToAction(nameof(Index));
+        try
+        {
+            return await portal.SavePetAsync(customerId, id, input, token) ? RedirectToAction(nameof(Index)) : NotFound();
+        }
+        catch (DuplicateProfileException)
+        {
+            ModelState.AddModelError(nameof(PetForm.Name), "You already have a pet with that name.");
+            return View(input);
+        }
     }
 
     [HttpPost]

@@ -4,7 +4,6 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using PawsNClaws.Application.Features.Grooming;
 using PawsNClaws.Domain.Entities;
-using PawsNClaws.Infastructure.Features.Notifications;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Infastructure.Persistence.Local;
 
@@ -123,7 +122,6 @@ public sealed class GroomingAppointments(LocalDbContext db, IGroomingVisits visi
             websiteRequest.CancellationReason = null;
             websiteRequest.DecisionRevision = Guid.NewGuid();
         }
-        SmsOutbox.Enqueue(db, SmsNotificationKind.AppointmentConfirmed, appointment.Id);
         return null;
     }, token);
 
