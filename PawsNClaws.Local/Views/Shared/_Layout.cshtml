@@ -33,6 +33,10 @@
     {
         <link rel="stylesheet" href="~/css/dashboard.css" media="screen" asp-append-version="true" />
     }
+        @if (workspace)
+    {
+        <link rel="stylesheet" href="~/css/modern.css" asp-append-version="true" />
+    }
 </head>
 <body class="@(workspace ? "workspace-body" : null)">
     @if (workspace)

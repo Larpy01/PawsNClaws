@@ -82,6 +82,28 @@
         });
     }
 
+    function hasSubscription(signal) {
+        const push = signal.User.PushSubscription;
+        return Boolean(push.optedIn && push.id && push.token && signal.User.externalId === config.account.replace(/-/g, "").toLowerCase());
+    }
+
+    async function waitForSubscription(signal) {
+        const push = signal.User.PushSubscription;
+        if (hasSubscription(signal)) return true;
+        let listener;
+        try {
+            return await timed(new Promise(resolve => {
+                listener = () => { if (hasSubscription(signal)) resolve(true); };
+                push.addEventListener("change", listener);
+                listener();
+            }), 15000);
+        } catch {
+            return hasSubscription(signal);
+        } finally {
+            push.removeEventListener("change", listener);
+        }
+    }
+
     async function clearBrowser() {
         const remembered = browserAccount();
         if (!remembered) return true;
@@ -124,7 +146,7 @@
             setStatus("Checking notifications on this browser.", true, false);
             timed(loadClient(), 10000).then(signal => {
                 if (panel.dataset.accountEnabled === "true" && browserAccount() === config.account) {
-                    const active = signal.User.PushSubscription.optedIn;
+                    const active = hasSubscription(signal);
                     setStatus(active ? "Booking notifications are enabled on this browser." :
                         "Booking notifications are enabled for your account.", true, active);
                 }
@@ -163,8 +185,25 @@
                 accountEnabled = true;
                 if (signal.User.externalId && signal.User.externalId !== identity.externalId)
                     await timed(signal.logout(), 2500);
-                await timed(signal.login(identity.externalId, identity.token), 12000);
-                await timed(signal.User.PushSubscription.optIn(), 10000);
+                // Native permission alone does not register a push endpoint. Avoid
+                // sending an empty Chrome subscription with the verified login.
+                if (!signal.User.PushSubscription.token) {
+                    await timed(signal.Notifications.requestPermission(), 30000);
+                    if (!signal.User.PushSubscription.token) {
+                        setStatus("This browser has not registered a push token. Reload and try again.", true, false);
+                        return;
+                    }
+                }
+                await timed(signal.login(identity.externalId, identity.token), 20000);
+                // Token registration can outlast the login request. Keep the verified
+                // identity during a delay and let the user retry from the account.
+                try {
+                    await timed(signal.User.PushSubscription.optIn(), 30000);
+                    if (!await waitForSubscription(signal)) throw new Error("Registration pending");
+                } catch {
+                    setStatus("This browser has no confirmed push subscription yet. Reload and try again.", true, false);
+                    return;
+                }
                 setStatus("Booking notifications are enabled on this browser.", true, true);
             } catch {
                 await clearBrowser();

@@ -94,11 +94,11 @@ h3 { font-size: clamp(1.125rem, 1rem + .6vw, 1.375rem); letter-spacing: -.015em;
     content-visibility: auto;
     contain-intrinsic-block-size: auto 24rem;
 }
-.hero { display: grid; grid-template-columns: 1.15fr 1fr; align-items: stretch; background: var(--sage); border-radius: 1.65rem; padding: clamp(.75rem, 1.6vw, 1.3rem); }
-.hero-copy { align-self: center; padding: clamp(1.4rem, 4.1vw, 4.6rem); }
+.hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: stretch; background: var(--sage); border-radius: 1.65rem; padding: clamp(.75rem, 1.6vw, 1.3rem); }
+.hero-copy { min-width: 0; overflow-wrap: anywhere; align-self: center; padding: clamp(1.4rem, 4.1vw, 4.6rem); }
 .hero h1 { font-size: clamp(2rem, 1.5rem + 3vw, 4.75rem); max-width: 14ch; }
 .hero .intro { max-width: 29rem; margin-bottom: 1.55rem; }
-.hero-photo { overflow: hidden; min-width: 0; aspect-ratio: 1.01; border-radius: 1.25rem; background: var(--powder); }
+.hero-photo { overflow: hidden; min-width: 0; width: 100%; aspect-ratio: 1.01; border-radius: 1.25rem; background: var(--powder); }
 .hero-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .intro { color: var(--muted); font-size: clamp(1rem, 1.5vw, 1.18rem); }
 .eyebrow { font-size: .74rem; font-weight: 750; color: var(--accent-text); letter-spacing: .13em; text-transform: uppercase; margin: 0 0 .75rem; }
@@ -280,3 +280,27 @@ h1, h2, h3, .site-footer, .panel { overflow-wrap: anywhere; }
     html:not([data-customer-reduced-motion="true"]) .skeleton-block { animation: skeleton-pulse 1.2s ease-in-out infinite alternate; }
     @keyframes skeleton-pulse { to { opacity: .55; } }
 }
+
+/* In-flow list keeps the breed choices below the field on small screens. */
+.breed-picker { min-width: 0; scroll-margin-block: 7rem 1rem; }
+.form-panel .breed-picker button {
+    display: flex; align-items: center; justify-content: space-between; gap: .8rem;
+    width: 100%; margin: 0; padding: .62rem .8rem; text-align: left;
+    border: 1px solid var(--control-line); border-radius: .68rem;
+    background: var(--paper); color: var(--ink); font: inherit; cursor: pointer;
+}
+.breed-picker button::after {
+    content: ""; flex: none; width: .45rem; height: .45rem;
+    border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.breed-picker [aria-expanded="true"]::after { transform: rotate(225deg); }
+.breed-picker [role="listbox"] {
+    margin-top: .45rem; padding: .25rem; border: 1px solid var(--control-line); border-radius: .68rem;
+    background: var(--surface); overflow-y: auto; max-height: min(16rem, 42vh); overscroll-behavior: contain;
+}
+.breed-picker [role="option"] { cursor: pointer; padding: .55rem .75rem; border-radius: .45rem; min-height: var(--control-size); }
+.breed-picker [aria-selected="true"] { font-weight: 700; }
+.breed-picker [role="option"]:hover { background: var(--soft); }
+.breed-picker [role="option"].active { background: var(--ink); color: var(--surface); outline: 1px solid currentColor; outline-offset: -2px; }
+
+[data-booking-push-enable][hidden] { display: none; }

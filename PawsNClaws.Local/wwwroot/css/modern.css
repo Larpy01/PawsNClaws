@@ -1,0 +1,139 @@
+﻿:root {
+    --paws-radius: 12px;
+    --paws-shadow-1: 0 1px 2px rgb(24 24 27 / .06), 0 4px 14px rgb(24 24 27 / .05);
+}
+
+    :root[data-theme="dark"] {
+        --paws-shadow-1: 0 1px 0 rgb(255 255 255 / .04) inset, 0 8px 24px rgb(0 0 0 / .35);
+    }
+
+    :root[data-contrast="high"] {
+        --paws-shadow-1: none;
+    }
+/* keep borders as the only edge */
+
+/* Page heading: the 40px title is too loud for a work tool */
+.workspace-page-heading h1 {
+    font-size: clamp(1.5rem, 1.25rem + 1vw, 1.875rem);
+    font-weight: 650;
+    letter-spacing: -.02em;
+}
+
+.workspace-page-heading p {
+    font-size: .9375rem;
+}
+
+/* Cards: soft elevation, equal heights in a grid */
+.module-panel {
+    border-radius: 14px;
+    box-shadow: var(--paws-shadow-1);
+}
+
+.module-grid {
+    align-items: stretch;
+}
+
+    .module-grid > .module-panel {
+        margin-bottom: 0;
+    }
+
+/* Buttons: tighter radius reads as "tool", pills read as "marketing" */
+.workspace-module .btn {
+    border-radius: var(--paws-radius);
+    font-weight: 600;
+    transition: transform .12s ease, background-color .12s ease;
+}
+
+    .workspace-module .btn:active:not(:disabled) {
+        transform: scale(.98);
+    }
+
+/* Tables: quiet header, hover row, aligned numbers */
+.workspace-module .table > thead th {
+    font-size: .75rem;
+    font-weight: 650;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--paws-muted);
+    border-bottom: 1px solid var(--paws-border-strong);
+}
+
+.workspace-module .table > tbody > tr:hover > * {
+    background: var(--paws-accent);
+}
+
+.workspace-module .table td, .workspace-module .table th {
+    font-variant-numeric: tabular-nums;
+}
+/* Sticky header only works if the table scrolls inside a fixed-height box: */
+.table-scroll {
+    max-height: 70vh;
+    overflow: auto;
+}
+
+    .table-scroll thead th {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: var(--paws-surface);
+    }
+
+/* Alerts: tinted background, coloured left edge */
+.workspace-content .alert {
+    --tone: var(--paws-info);
+    border: 1px solid color-mix(in srgb, var(--tone) 30%, var(--paws-border));
+    border-inline-start: 4px solid var(--tone);
+    background: color-mix(in srgb, var(--tone) 9%, var(--paws-surface));
+    color: var(--paws-foreground);
+    border-radius: var(--paws-radius);
+}
+
+.workspace-content .alert-success {
+    --tone: var(--paws-success);
+}
+
+.workspace-content .alert-warning {
+    --tone: var(--paws-warning);
+}
+
+.workspace-content .alert-danger {
+    --tone: var(--paws-danger);
+}
+
+/* Status badges: one pattern for Paid, Low stock, Expired, etc. */
+.status {
+    --tone: var(--paws-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: .4rem;
+    padding: .15rem .6rem;
+    border-radius: 999px;
+    font-size: .8125rem;
+    font-weight: 600;
+    color: var(--tone);
+    background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+
+    .status::before {
+        content: "";
+        width: .5rem;
+        height: .5rem;
+        border-radius: 50%;
+        background: currentColor;
+    }
+
+.status-success {
+    --tone: var(--paws-success);
+}
+
+.status-warning {
+    --tone: var(--paws-warning);
+}
+
+.status-danger {
+    --tone: var(--paws-danger);
+}
+
+.status-info {
+    --tone: var(--paws-info);
+}

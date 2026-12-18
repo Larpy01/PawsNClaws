@@ -25,6 +25,6 @@ public interface IVisitBilling
     Task<VisitCashPrintout?> FindPaymentAsync(Guid visitId, Guid paymentId, CancellationToken token);
     Task<VisitBillDetails?> FindAsync(Guid visitId, CancellationToken token);
     Task<string?> IssueAsync(Guid visitId, Guid employeeId, CancellationToken token);
-    Task<string?> RecordCashAsync(Guid visitId, Guid revision, Guid operationId, decimal amount, decimal tendered,
+    Task<string?> RecordCashAsync(Guid visitId, Guid revision, Guid operationId, decimal tendered,
         Guid employeeId, CancellationToken token);
 }

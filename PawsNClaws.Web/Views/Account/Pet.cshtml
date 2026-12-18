@@ -1,15 +1,47 @@
+@using PawsNClaws.Domain.Entities
+@using PetBreeds = PawsNClaws.Application.Features.Customers.PetBreeds
 @model PetForm
-@{ ViewData["Title"] = ViewData["PetId"] is null ? "Add pet" : "Edit pet"; }
+@{
+    ViewData["Title"] = ViewData["PetId"] is null ? "Add pet" : "Edit pet";
+    var recorded = ViewData["RecordedPet"] as WebsitePet;
+}
 <section class="panel form-panel">
     <a asp-action="Index">Back to my account</a>
     <h1>@ViewData["Title"]</h1>
     <form asp-action="Pet" asp-route-id="@ViewData["PetId"]" method="post">
         <div asp-validation-summary="ModelOnly" role="alert"></div>
-        <label asp-for="Name"></label><input asp-for="Name" required /><span asp-validation-for="Name"></span>
+        <label asp-for="Name"></label><input asp-for="Name" required maxlength="100" /><span asp-validation-for="Name"></span>
         <label asp-for="Species"></label>
-        <select asp-for="Species" required><option value="">Select species</option><option>Cat</option><option>Dog</option></select>
+        <select asp-for="Species" required>
+            <option value="">Select species</option>
+            @foreach (var species in PetBreeds.BreedsBySpecies.Keys)
+            {
+                <option value="@species">@species</option>
+            }
+        </select>
         <span asp-validation-for="Species"></span>
-        <label asp-for="Breed">Breed (optional)</label><input asp-for="Breed" /><span asp-validation-for="Breed"></span>
+        <label asp-for="Breed">Breed (optional)</label>
+        <select asp-for="Breed">
+            <option value="">Select breed</option>
+            <option value="@PetBreeds.Other">@PetBreeds.Other</option>
+            @foreach (var group in PetBreeds.BreedsBySpecies)
+            {
+                <optgroup label="@group.Key" data-species="@group.Key">
+                    @foreach (var breed in group.Value)
+                    {
+                        <option value="@breed">@breed</option>
+                    }
+                </optgroup>
+            }
+            @if (recorded is not null && recorded.Species == Model.Species && !PetBreeds.IsChoice(recorded.Species, recorded.Breed))
+            {
+                <option value="@recorded.Breed" data-recorded-breed>@recorded.Breed</option>
+            }
+        </select>
+        <span asp-validation-for="Breed"></span>
         <button class="button">Save pet</button>
     </form>
 </section>
+@section Scripts {
+    <script src="~/js/pet-breeds.js" asp-append-version="true"></script>
+}

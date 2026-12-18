@@ -58,6 +58,9 @@ public sealed class InventoryWorkflowTests : IAsyncLifetime
         var service = Service;
         var receipt = new ReceivingCommand(Guid.NewGuid(), product.Id, "Supplier", "Invoice", "LOT-1", null,
             10, 8, 2, null, "Rejected at receiving", SupplierInvoiceVat: 12.34m);
+        var missingLot = await Assert.ThrowsAsync<InventoryRuleException>(() =>
+            service.ReceiveAsync(staff, receipt with { Lot = "  " }, [], ct));
+        Assert.Equal("Enter the lot or batch number.", missingLot.Message);
         await Assert.ThrowsAsync<InventoryRuleException>(() => service.ReceiveAsync(staff, receipt with { Reference = null }, [], ct));
         await Assert.ThrowsAsync<InventoryRuleException>(() => service.ReceiveAsync(staff, receipt with { SupplierInvoiceVat = 12.345m }, [], ct));
         using var receiptPhoto = Photo();
@@ -149,12 +152,12 @@ public sealed class InventoryWorkflowTests : IAsyncLifetime
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.ExecuteAsync(staff, adjustment, [], ct));
         using var invalidPhoto = new MemoryStream([0xff, 0xd8, 0xff, 0x00]);
         await Assert.ThrowsAsync<InventoryRuleException>(() => service.ReceiveAsync(staff,
-            new(Guid.NewGuid(), product.Id, "Supplier", null, null, null, 2, 1, 1, null, "Damaged"),
+            new(Guid.NewGuid(), product.Id, "Supplier", null, "PHOTO-TEST", null, 2, 1, 1, null, "Damaged"),
             [new("invalid.jpg", invalidPhoto)], ct));
         Assert.Empty(await _db.Set<StockReceipt>().ToListAsync(ct));
         Assert.Empty(_directory.EnumerateFiles());
         await Assert.ThrowsAsync<InventoryRuleException>(() => service.ReceiveAsync(staff,
-            new(Guid.NewGuid(), product.Id, "Supplier", null, null, null, 0.5m, 0.5m, 0, null, null), [], ct));
+            new(Guid.NewGuid(), product.Id, "Supplier", null, "QUANTITY-TEST", null, 0.5m, 0.5m, 0, null, null), [], ct));
     }
 
     [Fact]
@@ -174,7 +177,7 @@ public sealed class InventoryWorkflowTests : IAsyncLifetime
         Assert.Equal("The barcode already belongs to another product.", error.Message);
         Assert.Null(await _db.Products.Where(x => x.Id == second.Id).Select(x => x.Barcode).SingleAsync(ct));
 
-        await Service.ReceiveAsync(manager, new(Guid.NewGuid(), second.Id, "north pet supply", null, null,
+        await Service.ReceiveAsync(manager, new(Guid.NewGuid(), second.Id, "north pet supply", null, "SUPPLIER-TEST",
             null, 1, 1, 0, null, null), [], ct);
         Assert.Equal(supplier.Id, (await _db.Set<StockReceipt>().SingleAsync(ct)).SupplierId);
         Assert.Single(await _db.Set<InventorySupplier>().ToListAsync(ct));
@@ -246,6 +249,7 @@ public sealed class InventoryScreenTests(LocalAppFactory app) : IClassFixture<Lo
             ["OperationId"] = Guid.NewGuid().ToString(),
             ["ProductId"] = product.Id.ToString(),
             ["Supplier"] = "Screen test supplier",
+            ["Lot"] = "SCREEN-LOT",
             ["Delivered"] = "8",
             ["Accepted"] = "8",
             ["Rejected"] = "0",

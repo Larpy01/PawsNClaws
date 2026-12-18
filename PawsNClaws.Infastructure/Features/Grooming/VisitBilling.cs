@@ -81,22 +81,23 @@ public sealed class VisitBilling(LocalDbContext db) : IVisitBilling
         return null;
     }, token);
 
-    public Task<string?> RecordCashAsync(Guid visitId, Guid revision, Guid operationId, decimal amount, decimal tendered,
+    public Task<string?> RecordCashAsync(Guid visitId, Guid revision, Guid operationId, decimal tendered,
         Guid employeeId, CancellationToken token) => WriteAsync(async () =>
     {
-        if (!IsMoney(amount) || amount <= 0 || !IsMoney(tendered) || tendered < amount)
-            return "Enter a positive payment and cash received at least equal to it, with up to two decimal places.";
+        if (!IsMoney(tendered) || tendered <= 0)
+            return "Enter a positive cash amount with up to two decimal places.";
         if (operationId == Guid.Empty) return "Reload the bill before recording a payment.";
         var previous = await db.Set<GroomingCashPayment>().FindAsync([operationId], token);
         if (previous is not null)
-            return previous.VisitId == visitId && previous.Amount == amount && previous.Tendered == tendered &&
+            return previous.VisitId == visitId && previous.Tendered == tendered &&
                 previous.RecordedByEmployeeId == employeeId ? null : "This payment reference was already used.";
         var bill = await db.Set<GroomingBill>().SingleOrDefaultAsync(x => x.VisitId == visitId, token);
         if (bill is null || bill.Revision != revision)
             return "The bill changed. Review the balance and enter the payment again.";
         var paid = await db.Set<GroomingCashPayment>().Where(x => x.VisitId == visitId).SumAsync(x => x.Amount, token);
-        if (amount > bill.Total - bill.HomeDepositAmount - paid)
-            return "The payment cannot exceed the outstanding balance.";
+        var balance = bill.Total - bill.HomeDepositAmount - paid;
+        if (balance <= 0) return "This bill is already settled.";
+        var amount = Math.Min(tendered, balance);
         var cashError = await CashDrawer.RecordAsync(db, CashDrawerEntryKind.GroomingPayment, operationId, employeeId, amount, token);
         if (cashError is not null) return cashError;
         db.Add(new GroomingCashPayment

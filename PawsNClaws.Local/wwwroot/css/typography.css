@@ -1,10 +1,17 @@
+@font-face {
+    font-family: "Inter";
+    src: url("/fonts/InterVariable.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: swap;
+}
+
 :root {
-  --paws-font-family: Arial, Helvetica, sans-serif;
-  --bs-font-sans-serif: var(--paws-font-family);
+    --paws-font-family: "Inter", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+    --bs-font-sans-serif: var(--paws-font-family);
 }
 
 body {
-  font-family: var(--paws-font-family);
+    font-feature-settings: "cv11", "ss03";
 }
 
 button, input, select, textarea, code {

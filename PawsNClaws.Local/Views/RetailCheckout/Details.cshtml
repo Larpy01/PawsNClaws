@@ -21,10 +21,7 @@
 <div asp-validation-summary="All" class="text-danger" role="alert"></div>
 <p>Recorded @PhilippineDateTime.FormatUtc(Model.RecordedAtUtc)</p>
 <p>Sale reference <strong>@RetailSaleReference.Format(Model.Id)</strong></p>
-<details class="mb-3">
-    <summary>Full sale reference</summary>
-    <p class="text-break">@Model.Id</p>
-</details>
+<p class="text-break">Full sale reference <span class="user-select-all">@Model.Id</span></p>
 <div class="table-responsive" tabindex="0" role="region" aria-label="Items in this sale">
     <table class="table">
         <caption class="visually-hidden">Items in this sale</caption>

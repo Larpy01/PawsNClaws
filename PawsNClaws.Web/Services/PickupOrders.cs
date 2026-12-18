@@ -38,7 +38,7 @@ public sealed class PickupOrders(CloudDbContext db)
         var order = new WebsiteOrder
         {
             Id = id, CustomerId = customerId, Phone = review.Phone, Total = page.Total,
-            ItemsJson = JsonSerializer.Serialize(lines)
+            ItemsJson = JsonSerializer.Serialize(lines), SubmittedAtUtc = DateTime.UtcNow
         };
         db.WebsiteOrders.Add(order);
         try

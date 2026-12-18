@@ -23,7 +23,7 @@ else
             @foreach (var order in Model.Take(TablePagination.PageSize))
             {
                 <tr><th scope="row"><a asp-action="Details" asp-route-id="@order.Id">#@order.Id.ToString("N")[..8]</a></th>
-                    <td>@order.CustomerName</td><td>@PhilippineDateTime.FormatUtc(order.SubmittedAtUtc)</td>
+                    <td>@order.CustomerName</td><td>@PhilippineDateTime.FormatSubmission(order.SubmittedAtUtc)</td>
                     <td>@PhilippineMoney.Format(order.Total)</td><td>@order.Status</td></tr>
             }
             </tbody>

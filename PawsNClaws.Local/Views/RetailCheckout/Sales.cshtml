@@ -63,7 +63,13 @@ else
             <tbody>
             @foreach (var sale in Model.Take(TablePagination.PageSize))
             {
-                <tr><th scope="row"><a asp-action="Details" asp-route-id="@sale.Id" title="@sale.Id">@RetailSaleReference.Format(sale.Id)</a></th>
+                <tr><th scope="row">
+                        <a asp-action="Details" asp-route-id="@sale.Id">@RetailSaleReference.Format(sale.Id)</a>
+                        @if (!receiptHistory)
+                        {
+                            <small class="d-block text-break fw-normal user-select-all">@sale.Id</small>
+                        }
+                    </th>
                     <td>@PhilippineDateTime.FormatUtc(sale.RecordedAtUtc)</td><td class="text-end">@PhilippineMoney.Format(sale.Total)</td>
                     <td>@(sale.Cashier ?? "Unavailable")</td>
                     <td>@(sale.PaymentMethod == RetailPaymentMethod.Online ? "GCash / Online" : "Cash")</td>

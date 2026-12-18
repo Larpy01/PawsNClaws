@@ -268,6 +268,11 @@ public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) 
         foreach (var item in changed)
         {
             if (!records.TryGetValue(item.Id, out var order)) continue;
+            if (item.Status is WebsiteOrderStatus.Completed or WebsiteOrderStatus.Refunded)
+            {
+                order.ItemsJson = item.ItemsJson;
+                order.Total = item.Total;
+            }
             order.Status = item.Status;
             order.DecisionNote = item.DecisionNote;
             item.PublishedRevision = item.DecisionRevision;

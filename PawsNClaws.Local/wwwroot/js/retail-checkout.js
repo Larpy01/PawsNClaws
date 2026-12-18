@@ -1,8 +1,8 @@
 const checkout = document.querySelector("#retail-checkout");
 if (checkout) {
     const fallback = checkout.querySelector("#retail-product-fallback");
-    const fallbackSelects = [...fallback.querySelectorAll("select")];
-    const products = [...fallbackSelects[0].options].slice(1).map(option => ({
+    const fallbackSelects = fallback ? [...fallback.querySelectorAll("select")] : [];
+    const products = [...(fallbackSelects[0]?.options ?? [])].slice(1).map(option => ({
         id: option.value,
         name: option.dataset.name,
         sku: option.dataset.sku,
@@ -34,7 +34,7 @@ if (checkout) {
     const lineLimit = fallbackSelects.length;
     const resultLimit = 20;
     const cashFormat = /^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/;
-    let cashAmount = online.checked ? "" : amount.value;
+    let cashAmount = online?.checked ? "" : amount?.value;
 
     function formatCentavos(cents) {
         return (cents / 100n) + "." + (cents % 100n).toString().padStart(2, "0");
@@ -51,7 +51,7 @@ if (checkout) {
     }
 
     function updateTotal() {
-        let centavos = 0n;
+        let centavos = fallback ? 0n : toCentavos(checkout.elements.expectedTotal.value);
         let index = 0;
         for (const { product, productId, quantity, lineTotal } of cart.values()) {
             productId.name = "lines[" + index + "].ProductId";
@@ -64,18 +64,23 @@ if (checkout) {
         }
         const total = formatCentavos(centavos);
         checkout.elements.expectedTotal.value = total;
-        amount.min = online.checked ? "0" : total;
-        if (online.checked) amount.value = total;
+
+
         const divisor = 100n + vatPercent;
         const vat = (2n * centavos * vatPercent + divisor) / (2n * divisor);
         const summary = vatPercent > 0n
             ? "Total: " + money(centavos) + " (includes " + money(vat) + " VAT)"
             : "Total: " + money(centavos) + " (non-VAT)";
         if (totalLabel.textContent !== summary) totalLabel.textContent = summary;
-        emptyCart.hidden = cart.size > 0;
-        cartTable.hidden = cart.size === 0;
-        cartPages.hidden = cart.size === 0;
-        change.hidden = online.checked || cart.size === 0 || !cashFormat.test(amount.value);
+        if (fallback) {
+            emptyCart.hidden = cart.size > 0;
+            cartTable.hidden = cart.size === 0;
+            cartPages.hidden = cart.size === 0;
+        }
+        if (!amount) return;
+        amount.min = online.checked ? "0" : total;
+        if (online.checked) amount.value = total;
+        change.hidden = online.checked || (fallback && cart.size === 0) || !cashFormat.test(amount.value);
         if (change.hidden) return;
         const difference = toCentavos(amount.value) - centavos;
         const label = difference < 0n ? "Short by " + money(-difference) : "Change due: " + money(difference);
@@ -171,8 +176,8 @@ if (checkout) {
         updateTotal();
     }
 
-    search.addEventListener("input", renderResults);
-    search.addEventListener("keydown", event => {
+    search?.addEventListener("input", renderResults);
+    search?.addEventListener("keydown", event => {
         if (event.key === "Enter") event.preventDefault();
         if (event.key !== "ArrowDown") return;
         const first = searchResults.querySelector("button:not(:disabled)");
@@ -181,7 +186,7 @@ if (checkout) {
         first.focus();
     });
     checkout.addEventListener("submit", event => {
-        if (cart.size > 0) return;
+        if (!fallback || cart.size > 0) return;
         event.preventDefault();
         searchStatus.textContent = "Add at least one product to complete the sale.";
         search.focus();
@@ -191,7 +196,7 @@ if (checkout) {
         if (event.target === amount && !online.checked) cashAmount = amount.value;
         if (event.target.name) updateTotal();
     });
-    reference.addEventListener("paste", event => {
+    reference?.addEventListener("paste", event => {
         const text = event.clipboardData?.getData("text");
         if (!text || reference.selectionStart !== 0 || reference.selectionEnd !== reference.value.length) return;
         const trimmed = text.replace(/^ +| +$/g, "");
@@ -200,7 +205,7 @@ if (checkout) {
         reference.value = trimmed;
         reference.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    presets.addEventListener("click", event => {
+    presets?.addEventListener("click", event => {
         const preset = event.target.closest("[data-cash-amount]")?.dataset.cashAmount;
         if (!preset || online.checked) return;
         if (preset !== "exact" && (amount.validity.badInput || (amount.value && !cashFormat.test(amount.value)))) {
@@ -225,9 +230,12 @@ if (checkout) {
         if (line) line.quantity.value = String(Number(line.quantity.value) + Number(previousQuantity));
         else createLine(product, previousQuantity);
     }
-    fallback.disabled = true;
-    fallback.hidden = true;
-    checkout.querySelector("#retail-product-picker").hidden = false;
+    if (fallback) {
+        fallback.disabled = true;
+        fallback.hidden = true;
+        checkout.querySelector("#retail-product-picker").hidden = false;
+    }
     totalLabel.hidden = false;
-    showPaymentFields();
+    if (amount) showPaymentFields();
+    else updateTotal();
 }

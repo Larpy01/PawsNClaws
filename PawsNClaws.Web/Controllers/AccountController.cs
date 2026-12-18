@@ -1,3 +1,4 @@
+using PetBreeds = PawsNClaws.Application.Features.Customers.PetBreeds;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -70,6 +71,7 @@ public sealed class AccountController(CustomerPortal portal, SignInManager<Cloud
         ViewData["PetId"] = id;
         if (!id.HasValue) return View(new PetForm());
         var pet = await portal.FindPetAsync(customerId, id.Value, token);
+        ViewData["RecordedPet"] = pet;
         return pet is null ? NotFound() : View(new PetForm { Name = pet.Name, Species = pet.Species, Breed = pet.Breed });
     }
 
@@ -78,6 +80,12 @@ public sealed class AccountController(CustomerPortal portal, SignInManager<Cloud
     {
         if (await portal.CustomerIdAsync(User, token) is not Guid customerId) return Forbid();
         ViewData["PetId"] = id;
+        var recorded = id.HasValue ? await portal.FindPetAsync(customerId, id.Value, token) : null;
+        if (id.HasValue && recorded is null) return NotFound();
+        ViewData["RecordedPet"] = recorded;
+        if (!PetBreeds.IsChoice(input.Species, input.Breed) &&
+            (recorded is null || recorded.Species != input.Species || recorded.Breed != input.Breed))
+            ModelState.AddModelError(nameof(PetForm.Breed), "Choose a breed for the selected species.");
         if (!ModelState.IsValid) return View(input);
         try
         {

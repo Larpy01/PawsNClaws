@@ -1,0 +1,49 @@
+@*
+
+
+@model TechnicalRecoveryReview
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Review recovery copy";
+}
+<partial name="_TechnicalFeedback" />
+<p><a asp-action="Backups">Back to Backup &amp; recovery</a></p>
+<section class="module-panel">
+    <h2>@Model.Copy.Database</h2>
+    <dl>
+        <dt>Currently active database</dt><dd>@Model.ActiveDatabase</dd>
+        <dt>Backup completed (SQL Server time)</dt><dd>@DestructiveConfirmation.RecoveryLabel(Model.Copy.BackupFinishedAt)</dd>
+        <dt>Restored (SQL Server time)</dt><dd>@DestructiveConfirmation.RecoveryLabel(Model.Copy.RestoredAt)</dd>
+        <dt>Schema matches this app</dt><dd>@(Model.SchemaMatches ? "Yes" : "No")</dd>
+        <dt>Your System Admin sign-in matches the copy</dt><dd>@(Model.AdminMatches ? "Yes" : "No")</dd>
+        @if (Model.SchemaMatches)
+        {
+            <dt>Products</dt><dd>@Model.Products</dd>
+            <dt>Retail sales</dt><dd>@Model.Sales</dd>
+            <dt>Grooming appointments</dt><dd>@Model.Appointments</dd>
+        }
+    </dl>
+</section>
+<section class="module-panel mt-3">
+    <h2>Switch database</h2>
+    @if (Model.Selection is not null)
+    {
+        <p>@(Model.Selection == Model.ActiveDatabase ? "Recovery mode is active." : "A switch is already staged. Restart the internal app to activate it.")</p>
+    }
+    else if (!Model.SchemaMatches || !Model.AdminMatches)
+    {
+        <p>This copy is ineligible for switching. Use a copy with the current schema and your current System Admin sign-in.</p>
+    }
+    else
+    {
+        <p>Switching takes effect when the internal app restarts. Pause staff activity before continuing. Changes after the backup date are available only in the original database.</p>
+        <p>Website syncing pauses in recovery mode. Review website orders and bookings and check separately stored inventory evidence before resuming operations.</p>
+        <form asp-action="SwitchRecoveryCopy" asp-route-database="@Model.Copy.Database" method="post">
+            <label class="form-label" for="switch-confirmation">Type the recovery database name</label>
+            <input class="form-control mb-3" id="switch-confirmation" name="confirmation" maxlength="128"
+                   autocomplete="off" spellcheck="false" required />
+            <button class="btn btn-danger" type="submit">Switch to recovery copy</button>
+        </form>
+    }
+</section>
+
+*@

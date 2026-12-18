@@ -1,11 +1,15 @@
+@using System.Globalization
+@using PawsNClaws.Application.Features.Inventory
+@inject PawsNClaws.Application.Features.Products.RetailTax RetailTax
 @using PawsNClaws.Domain.Entities
 @using PawsNClaws.Infastructure.Features.Inventory
 @using PawsNClaws.Infastructure.Identity.Local
 @model WebsitePickupPage
 @{ ViewData["Title"] = ViewData["PageHeading"] = "Pickup order #" + Model.Order.Id.ToString("N")[..8]; }
 @section PageActions { <a asp-action="Index" class="btn btn-outline-primary">Back to pickup orders</a> }
-<p>@Model.Order.CustomerName · @Model.Order.Phone · @Model.Order.Status</p>
+<p>@Model.Order.CustomerName · @Model.Order.Phone · @Model.Order.Status · Submitted @PhilippineDateTime.FormatSubmission(Model.Order.SubmittedAtUtc)</p>
 @if (Model.Order.DecisionNote is { Length: > 0 } note) { <p>@note</p> }
+<h2 class="h5">@(Model.Order.Status is WebsiteOrderStatus.Completed or WebsiteOrderStatus.Refunded ? "Final order" : "Customer request")</h2>
 <ul>
     @foreach (var item in Model.Items)
     {
@@ -19,18 +23,20 @@
 }
 @if (Model.Order.Status is WebsiteOrderStatus.Completed or WebsiteOrderStatus.Refunded)
 {
-    <a asp-controller="RetailCheckout" asp-action="Details" asp-route-id="@Model.Order.Id">View POS receipt</a>
+    <a asp-controller="RetailCheckout" asp-action="Receipt" asp-route-id="@Model.Order.Id">View POS receipt</a>
 }
 @if (Model.Order.Status == WebsiteOrderStatus.Pending && InventoryAccess.Has(User, Permissions.PosCreateSale))
 {
-    <section class="module-panel mb-3">
-        <h2>Collect at the cash drawer</h2>
-        <form asp-action="Collect" asp-route-id="@Model.Order.Id" method="post" data-confirm="Confirm the cash received and record the pickup sale?">
-            <label for="tendered" class="form-label">Cash received (₱)</label>
-            <input id="tendered" name="tendered" type="number" min="0" step="0.01" required class="form-control mb-3" />
-            <button class="btn btn-primary">Record cash and complete pickup</button>
-        </form>
-    </section>
+    var products = (IReadOnlyList<RetailProduct>)ViewData["Products"]!;
+    <form id="retail-checkout" asp-action="Review" asp-route-id="@Model.Order.Id" method="post" class="mb-3"
+          data-vat-percent="@((RetailTax.Rate * 100).ToString("0", CultureInfo.InvariantCulture))">
+        <input type="hidden" name="expectedTotal" />
+        <p>Adjust products and quantities with the customer. Current shop prices apply. Payment happens at retail checkout.</p>
+        <partial name="_RetailItems" model="products" />
+        <p class="fw-bold mt-3" id="retail-total" role="status" hidden></p>
+        <button class="btn btn-primary" type="submit" id="retail-submit">Finalize details and continue to checkout</button>
+    </form>
+    <script src="~/js/retail-checkout.js" asp-append-version="true" defer></script>
     <section class="module-panel">
         <h2>Decline order</h2>
         <form asp-action="Decline" asp-route-id="@Model.Order.Id" method="post" data-confirm="Decline the pickup order and send the reason to the customer?">

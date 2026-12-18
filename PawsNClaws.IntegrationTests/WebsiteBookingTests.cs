@@ -330,6 +330,53 @@ public sealed class WebsiteBookingTests
     }
 
     [Fact]
+    public async Task Storefront_selects_breeds_by_species_and_keeps_an_existing_custom_breed()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var website = new WebsiteFactory();
+        using var customer = website.CreateBrowser();
+        await RegisterAndSignInAsync(customer, "breeds@example.test");
+
+        const string path = "/Account/Pet";
+        var page = await customer.GetStringAsync(path, token);
+        Assert.Contains("<select", page);
+        Assert.Contains("data-species=\"Cat\"", page);
+        Assert.Contains("data-species=\"Dog\"", page);
+        var filter = System.Text.RegularExpressions.Regex.Match(page, "src=\"(?<src>/js/pet-breeds[^\"]+)\"");
+        Assert.True(filter.Success);
+        Assert.Contains("filterBreeds", await customer.GetStringAsync(filter.Groups["src"].Value, token));
+
+        var fields = new Dictionary<string, string> { ["Name"] = "QA_MARK Max", ["Species"] = "Dog", ["Breed"] = "Persian" };
+        using var mismatch = await PostAsync(customer, path, fields);
+        Assert.Contains("Choose a breed for the selected species.", await mismatch.Content.ReadAsStringAsync(token));
+        await using var scope = website.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<CloudDbContext>();
+        Assert.False(await db.WebsitePets.AnyAsync(token));
+
+        fields["Breed"] = "Aspin";
+        using var saved = await PostAsync(customer, path, fields);
+        Assert.Equal(HttpStatusCode.Redirect, saved.StatusCode);
+        var pet = await db.WebsitePets.SingleAsync(token);
+        Assert.Equal("Aspin", pet.Breed);
+        pet.Breed = "Custom terrier";
+        await db.SaveChangesAsync(token);
+
+        var edit = $"{path}/{pet.Id}";
+        Assert.Contains("data-recorded-breed", await customer.GetStringAsync(edit, token));
+        fields["Breed"] = pet.Breed;
+        fields["Name"] = "QA_MARK Maxine";
+        using var retained = await PostAsync(customer, edit, fields);
+        Assert.Equal(HttpStatusCode.Redirect, retained.StatusCode);
+        fields["Species"] = "Cat";
+        using var invalid = await PostAsync(customer, edit, fields);
+        Assert.Contains("Choose a breed for the selected species.", await invalid.Content.ReadAsStringAsync(token));
+        await db.Entry(pet).ReloadAsync(token);
+        Assert.Equal("QA_MARK Maxine", pet.Name);
+        Assert.Equal("Custom terrier", pet.Breed);
+        Assert.Equal("Dog", pet.Species);
+    }
+
+    [Fact]
     public async Task Customer_can_submit_a_request_once_and_cannot_use_another_customers_pet()
     {
         var token = TestContext.Current.CancellationToken;
@@ -530,6 +577,14 @@ public sealed class WebsiteBookingTests
     }
 
     [Fact]
+    public void Pickup_submission_displays_Manila_time_and_flags_legacy_orders()
+    {
+        Assert.Equal("Not recorded", PawsNClaws.Local.Models.PhilippineDateTime.FormatSubmission(default));
+        Assert.Equal("12/14/2026 01:30 AM", PawsNClaws.Local.Models.PhilippineDateTime.FormatSubmission(
+            new DateTime(2026, 12, 13, 17, 30, 0, DateTimeKind.Unspecified)));
+    }
+
+    [Fact]
     public async Task Pickup_order_syncs_and_pos_collects_stock_and_cash_once()
     {
         var token = TestContext.Current.CancellationToken;
@@ -626,7 +681,11 @@ public sealed class WebsiteBookingTests
             ["productId"] = product.Id.ToString(), ["quantity"] = "2"
         }, "/Shop");
         Assert.Equal(HttpStatusCode.Redirect, quantityRestored.StatusCode);
+        var beforeCheckout = DateTime.UtcNow;
         using var created = await PostAsync(buyer, "/Cart/Checkout", new(confirmFields), "/Cart");
+        var submittedUtc = await websiteScope.ServiceProvider.GetRequiredService<CloudDbContext>().WebsiteOrders
+            .AsNoTracking().Select(order => order.SubmittedAtUtc).SingleAsync(token);
+        Assert.InRange(submittedUtc, beforeCheckout, DateTime.UtcNow);
         Assert.Equal(HttpStatusCode.Redirect, created.StatusCode);
         var orderPath = created.Headers.Location!.OriginalString;
         var orderId = Guid.Parse(orderPath.Split('/')[^1]);
@@ -637,29 +696,55 @@ public sealed class WebsiteBookingTests
         await sync.SyncOnceAsync(token);
         await sync.SyncOnceAsync(token);
         Assert.Equal(startingStock, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
-        Assert.Equal(orderId, await shop.WebsiteOrderInbox.Select(item => item.Id).SingleAsync(token));
+        var received = await shop.WebsiteOrderInbox.AsNoTracking().SingleAsync(token);
+        Assert.Equal(orderId, received.Id);
+        Assert.Equal(submittedUtc, received.SubmittedAtUtc);
+        Assert.Contains(PawsNClaws.Local.Models.PhilippineDateTime.FormatUtc(submittedUtc),
+            await staff.GetStringAsync("/PickupOrders", token));
         Assert.Contains("Received by shop", await buyer.GetStringAsync(orderPath, token));
 
         var details = $"/PickupOrders/Details/{orderId}";
-        var fields = new Dictionary<string, string> { ["tendered"] = "250.00" };
+        var editor = await staff.GetStringAsync(details, token);
+        var reviewPath = $"/RetailCheckout/Pickup/{orderId}";
+        Assert.Contains(reviewPath, editor);
+        Assert.Contains("retail-cart-lines", editor);
+        Assert.DoesNotContain("name=\"tendered\"", editor);
+        var selection = new Dictionary<string, string>
+        {
+            ["lines[0].ProductId"] = product.Id.ToString(), ["lines[0].Quantity"] = "1", ["expectedTotal"] = "100"
+        };
+        using var preview = await PostAsync(staff, reviewPath, new(selection), details);
+        var payment = await preview.Content.ReadAsStringAsync(token);
+        var paymentPath = reviewPath + "/Payment";
+        Assert.Contains(paymentPath, payment);
+        Assert.Contains("retail-cash-presets", payment);
+        var review = System.Text.RegularExpressions.Regex.Match(payment, "name=\"review\" value=\"([^\"]+)\"").Groups[1].Value;
+        Assert.NotEmpty(review);
+        Assert.Equal(200m, await shop.WebsiteOrderInbox.AsNoTracking().Select(order => order.Total).SingleAsync(token));
+        var fields = new Dictionary<string, string> { ["tendered"] = "250.00", ["review"] = review, ["paymentMethod"] = "Cash" };
+        using var invalid = await PostAsync(staff, paymentPath, new(fields) { ["review"] = "broken" }, details);
+        Assert.Contains("expired or is invalid", await invalid.Content.ReadAsStringAsync(token));
         product.Price = 105m;
         await shop.SaveChangesAsync(token);
-        using var changedPrice = await PostAsync(staff, $"/PickupOrders/Collect/{orderId}", new(fields), details);
+        using var changedPrice = await PostAsync(staff, paymentPath, new(fields), details);
         Assert.Equal(HttpStatusCode.OK, changedPrice.StatusCode);
         Assert.Contains("An item price changed", await changedPrice.Content.ReadAsStringAsync(token));
         Assert.False(await shop.Set<RetailSale>().AnyAsync(token));
         Assert.Equal(startingStock, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
         product.Price = 100m;
         await shop.SaveChangesAsync(token);
-        using var collected = await PostAsync(staff, $"/PickupOrders/Collect/{orderId}", new(fields), details);
+        using var collected = await PostAsync(staff, paymentPath, new(fields), details);
         Assert.Equal(HttpStatusCode.Redirect, collected.StatusCode);
-        using var replay = await PostAsync(staff, $"/PickupOrders/Collect/{orderId}", new(fields), "/RetailCheckout");
+        Assert.Equal($"/RetailCheckout/{orderId}/Receipt", collected.Headers.Location?.OriginalString);
+        using var replay = await PostAsync(staff, paymentPath, new(fields), "/RetailCheckout");
         Assert.Equal(collected.Headers.Location?.OriginalString, replay.Headers.Location?.OriginalString);
         Assert.Equal(orderId, await shop.Set<RetailSale>().Select(sale => sale.Id).SingleAsync(token));
-        Assert.Equal(startingStock - 2m, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
+        Assert.Equal(startingStock - 1m, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
         await sync.SyncOnceAsync(token);
         Assert.Contains("Paid and collected", await buyer.GetStringAsync(orderPath, token));
-        Assert.Contains("102 units in stock", await buyer.GetStringAsync("/Shop?query=brush", token));
+        Assert.Equal(100m, await websiteScope.ServiceProvider.GetRequiredService<CloudDbContext>().WebsiteOrders
+            .AsNoTracking().Select(order => order.Total).SingleAsync(token));
+        Assert.Contains("103 units in stock", await buyer.GetStringAsync("/Shop?query=brush", token));
 
         using var refunded = await PostAsync(supervisor, $"/RetailCheckout/{orderId}/Void", new()
         {
@@ -671,7 +756,7 @@ public sealed class WebsiteBookingTests
         Assert.Equal(startingStock, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
         var cashEntries = await shop.Set<CashDrawerEntry>().Where(entry => entry.ReferenceId == orderId)
             .Select(entry => entry.Amount).OrderBy(amount => amount).ToArrayAsync(token);
-        Assert.Equal(new[] { -200m, 200m }, cashEntries);
+        Assert.Equal(new[] { -100m, 100m }, cashEntries);
 
         var movementCount = await shop.InventoryMovements.CountAsync(token);
         using var addedAgain = await PostAsync(buyer, "/Cart/Set", new()
@@ -696,7 +781,7 @@ public sealed class WebsiteBookingTests
         Assert.Equal(declineDetails, declined.Headers.Location?.OriginalString);
         using var repeatedDecline = await PostAsync(staff, declinePath, new() { ["note"] = declineReason }, "/CashDrawer");
         Assert.Equal(declineDetails, repeatedDecline.Headers.Location?.OriginalString);
-        using var declinedCollection = await PostAsync(staff, $"/PickupOrders/Collect/{declinedOrderId}", new(fields), "/CashDrawer");
+        using var declinedCollection = await PostAsync(staff, $"/RetailCheckout/Pickup/{declinedOrderId}", new(selection), "/CashDrawer");
         Assert.Equal(HttpStatusCode.OK, declinedCollection.StatusCode);
         Assert.Contains("This pickup order has already been processed.", await declinedCollection.Content.ReadAsStringAsync(token));
         await sync.SyncOnceAsync(token);
@@ -708,6 +793,57 @@ public sealed class WebsiteBookingTests
         Assert.False(await shop.Set<CashDrawerEntry>().AnyAsync(entry => entry.ReferenceId == declinedOrderId, token));
         Assert.Equal(movementCount, await shop.InventoryMovements.CountAsync(token));
         Assert.Equal(startingStock, await shop.InventoryStocks.AsNoTracking().Select(item => item.QuantityOnHand).SingleAsync(token));
+    }
+
+    [Fact]
+    public async Task Pickup_order_replacement_uses_only_reviewed_stock_and_records_online_reference()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var local = new LocalAppFactory();
+        var cashier = await local.CreateEmployeeAsync(LocalRoles.Cashier);
+        using var staff = local.CreateBrowser();
+        using var session = await LocalAppFactory.SignInAsync(staff, cashier);
+        await using var scope = local.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<LocalDbContext>();
+        var product = new Product { SKU = "REPLACEMENT", Name = "New brush", Price = 55m };
+        var original = new WebsiteOrderLine(Guid.NewGuid(), "Discontinued brush", 1, 90m);
+        var order = new WebsiteOrderInboxItem
+        {
+            Id = Guid.NewGuid(), Total = original.UnitPrice, SubmittedAtUtc = DateTime.UtcNow,
+            ItemsJson = System.Text.Json.JsonSerializer.Serialize(new[] { original })
+        };
+        db.AddRange(order, product, new InventoryBatch { ProductId = product.Id, OnHand = 3 },
+            new InventoryStock { ProductId = product.Id, QuantityOnHand = 3 });
+        await db.SaveChangesAsync(token);
+
+        var details = $"/PickupOrders/Details/{order.Id}";
+        var path = $"/RetailCheckout/Pickup/{order.Id}";
+        Assert.Contains("Unavailable", await staff.GetStringAsync(details, token));
+        var selection = new Dictionary<string, string>
+        {
+            ["lines[0].ProductId"] = product.Id.ToString(), ["lines[0].Quantity"] = "4"
+        };
+        using var invalid = await PostAsync(staff, path, new(selection), details);
+        Assert.Contains("usable stock", await invalid.Content.ReadAsStringAsync(token));
+        selection["lines[0].Quantity"] = "2";
+        using var valid = await PostAsync(staff, path, selection, details);
+        var payment = await valid.Content.ReadAsStringAsync(token);
+        Assert.Contains(product.Name, payment);
+        Assert.DoesNotContain(original.Name, payment);
+        var review = System.Text.RegularExpressions.Regex.Match(payment, "name=\"review\" value=\"([^\"]+)\"").Groups[1].Value;
+        using var paid = await PostAsync(staff, path + "/Payment", new()
+        {
+            ["review"] = review, ["tendered"] = "110.00", ["paymentMethod"] = "Online",
+            ["onlinePaymentReference"] = "PAID-881122", ["lines[0].ProductId"] = original.ProductId.ToString()
+        }, details);
+        Assert.Equal($"/RetailCheckout/{order.Id}/Receipt", paid.Headers.Location?.OriginalString);
+        Assert.Contains("PAID-881122", await staff.GetStringAsync(paid.Headers.Location!, token));
+        Assert.False(await db.Set<CashDrawerEntry>().AnyAsync(token));
+        Assert.Equal(1m, await db.InventoryStocks.AsNoTracking().Select(stock => stock.QuantityOnHand).SingleAsync(token));
+        var settled = await db.WebsiteOrderInbox.AsNoTracking().SingleAsync(token);
+        Assert.Equal(110m, settled.Total);
+        Assert.Contains(product.Name, settled.ItemsJson);
+        Assert.DoesNotContain(original.Name, settled.ItemsJson);
     }
 
     private static Dictionary<string, string> PickupConfirmationFields(string reviewHtml)

@@ -26,6 +26,10 @@ public static class PhilippineDateTime
     public static string FormatUtc(DateTime timestamp) =>
         ToLocal(timestamp).ToString("MM'/'dd'/'yyyy hh':'mm tt", CultureInfo.InvariantCulture);
 
+    // Older orders did not capture submission time. Delivery is a different event.
+    public static string FormatSubmission(DateTime submittedAtUtc) =>
+        submittedAtUtc == default ? "Not recorded" : FormatUtc(submittedAtUtc);
+
     public static string FormatDate(DateOnly date) =>
         date.ToString("MM'/'dd'/'yyyy", CultureInfo.InvariantCulture);
 

@@ -8,7 +8,6 @@
     ViewData["Title"] = "Grooming bill";
     var canOpenVisit = (await AuthorizationService.AuthorizeAsync(User, Permissions.GroomingCatalogManage)).Succeeded;
     var canRecord = (await AuthorizationService.AuthorizeAsync(User, Permissions.PosCreateSale)).Succeeded;
-    var suggestedAmount = ViewData["PaymentAmount"] is decimal amount ? amount : Model.Balance;
     var tendered = ViewData["CashTendered"] as decimal?;
 }
 @{ ViewData["PageHeading"] = $"Grooming bill for {Model.Estimate.Pet}"; }
@@ -48,11 +47,6 @@
     <form asp-action="Cash" asp-route-visitId="@Model.VisitId" method="post" class="mb-4">
         <input type="hidden" name="revision" value="@Model.Revision" />
         <input type="hidden" name="operationId" value="@Guid.NewGuid()" />
-        <label class="d-block mb-2">Payment amount (₱)
-            <input name="amount" class="form-control" type="number" min="0.01" step="0.01" required
-                   max="@Model.Balance.ToString(CultureInfo.InvariantCulture)"
-                   value="@suggestedAmount.ToString(CultureInfo.InvariantCulture)" />
-        </label>
         <label class="d-block mb-2">Cash received (₱)
             <input name="tendered" class="form-control" type="number" min="0.01" step="0.01" required
                    value="@tendered?.ToString(CultureInfo.InvariantCulture)" />

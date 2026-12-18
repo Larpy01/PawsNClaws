@@ -102,9 +102,9 @@ public sealed partial class InventoryService(
                 supplierEntry = new InventorySupplier { Name = supplier, NormalizedName = normalizedName };
                 db.Add(supplierEntry);
             }
-            var lot = Optional(command.Lot, 100);
+            var lot = Required(command.Lot, 100, "Enter the lot or batch number.");
             if (accepted > 0 && product.TracksExpiry)
-                Require(lot is not null && command.ExpiryDate.HasValue, "This product requires a lot and expiry date.");
+                Require(command.ExpiryDate.HasValue, "This product requires an expiry date.");
             if (accepted > 0 && command.ExpiryDate.HasValue)
                 Require(command.ExpiryDate >= DateOnly.FromDateTime(DateTime.Today), "Expired stock cannot be accepted.");
             var receipt = new StockReceipt

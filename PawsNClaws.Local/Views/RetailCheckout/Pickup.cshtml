@@ -1,0 +1,34 @@
+@using System.Globalization
+@model WebsitePickupPage
+@inject PawsNClaws.Application.Features.Products.RetailTax RetailTax
+@{
+    ViewData["Title"] = ViewData["PageHeading"] = "Retail checkout · Pickup #" + Model.Order.Id.ToString("N")[..8];
+    var total = Model.Items.Sum(item => item.Quantity * item.UnitPrice);
+}
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<form asp-controller="PickupOrders" asp-action="Payment" asp-route-id="@Model.Order.Id" method="post" id="retail-checkout"
+      class="module-grid" data-vat-percent="@((RetailTax.Rate * 100).ToString("0", CultureInfo.InvariantCulture))">
+    <input type="hidden" name="review" value="@ViewData["Review"]" />
+    <input type="hidden" name="expectedTotal" value="@total.ToString(CultureInfo.InvariantCulture)" />
+    <section class="module-panel">
+        <h2>Final pickup items</h2>
+        <p>@Model.Order.CustomerName · @Model.Order.Phone</p>
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead><tr><th>Product</th><th>Quantity</th><th>Unit price</th><th>Amount</th></tr></thead>
+                <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr><th scope="row">@item.Name</th><td>@item.Quantity</td><td>@PhilippineMoney.Format(item.UnitPrice)</td>
+                        <td>@PhilippineMoney.Format(item.Quantity * item.UnitPrice)</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <p><strong>Total due @PhilippineMoney.Format(total)</strong> · @RetailTax.PriceLabel</p>
+        <p>Confirm the products and amount with the customer. The order changes only when you complete payment.</p>
+        <a class="btn btn-outline-primary" asp-controller="PickupOrders" asp-action="Details" asp-route-id="@Model.Order.Id">Return to original order</a>
+    </section>
+    <partial name="_RetailPayment" />
+</form>
+<script src="~/js/retail-checkout.js" asp-append-version="true" defer></script>

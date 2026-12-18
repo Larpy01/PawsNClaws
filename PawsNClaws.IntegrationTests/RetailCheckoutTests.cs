@@ -90,6 +90,8 @@ public sealed class RetailCheckoutTests(LocalAppFactory app) : IClassFixture<Loc
         Assert.Equal($"{checkout}/{operationId}/Receipt", receiptPath);
         var receipt = await browser.GetStringAsync($"{checkout}/{operationId}", token);
         Assert.Contains("aria-current=\"location\" href=\"/RetailCheckout/Sales\">Sale history</a>", receipt);
+        Assert.Contains($">{operationId}</span>", receipt);
+        Assert.DoesNotContain("<summary>Full sale reference</summary>", receipt);
         Assert.Contains(shampoo.Name, receipt);
         Assert.Contains(brush.Name, receipt);
         Assert.Contains("340.00", receipt);
@@ -147,6 +149,7 @@ public sealed class RetailCheckoutTests(LocalAppFactory app) : IClassFixture<Loc
         var shortReference = receiptRecord.Id.ToString("N")[..8].ToUpperInvariant();
         var filtered = await browser.GetStringAsync($"/RetailCheckout/Sales?search=%23{shortReference}&payment=Cash&refunded=false&sort=highest", token);
         Assert.Contains("#" + shortReference, filtered);
+        Assert.Contains($">{operationId}</small>", filtered);
         var excluded = await browser.GetStringAsync($"/RetailCheckout/Sales?search=%23{shortReference}&payment=Online", token);
         Assert.DoesNotContain("#" + shortReference + "</a>", excluded);
         var matches = await browser.GetStringAsync($"/Workspace/Search?query=%23{shortReference}", token);

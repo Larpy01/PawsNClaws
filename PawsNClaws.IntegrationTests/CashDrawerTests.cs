@@ -113,7 +113,7 @@ public sealed class CashDrawerTests(LocalAppFactory app) : IClassFixture<LocalAp
             await PostAsync(cashierBrowser, billPath + "/Cash", cashierCsrf, new()
             {
                 ["operationId"] = id.ToString(), ["revision"] = revision.ToString(),
-                ["amount"] = "150", ["tendered"] = "200"
+                ["tendered"] = "150"
             });
         using var payment = await GroomingCashAsync(paymentId, bill.Revision);
         Assert.Equal(billPath, payment.Headers.Location?.OriginalString);

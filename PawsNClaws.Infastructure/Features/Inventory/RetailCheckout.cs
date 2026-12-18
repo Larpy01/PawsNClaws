@@ -129,17 +129,13 @@ public sealed partial class InventoryService : IRetailCheckout
         CancellationToken token) =>
         CheckoutCoreAsync(actor, operationId, lines, tendered, expectedTotal, paymentMethod, onlinePaymentReference, false, token);
 
-    public async Task CollectPickupAsync(ClaimsPrincipal actor, Guid orderId, decimal tendered, CancellationToken token)
-    {
-        InventoryAccess.Demand(actor, Permissions.PosCreateSale);
-        var order = await db.WebsiteOrderInbox.AsNoTracking().SingleOrDefaultAsync(item => item.Id == orderId, token)
-            ?? throw new InventoryRuleException("The pickup order was not found.");
-        var lines = JsonSerializer.Deserialize<WebsiteOrderLine[]>(order.ItemsJson)!;
-        await CheckoutCoreAsync(actor, orderId, lines.Select(line => new RetailLineInput
+    public Task CollectPickupAsync(ClaimsPrincipal actor, Guid orderId, IReadOnlyList<WebsiteOrderLine> lines,
+        decimal tendered, RetailPaymentMethod paymentMethod, string? onlinePaymentReference, CancellationToken token) =>
+        CheckoutCoreAsync(actor, orderId, lines.Select(line => new RetailLineInput
         {
             ProductId = line.ProductId, Quantity = line.Quantity
-        }).ToArray(), tendered, order.Total, RetailPaymentMethod.Cash, null, true, token, lines);
-    }
+        }).ToArray(), tendered, lines.Sum(line => line.UnitPrice * line.Quantity), paymentMethod,
+            onlinePaymentReference, true, token, lines);
 
     public Task DeclinePickupAsync(ClaimsPrincipal actor, Guid orderId, string? note, CancellationToken token)
     {
@@ -202,7 +198,7 @@ public sealed partial class InventoryService : IRetailCheckout
             Require(products.Count == quantities.Count, "Choose active products that are available for retail sale.");
             if (pickupLines is not null)
                 Require(products.All(product => pickupLines.Any(line => line.ProductId == product.Id && line.UnitPrice == product.Price)),
-                    "An item price changed. Contact the customer and ask them to place a new order.");
+                    "An item price changed. Return to pickup details and confirm the updated prices with the customer.");
             var total = products.Sum(x => Money(x.Price)!.Value * quantities[x.Id]);
             Money(total);
             Require(expectedTotal is null || expectedTotal == total,
@@ -238,6 +234,9 @@ public sealed partial class InventoryService : IRetailCheckout
             db.Add(sale);
             if (pickup is not null)
             {
+                pickup.ItemsJson = JsonSerializer.Serialize(sale.Lines.Select(line =>
+                    new WebsiteOrderLine(line.ProductId, line.Name, line.Quantity, line.UnitPrice)));
+                pickup.Total = sale.Total;
                 pickup.Status = WebsiteOrderStatus.Completed;
                 pickup.DecisionRevision = Guid.NewGuid();
             }

@@ -63,60 +63,59 @@ public sealed class VisitBillingTests(LocalAppFactory app) : IClassFixture<Local
         Assert.Equal(1, await db.Set<GroomingBill>().CountAsync(x => x.VisitId == checkedInVisit.Id, token));
 
         using var deniedCash = await PostCashAsync(groomerBrowser, details, issuedBill.Revision, Guid.NewGuid(),
-            "200", "500", groomerToken, token);
+            "200", groomerToken, token);
         Assert.Contains("/Account/AccessDenied", deniedCash.Headers.Location?.OriginalString);
         using var noCashToken = await PostCashAsync(cashierBrowser, details, issuedBill.Revision, Guid.NewGuid(),
-            "200", "500", null, token);
+            "200", null, token);
         Assert.Equal(HttpStatusCode.BadRequest, noCashToken.StatusCode);
 
-        using var excessivePayment = await PostCashAsync(cashierBrowser, details, issuedBill.Revision, Guid.NewGuid(),
-            "651", "1000", cashierToken, token);
-        Assert.Equal(HttpStatusCode.OK, excessivePayment.StatusCode);
-        using var insufficientTender = await PostCashAsync(cashierBrowser, details, issuedBill.Revision, Guid.NewGuid(),
-            "200", "100", cashierToken, token);
-        Assert.Equal(HttpStatusCode.OK, insufficientTender.StatusCode);
+        using var zeroTender = await PostCashAsync(cashierBrowser, details, issuedBill.Revision, Guid.NewGuid(),
+            "0", cashierToken, token);
+        Assert.Equal(HttpStatusCode.OK, zeroTender.StatusCode);
         using var invalidPrecision = await PostCashAsync(cashierBrowser, details, issuedBill.Revision, Guid.NewGuid(),
-            "200.001", "500", cashierToken, token);
+            "200.001", cashierToken, token);
         Assert.Equal(HttpStatusCode.OK, invalidPrecision.StatusCode);
         Assert.Empty(await db.Set<GroomingCashPayment>().Where(x => x.VisitId == checkedInVisit.Id).ToListAsync(token));
 
         var firstOperation = Guid.NewGuid();
         using var firstCash = await PostCashAsync(cashierBrowser, details, issuedBill.Revision, firstOperation,
-            "200", "500", cashierToken, token);
+            "200", cashierToken, token);
         Assert.Equal(HttpStatusCode.Redirect, firstCash.StatusCode);
         Assert.Equal(details, firstCash.Headers.Location?.OriginalString);
         var firstPayment = await db.Set<GroomingCashPayment>().AsNoTracking().SingleAsync(x => x.VisitId == checkedInVisit.Id, token);
         Assert.Equal(firstOperation, firstPayment.Id);
         Assert.Equal(200m, firstPayment.Amount);
-        Assert.Equal(500m, firstPayment.Tendered);
+        Assert.Equal(200m, firstPayment.Tendered);
         Assert.Equal(cashier.Id, firstPayment.RecordedByEmployeeId);
         var afterFirst = await ReadBillAsync();
         Assert.NotEqual(issuedBill.Revision, afterFirst.Revision);
         var partialPage = await cashierBrowser.GetStringAsync(details, token);
         Assert.Contains("450.00", partialPage);
-        Assert.Contains("300.00", partialPage);
         var sameOperation = Guid.NewGuid();
         using var stale = await PostCashAsync(cashierBrowser, details, issuedBill.Revision, sameOperation,
-            "450", "500", cashierToken, token);
+            "500", cashierToken, token);
         Assert.Equal(HttpStatusCode.OK, stale.StatusCode);
         using var replay = await PostCashAsync(cashierBrowser, details, issuedBill.Revision, firstOperation,
-            "200", "500", cashierToken, token);
+            "200", cashierToken, token);
         Assert.Equal(HttpStatusCode.Redirect, replay.StatusCode);
         using var replayWithDifferentPayment = await PostCashAsync(cashierBrowser, details, afterFirst.Revision,
-            firstOperation, "210", "500", cashierToken, token);
+            firstOperation, "210", cashierToken, token);
         Assert.Equal(HttpStatusCode.OK, replayWithDifferentPayment.StatusCode);
         Assert.Equal(1, await db.Set<GroomingCashPayment>().CountAsync(x => x.VisitId == checkedInVisit.Id, token));
 
         using var finalCash = await PostCashAsync(cashierBrowser, details, afterFirst.Revision, sameOperation,
-            "450", "500", cashierToken, token);
+            "500", cashierToken, token);
         Assert.Equal(HttpStatusCode.Redirect, finalCash.StatusCode);
         var completed = await ReadBillAsync();
         using var afterSettlement = await PostCashAsync(cashierBrowser, details, completed.Revision, Guid.NewGuid(),
-            "1", "1", cashierToken, token);
+            "1", cashierToken, token);
         Assert.Equal(HttpStatusCode.OK, afterSettlement.StatusCode);
         var payments = await db.Set<GroomingCashPayment>().AsNoTracking().Where(x => x.VisitId == checkedInVisit.Id).ToListAsync(token);
         Assert.Equal(2, payments.Count);
         Assert.Equal(650m, payments.Sum(x => x.Amount));
+        var finalPayment = Assert.Single(payments, x => x.Id == sameOperation);
+        Assert.Equal(450m, finalPayment.Amount);
+        Assert.Equal(500m, finalPayment.Tendered);
 
         var printPath = $"{details}/Cash/{firstOperation}/Print";
         Assert.Contains(printPath, await cashierBrowser.GetStringAsync(details, token));
@@ -128,8 +127,7 @@ public sealed class VisitBillingTests(LocalAppFactory app) : IClassFixture<Local
         Assert.Contains("Sample owner", printed);
         Assert.Contains(firstOperation.ToString(), printed, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("200.00", printed);
-        Assert.Contains("500.00", printed);
-        Assert.Contains("300.00", printed);
+        Assert.Contains("0.00", printed);
         Assert.DoesNotContain(sameOperation.ToString(), printed, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("450.00", printed);
 
@@ -248,12 +246,8 @@ public sealed class VisitBillingTests(LocalAppFactory app) : IClassFixture<Local
         Assert.Equal(OffsiteStatus.Confirmed, afterCancellation.Status);
         Assert.Null(afterCancellation.HomeCancelledAtUtc);
 
-        using var doubleCharge = await PostCashAsync(browser, details, bill.Revision, Guid.NewGuid(),
-            "650", "650", csrf, token);
-        Assert.Equal(HttpStatusCode.OK, doubleCharge.StatusCode);
-        Assert.False(await db.Set<GroomingCashPayment>().AnyAsync(x => x.VisitId == visit.Id, token));
         using var settled = await PostCashAsync(browser, details, bill.Revision, Guid.NewGuid(),
-            "325", "350", csrf, token);
+            "350", csrf, token);
         Assert.Equal(details, settled.Headers.Location?.OriginalString);
         var payments = await db.Set<GroomingCashPayment>().AsNoTracking().Where(x => x.VisitId == visit.Id).ToListAsync(token);
         Assert.Equal(325m, Assert.Single(payments).Amount);
@@ -282,12 +276,12 @@ public sealed class VisitBillingTests(LocalAppFactory app) : IClassFixture<Local
     }
 
     private static async Task<HttpResponseMessage> PostCashAsync(HttpClient browser, string details, Guid revision,
-        Guid operationId, string amount, string tendered, string? antiforgery, CancellationToken token)
+        Guid operationId, string tendered, string? antiforgery, CancellationToken token)
     {
         var fields = new Dictionary<string, string>
         {
             ["revision"] = revision.ToString(), ["operationId"] = operationId.ToString(),
-            ["amount"] = amount, ["tendered"] = tendered
+            ["tendered"] = tendered
         };
         if (antiforgery is not null) fields["__RequestVerificationToken"] = antiforgery;
         using var form = new FormUrlEncodedContent(fields);

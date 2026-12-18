@@ -4,9 +4,6 @@
 @inject PawsNClaws.Application.Features.Products.RetailTax RetailTax
 @{
     ViewData["Title"] = "Retail checkout";
-    var lines = (RetailLineInput[])ViewData["Lines"]!;
-    var tendered = ViewData["Tendered"] as decimal?;
-    var isOnline = ViewData["OnlinePayment"] is true;
 }
 @{ ViewData["PageHeading"] = ViewData["Title"]; }
 <nav class="module-nav" aria-label="Retail screens">
@@ -28,107 +25,8 @@ else
           data-vat-percent="@((RetailTax.Rate * 100).ToString("0", CultureInfo.InvariantCulture))">
         <input type="hidden" name="operationId" value="@ViewData["OperationId"]" />
         <input type="hidden" name="expectedTotal" />
-        <section class="module-panel" aria-labelledby="sale-items-heading">
-            <h2 id="sale-items-heading">Sale items</h2>
-            <p>@RetailTax.PriceLabel</p>
-            <div id="retail-product-picker" hidden>
-                <label class="form-label" for="retail-product-search">Find by product name or SKU</label>
-                <input id="retail-product-search" type="search" class="form-control" autocomplete="off"
-                       maxlength="100" aria-controls="retail-product-results" aria-describedby="retail-search-status" />
-                <p id="retail-search-status" class="form-text" role="status">Type to find products and add them to the sale.</p>
-                <ul id="retail-product-results" class="list-group mb-3" aria-label="Matching products" hidden></ul>
-
-                <h3 id="retail-cart-heading">Selected products</h3>
-                <p id="retail-empty-cart">No products selected.</p>
-                <div id="retail-cart-table" class="table-responsive" tabindex="0" role="region" aria-labelledby="retail-cart-heading" hidden>
-                    <table class="table align-middle" data-server-pagination>
-                        <caption class="visually-hidden">Selected products</caption>
-                        <thead>
-                            <tr><th scope="col">Product</th><th scope="col">Quantity</th><th scope="col" class="text-end">Amount</th><th scope="col">Action</th></tr>
-                        </thead>
-                        <tbody id="retail-cart-lines"></tbody>
-                    </table>
-                </div>
-                <p id="retail-cart-pages" class="form-text" hidden>Page 1 of 1</p>
-                <template id="retail-cart-line">
-                    <tr>
-                        <th scope="row"><span data-product-label></span><small class="d-block fw-normal" data-product-details></small></th>
-                        <td>
-                            <input type="hidden" data-product-id />
-                            <input type="number" class="form-control" min="1" step="1" required data-product-quantity />
-                        </td>
-                        <td class="text-end" data-line-total></td>
-                        <td><button type="button" class="btn btn-sm btn-outline-danger action-with-icon" data-remove-product><partial name="_WorkspaceIcon" model='"close"' /> Remove</button></td>
-                    </tr>
-                </template>
-            </div>
-            <fieldset id="retail-product-fallback">
-                <legend class="visually-hidden">Choose sale products</legend>
-                @for (var i = 0; i < 10; i++)
-                {
-                    var line = lines.ElementAtOrDefault(i);
-                    <fieldset class="retail-sale-line mb-3">
-                        <legend class="fs-6 mb-0">Item @(i + 1)</legend>
-                        <div class="retail-line-fields">
-                            <div>
-                                <label class="form-label" for="product-@i">Product</label>
-                                <select id="product-@i" name="lines[@i].ProductId" class="form-select" required="@(i == 0)">
-                                    <option value="">Choose a product</option>
-                                    @foreach (var product in Model)
-                                    {
-                                        <option value="@product.Id" data-price="@product.Price.ToString(CultureInfo.InvariantCulture)"
-                                                data-name="@product.Name" data-sku="@product.Sku" data-usable="@decimal.Floor(product.Usable).ToString(CultureInfo.InvariantCulture)"
-                                                selected="@(line?.ProductId == product.Id)">@product.Name (@product.Sku) · @PhilippineMoney.Format(product.Price) · @product.Usable.ToString("0") available</option>
-                                    }
-                                </select>
-                            </div>
-                            <div>
-                                <label class="form-label" for="quantity-@i">Quantity</label>
-                                <input id="quantity-@i" name="lines[@i].Quantity" type="number" min="1" max="@int.MaxValue" step="1" value="@line?.Quantity" class="form-control" />
-                            </div>
-                        </div>
-                    </fieldset>
-                }
-            </fieldset>
-        </section>
-        <section class="module-panel" aria-labelledby="sale-payment-heading">
-            <h2 id="sale-payment-heading">Payment</h2>
-            <p id="retail-total" role="status" hidden></p>
-            <fieldset class="mb-3">
-                <legend class="fs-6">Payment method</legend>
-                <div class="btn-group">
-                    <input class="btn-check" type="radio" name="paymentMethod" id="retail-cash" value="Cash" checked="@(!isOnline)" />
-                    <label class="btn btn-outline-primary" for="retail-cash">Cash</label>
-                    <input class="btn-check" type="radio" name="paymentMethod" id="retail-online" value="Online" checked="@isOnline" />
-                    <label class="btn btn-outline-primary" for="retail-online">GCash / Online payment</label>
-                </div>
-            </fieldset>
-            <div class="mb-3" id="retail-online-details">
-                <label class="form-label" for="retail-online-reference">Online payment reference number</label>
-                <input class="form-control" id="retail-online-reference" name="onlinePaymentReference" type="text"
-                       maxlength="@InputFormats.PaymentReferenceMaxLength" pattern="@InputFormats.PaymentReferencePattern"
-                       data-validation-pattern-message="@InputFormats.PaymentReferenceError"
-                       value="@ViewData["OnlinePaymentReference"]" autocomplete="off"
-                       aria-describedby="retail-online-help" />
-                <div class="form-text" id="retail-online-help">Verify the full payment in the receiving account, then enter its reference.</div>
-            </div>
-            <label class="form-label d-block" for="retail-tendered">
-                <span id="retail-tendered-label">Amount received (₱)</span>
-                <input id="retail-tendered" name="tendered" type="number" min="0" step="0.01"
-                       data-validation-range-underflow="Cash received must cover the sale total."
-                       value="@tendered?.ToString(CultureInfo.InvariantCulture)" class="form-control money-input" required />
-            </label>
-            <div class="module-nav" id="retail-cash-presets" role="group" aria-label="Cash denominations" hidden>
-                <button type="button" class="btn btn-outline-primary" data-cash-amount="exact" data-validates-field="retail-tendered">Exact</button>
-                @foreach (var denomination in new[] { 1, 5, 10, 20, 50, 100, 200, 500, 1000 })
-                {
-                    var label = denomination.ToString("N0", CultureInfo.InvariantCulture);
-                    <button type="button" class="btn btn-outline-primary" data-cash-amount="@denomination" data-validates-field="retail-tendered" aria-label="Add ₱@label">+₱@label</button>
-                }
-            </div>
-            <p id="retail-change" class="fw-bold" role="status" hidden></p>
-            <button class="btn btn-primary action-with-icon" id="retail-submit"><partial name="_WorkspaceIcon" model='"check"' /> <span data-submit-label>Complete sale</span></button>
-        </section>
+        <partial name="_RetailItems" model="Model" />
+        <partial name="_RetailPayment" />
     </form>
 }
 <script src="~/js/retail-checkout.js" asp-append-version="true" defer></script>

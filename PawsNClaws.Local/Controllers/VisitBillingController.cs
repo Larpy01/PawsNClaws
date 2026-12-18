@@ -49,22 +49,19 @@ public sealed class VisitBillingController(IVisitBilling billing) : Controller
 
     [HttpPost("{visitId:guid}/Cash")]
     [Authorize(Policy = Permissions.PosCreateSale)]
-    public async Task<IActionResult> Cash(Guid visitId, Guid revision, Guid operationId, decimal? amount, decimal? tendered,
+    public async Task<IActionResult> Cash(Guid visitId, Guid revision, Guid operationId, decimal? tendered,
         CancellationToken token)
     {
         if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var employee)) return Forbid();
-        var error = !ModelState.IsValid || amount is null || tendered is null
-            ? "Enter both the payment amount and cash received."
-            : await billing.RecordCashAsync(visitId, revision, operationId, amount.Value, tendered.Value, employee, token);
+        var error = !ModelState.IsValid || tendered is null
+            ? "Enter the cash received."
+            : await billing.RecordCashAsync(visitId, revision, operationId, tendered.Value, employee, token);
         if (error is null) return RedirectToAction(nameof(Details), new { visitId });
         var bill = await billing.FindAsync(visitId, token);
         if (bill is null) return NotFound();
         ModelState.AddModelError(string.Empty, error);
         if (revision == bill.Revision)
-        {
-            ViewData["PaymentAmount"] = amount;
             ViewData["CashTendered"] = tendered;
-        }
         return View(nameof(Details), bill);
     }
 }

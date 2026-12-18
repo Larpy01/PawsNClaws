@@ -158,7 +158,7 @@ public sealed class InventoryAlertsTests(LocalAppFactory app) : IClassFixture<Lo
         {
             ["__RequestVerificationToken"] = await LocalAppFactory.GetAntiforgeryTokenAsync(staffClient, "/Inventory"),
             ["OperationId"] = Guid.NewGuid().ToString(), ["ProductId"] = low.Id.ToString(),
-            ["Supplier"] = "Alerts fixture", ["Delivered"] = "1", ["Accepted"] = "1"
+            ["Supplier"] = "Alerts fixture", ["Lot"] = "ALERTS-RECEIPT", ["Delivered"] = "1", ["Accepted"] = "1"
         });
         using var received = await staffClient.PostAsync("/Inventory/Receive", receipt, token);
         Assert.Equal(HttpStatusCode.Redirect, received.StatusCode);
