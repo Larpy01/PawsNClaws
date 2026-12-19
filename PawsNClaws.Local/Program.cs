@@ -71,9 +71,15 @@ if (!builder.Environment.IsDevelopment())
         options.Cookie.SecurePolicy = CookieSecurePolicy.Always);
 }
 
-builder.Services.AddDbContext<LocalDbContext>(options =>
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("LocalConnection")));
+var recoverySelectionPath = PawsNClaws.Infastructure.Features.Administration.RecoverySelection.ResolvePath(
+    builder.Configuration["Recovery:SelectionPath"], builder.Environment.ContentRootPath);
+builder.Services.AddSingleton(new PawsNClaws.Infastructure.Features.Administration.RecoverySelectionPath(recoverySelectionPath));
+var localConnection = builder.Configuration.GetConnectionString("LocalConnection");
+// A switch staged in Backup & recovery points the app at that recovery copy on the next start.
+if (PawsNClaws.Infastructure.Features.Administration.RecoverySelection.Read(recoverySelectionPath) is { } recoverySelection)
+    localConnection = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(localConnection)
+    { InitialCatalog = recoverySelection.Database }.ConnectionString;
+builder.Services.AddDbContext<LocalDbContext>(options => options.UseSqlServer(localConnection));
 
 
 builder.Services.ConfigureApplicationCookie(options =>

@@ -5,7 +5,6 @@ using PawsNClaws.Infastructure.Features.Administration;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Local.Models;
 using System.Security.Claims;
-using static System.Collections.Specialized.BitVector32;
 
 namespace PawsNClaws.Local.Controllers;
 
@@ -97,6 +96,7 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
             logger.LogInformation("Recovery copy {Database} restored from backup {BackupId} by account {AccountId}.",
                 database, backupId, User.FindFirstValue(ClaimTypes.NameIdentifier));
             TempData["TechnicalSuccess"] = $"Backup restored to {database}. Review the recovery database before switching the app to it.";
+            return RedirectToAction(nameof(ReviewRecoveryCopy), new { database });
         }
         catch (DatabaseRecoveryException exception)
         {
@@ -114,6 +114,50 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
             TempData["TechnicalError"] = $"SQL Server could not restore the recovery copy (error {errorCodes}). {detail}";
         }
         return RedirectToAction(nameof(Backups));
+    }
+
+    [HttpGet("backups/recovery/{database}")]
+    public async Task<IActionResult> ReviewRecoveryCopy(string database, CancellationToken token)
+    {
+        try
+        {
+            return await ReadRecoveryReviewAsync(database, token) is { } review ? View(review) : NotFound();
+        }
+        catch (Exception exception) when (exception is DatabaseRecoveryException or SqlException)
+        {
+            return RecoveryReviewFailed(exception, database);
+        }
+    }
+
+    [HttpPost("backups/recovery/{database}/switch")]
+    public async Task<IActionResult> SwitchRecoveryCopy(string database, string? confirmation, CancellationToken token)
+    {
+        if (!TryGetAccountId(out var accountId)) return Forbid();
+        try
+        {
+            if (await ReadRecoveryReviewAsync(database, token) is not { } review) return NotFound();
+            if (review.Selection is not null)
+                TempData["TechnicalError"] = "A recovery database is already staged or active. Restart the internal app, or remove the selection file, before staging another switch.";
+            else if (!review.SchemaMatches || !review.AdminMatches)
+                TempData["TechnicalError"] = "This copy is ineligible for switching. Use a copy with the current schema and your current System Admin sign-in.";
+            else if (!DestructiveConfirmation.Matches(confirmation, review.Copy.Database))
+                TempData["TechnicalError"] = "Type the recovery database name exactly to confirm the switch.";
+            else if (!RecoverySelection.TryStage(selection.Value,
+                         new RecoverySelectionState(review.Copy.Database, DateTime.UtcNow, accountId)))
+                TempData["TechnicalError"] = "Another switch was staged a moment ago. Review it before continuing.";
+            else
+            {
+                logger.LogWarning("Switch to recovery database {Database} staged by account {AccountId}.",
+                    review.Copy.Database, accountId);
+                TempData["TechnicalSuccess"] = "Switch staged. Pause staff activity and restart the internal app to activate it.";
+            }
+        }
+        catch (Exception exception) when (exception is DatabaseRecoveryException or SqlException
+                                              or IOException or UnauthorizedAccessException)
+        {
+            return RecoveryReviewFailed(exception, database);
+        }
+        return RedirectToAction(nameof(ReviewRecoveryCopy), new { database });
     }
 
     private bool TryGetAccountId(out Guid accountId) =>
