@@ -1,10 +1,11 @@
-using System.Security.Claims;
-using Microsoft.Data.SqlClient;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
 using PawsNClaws.Infastructure.Features.Administration;
 using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Local.Models;
+using System.Security.Claims;
+using static System.Collections.Specialized.BitVector32;
 
 namespace PawsNClaws.Local.Controllers;
 
@@ -14,7 +15,7 @@ namespace PawsNClaws.Local.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics, EmployeeAuditLogService audit,
     EmployeeManagementService employees, IConfiguration configuration,
-    DatabaseRecovery recovery, ILogger<TechnicalConsoleController> logger) : Controller
+    DatabaseRecovery recovery, RecoverySelectionPath selection, ILogger<TechnicalConsoleController> logger) : Controller
 {
     [HttpGet("audit")]
     public async Task<IActionResult> Audit(Guid? account, string? @event, DateOnly? from, DateOnly? through,
@@ -112,6 +113,29 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
                 : "Check the SQL Server log for the failed step, then verify that the backup is readable and the recovery directories have space.";
             TempData["TechnicalError"] = $"SQL Server could not restore the recovery copy (error {errorCodes}). {detail}";
         }
+        return RedirectToAction(nameof(Backups));
+    }
+
+    private bool TryGetAccountId(out Guid accountId) =>
+    Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out accountId);
+
+    private async Task<TechnicalRecoveryReview?> ReadRecoveryReviewAsync(string database, CancellationToken token)
+    {
+        if (!TryGetAccountId(out var accountId)) return null;
+        if (await recovery.ReviewCopyAsync(database, accountId, token) is not { } check) return null;
+        return new TechnicalRecoveryReview(check.Copy, recovery.ActiveDatabase, check.SchemaMatches, check.AdminMatches,
+            check.Products, check.Sales, check.Appointments, RecoverySelection.Read(selection.Value)?.Database);
+    }
+
+    private IActionResult RecoveryReviewFailed(Exception exception, string database)
+    {
+        logger.LogWarning(exception, "Recovery copy {Database} could not be reviewed or staged.", database);
+        TempData["TechnicalError"] = exception switch
+        {
+            DatabaseRecoveryException => exception.Message,
+            SqlException => "SQL Server could not read the recovery copy. Check that the database is online and that the site's SQL login can access it.",
+            _ => "The app could not write the recovery selection file. Check permissions on its App_Data folder."
+        };
         return RedirectToAction(nameof(Backups));
     }
 

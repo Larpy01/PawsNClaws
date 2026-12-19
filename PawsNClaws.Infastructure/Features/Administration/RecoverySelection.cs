@@ -1,69 +1,63 @@
-using System.Security.Cryptography;
-using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
-using Microsoft.Data.SqlClient;
 
 namespace PawsNClaws.Infastructure.Features.Administration;
 
-public sealed partial class RecoverySelection
+public sealed record RecoverySelectionState(string Database, DateTime StagedAtUtc, Guid StagedBy);
+
+/// <summary>Absolute path of the file that stages a switch to a recovery database.</summary>
+public sealed record RecoverySelectionPath(string Value);
+
+public static partial class RecoverySelection
 {
-    private readonly string? selectionPath;
+    // [0-9] (not \d) and \z (not $) so Unicode digits and a trailing newline are rejected.
+    [GeneratedRegex(@"^PawsNClaws_Recovery_[0-9]{8}_[0-9]{6}_[0-9a-f]{32}\z",
+        RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 250)]
+    private static partial Regex RecoveryName();
 
-    public RecoverySelection(string? connectionString)
+    public static bool IsRecoveryName(string? name) =>
+        name is { Length: <= 128 } && RecoveryName().IsMatch(name);
+
+    public static string ResolvePath(string? configured, string contentRoot) =>
+        Path.GetFullPath(string.IsNullOrWhiteSpace(configured)
+            ? Path.Combine(contentRoot, "App_Data", "recovery-selection.json")
+            : configured.Trim(), contentRoot);
+
+    public static RecoverySelectionState? Read(string path)
     {
-        if (string.IsNullOrWhiteSpace(connectionString)) return;
-        var settings = new SqlConnectionStringBuilder(connectionString);
-        if (string.IsNullOrWhiteSpace(settings.InitialCatalog)) return;
-        PrimaryDatabase = settings.InitialCatalog;
-        var identity = settings.DataSource.ToUpperInvariant() + "\n" + PrimaryDatabase.ToUpperInvariant();
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
-        selectionPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "PawsNClaws", "RecoverySelection", key + ".txt");
-    }
-
-    public string? PrimaryDatabase { get; }
-
-    [GeneratedRegex(@"\APawsNClaws_Recovery_[0-9]{8}_[0-9]{6}_[a-fA-F0-9]{32}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex CopyName();
-
-    public static bool IsCopyName(string? value) => value is not null && CopyName().IsMatch(value);
-
-    public string? Read()
-    {
-        if (selectionPath is null) return null;
         try
         {
-            var value = File.ReadAllText(selectionPath).Trim();
-            return IsCopyName(value) ? value : throw new DatabaseRecoveryException("The saved recovery selection is invalid.");
+            if (!File.Exists(path)) return null;
+            var state = JsonSerializer.Deserialize<RecoverySelectionState>(File.ReadAllText(path));
+            return state is not null && IsRecoveryName(state.Database) ? state : null;
         }
-        catch (FileNotFoundException) { return null; }
-        catch (DirectoryNotFoundException) { return null; }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
     }
 
-    public string? ResolveConnection(string? connectionString, string? selectedDatabase)
+    public static bool TryStage(string path, RecoverySelectionState state)
     {
-        if (selectedDatabase is null) return connectionString;
-        if (!IsCopyName(selectedDatabase) || PrimaryDatabase is null)
-            throw new DatabaseRecoveryException("The recovery selection is invalid.");
-        return new SqlConnectionStringBuilder(connectionString) { InitialCatalog = selectedDatabase }.ConnectionString;
-    }
-
-    public void Stage(string database)
-    {
-        if (selectionPath is null || !IsCopyName(database))
-            throw new DatabaseRecoveryException("Select a valid recovery database.");
-        var directory = Path.GetDirectoryName(selectionPath)!;
-        Directory.CreateDirectory(directory);
-        var pendingFile = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
+        if (!IsRecoveryName(state.Database))
+            throw new ArgumentException("Only a recovery database can be staged.", nameof(state));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var temporary = $"{path}.{Guid.NewGuid():N}.tmp";
+        File.WriteAllText(temporary, JsonSerializer.Serialize(state));
         try
         {
-            File.WriteAllText(pendingFile, database);
-            // The first confirmed switch wins. Readers never see a partial value.
-            File.Move(pendingFile, selectionPath);
+            File.Move(temporary, path, overwrite: false); // first writer wins
+            return true;
         }
-        finally
+        catch (IOException) when (File.Exists(path))
         {
-            File.Delete(pendingFile);
+            File.Delete(temporary);
+            return false;
+        }
+        catch
+        {
+            File.Delete(temporary);
+            throw;
         }
     }
 }

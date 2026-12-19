@@ -1,13 +1,18 @@
-using System.Data;
-using System.Globalization;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using PawsNClaws.Infastructure.Identity.Local;
 using PawsNClaws.Infastructure.Persistence.Local;
+using System.Data;
+using System.Globalization;
 
 namespace PawsNClaws.Infastructure.Features.Administration;
 
 public sealed record RecoveryVersion(Guid Id, DateTime FinishedAt);
 public sealed record RecoveryVersions(bool Available, IReadOnlyList<RecoveryVersion> Items);
+public sealed record RecoveryCopy(string Database, DateTime BackupFinishedAt, DateTime RestoredAt);
+
+public sealed record RecoveryCopyCheck(RecoveryCopy Copy, bool SchemaMatches, bool AdminMatches,
+    long Products, long Sales, long Appointments);
 public sealed class DatabaseRecoveryException(string message) : Exception(message);
 
 public sealed class DatabaseRecovery(LocalDbContext db)
@@ -120,6 +125,123 @@ public sealed class DatabaseRecovery(LocalDbContext db)
         Add(restore, "@position", SqlDbType.Int, position);
         await restore.ExecuteNonQueryAsync(token);
         return name;
+    }
+
+    /// <summary>The database this app is connected to right now.</summary>
+    public string ActiveDatabase => new SqlConnectionStringBuilder(db.Database.GetConnectionString()).InitialCatalog;
+
+    public async Task<RecoveryCopyCheck?> ReviewCopyAsync(string database, Guid adminId, CancellationToken token)
+    {
+        if (!RecoverySelection.IsRecoveryName(database)) return null;
+        var copy = await FindCopyAsync(database, token);
+        if (copy is null) return null;
+
+        var adminHash = await db.Users.AsNoTracking()
+            .Where(user => user.Id == adminId && user.IsActive)
+            .Select(user => user.PasswordHash)
+            .SingleOrDefaultAsync(token);
+
+        await using var connection = await OpenCopyAsync(copy.Database, token);
+        var schemaMatches = await SchemaMatchesAsync(connection, token);
+        var adminMatches = adminHash is not null && await AdminMatchesAsync(connection, adminId, adminHash, token);
+        long products = 0, sales = 0, appointments = 0;
+        if (schemaMatches)
+        {
+            products = await CountAsync(connection, "Products", token);
+            sales = await CountAsync(connection, "RetailSales", token);
+            appointments = await CountAsync(connection, "GroomingAppointments", token);
+        }
+        return new(copy, schemaMatches, adminMatches, products, sales, appointments);
+    }
+
+    private async Task<RecoveryCopy?> FindCopyAsync(string database, CancellationToken token)
+    {
+        await using var connection = await OpenAsync(token);
+        await using var command = Command(connection, """
+            SELECT TOP (1) d.name, b.backup_finish_date, h.restore_date
+            FROM sys.databases AS d
+            INNER JOIN msdb.dbo.restorehistory AS h ON h.destination_database_name = d.name
+            INNER JOIN msdb.dbo.backupset AS b ON b.backup_set_id = h.backup_set_id
+            WHERE d.name = @database AND d.state = 0 AND HAS_DBACCESS(d.name) = 1
+              AND b.name = @backupName AND b.type = 'D'
+            ORDER BY h.restore_date DESC
+            """, 10);
+        Add(command, "@database", SqlDbType.NVarChar, database);
+        Add(command, "@backupName", SqlDbType.NVarChar, BackupName);
+        await using var reader = await command.ExecuteReaderAsync(token);
+        return await reader.ReadAsync(token)
+            ? new RecoveryCopy(reader.GetString(0), reader.GetDateTime(1), reader.GetDateTime(2))
+            : null;
+    }
+
+    private async Task<SqlConnection> OpenCopyAsync(string database, CancellationToken token)
+    {
+        if (!RecoverySelection.IsRecoveryName(database))
+            throw new DatabaseRecoveryException("Only a recovery copy can be reviewed.");
+        var settings = new SqlConnectionStringBuilder(db.Database.GetConnectionString())
+        {
+            Pooling = false,
+            InitialCatalog = database
+        };
+        var connection = new SqlConnection(settings.ConnectionString);
+        try
+        {
+            await connection.OpenAsync(token);
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task<bool> SchemaMatchesAsync(SqlConnection connection, CancellationToken token)
+    {
+        var expected = db.Database.GetMigrations().ToHashSet(StringComparer.Ordinal);
+        var applied = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            await using var command = Command(connection, "SELECT [MigrationId] FROM [dbo].[__EFMigrationsHistory]", 30);
+            await using var reader = await command.ExecuteReaderAsync(token);
+            while (await reader.ReadAsync(token)) applied.Add(reader.GetString(0));
+        }
+        catch (SqlException exception) when (exception.Number == 208)
+        {
+            return false; // no migration history: not a database this app created
+        }
+        return applied.SetEquals(expected);
+    }
+
+    private static async Task<bool> AdminMatchesAsync(SqlConnection connection, Guid adminId, string passwordHash,
+        CancellationToken token)
+    {
+        try
+        {
+            await using var command = Command(connection, """
+                SELECT COUNT_BIG(*)
+                FROM [dbo].[AspNetUsers] AS u
+                INNER JOIN [dbo].[AspNetUserRoles] AS ur ON ur.UserId = u.Id
+                INNER JOIN [dbo].[AspNetRoles] AS r ON r.Id = ur.RoleId
+                WHERE u.Id = @id AND u.IsActive = 1 AND u.PasswordHash = @hash AND r.NormalizedName = @role
+                  AND (u.LockoutEnd IS NULL OR u.LockoutEnd <= SYSDATETIMEOFFSET())
+                """, 30);
+            Add(command, "@id", SqlDbType.UniqueIdentifier, adminId);
+            Add(command, "@hash", SqlDbType.NVarChar, passwordHash);
+            Add(command, "@role", SqlDbType.NVarChar, LocalRoles.SuperAdmin.ToUpperInvariant());
+            return (long)(await command.ExecuteScalarAsync(token))! > 0;
+        }
+        catch (SqlException exception) when (exception.Number is 207 or 208)
+        {
+            return false; // missing column or table: the copy's schema differs
+        }
+    }
+
+    private static async Task<long> CountAsync(SqlConnection connection, string table, CancellationToken token)
+    {
+        // `table` is always a literal from ReviewCopyAsync, never user input.
+        await using var command = Command(connection, $"SELECT COUNT_BIG(*) FROM [dbo].[{table}]", 60);
+        return (long)(await command.ExecuteScalarAsync(token))!;
     }
 
     private async Task<SqlConnection> OpenAsync(CancellationToken token)

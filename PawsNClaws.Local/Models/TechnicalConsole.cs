@@ -11,3 +11,6 @@ public sealed record TechnicalBackups(BackupHistory History, BackupJobHistory? J
 public sealed record TechnicalAudit(TechnicalAuditFilter Filter, EmployeeAuditLogPageDto Log,
     IReadOnlyList<EmployeeDto> Accounts);
 public sealed record TechnicalAuditFilter(Guid? Account, string? Event, DateOnly? From, DateOnly? Through);
+
+public sealed record TechnicalRecoveryReview(RecoveryCopy Copy, string ActiveDatabase, bool SchemaMatches,
+    bool AdminMatches, long Products, long Sales, long Appointments, string? Selection);
