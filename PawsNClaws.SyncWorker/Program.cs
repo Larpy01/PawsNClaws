@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using PawsNClaws.Infastructure.Persistence.Cloud;
 using PawsNClaws.Infastructure.Persistence.Local;
 using PawsNClaws.SyncWorker;
+using PawsNClaws.Infastructure.Features.Administration;
 
 var builder = Host.CreateApplicationBuilder(args);
 var local = builder.Configuration.GetConnectionString("LocalConnection")
@@ -13,6 +14,10 @@ builder.Services.AddDbContext<CloudDbContext>(options => options.UseSqlServer(cl
 var oneSignal = new OneSignalOptions(builder.Configuration);
 oneSignal.Validate();
 builder.Services.AddSingleton(oneSignal);
+var recoverySelectionSetting = builder.Configuration["Recovery:SelectionPath"];
+if (!string.IsNullOrWhiteSpace(recoverySelectionSetting))
+    builder.Services.AddSingleton(new RecoverySelectionPath(
+        RecoverySelection.ResolvePath(recoverySelectionSetting, builder.Environment.ContentRootPath)));
 builder.Services.AddHostedService<Worker>();
 if (oneSignal.Enabled)
 {

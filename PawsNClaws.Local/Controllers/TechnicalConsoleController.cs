@@ -14,7 +14,8 @@ namespace PawsNClaws.Local.Controllers;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics, EmployeeAuditLogService audit,
     EmployeeManagementService employees, IConfiguration configuration,
-    DatabaseRecovery recovery, RecoverySelectionPath selection, ILogger<TechnicalConsoleController> logger) : Controller
+    DatabaseRecovery recovery, RecoverySelectionPath selection, ShopDatabase shopDatabase,
+    ILogger<TechnicalConsoleController> logger) : Controller
 {
     [HttpGet("audit")]
     public async Task<IActionResult> Audit(Guid? account, string? @event, DateOnly? from, DateOnly? through,
@@ -49,6 +50,7 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
     [HttpGet("backups")]
     public async Task<IActionResult> Backups(CancellationToken token)
     {
+        ViewData["RecoveryDatabase"] = shopDatabase.InRecoveryMode ? shopDatabase.ActiveDatabase : null;
         var job = configuration["Backups:SqlAgentJobName"]?.Trim();
         return View(new TechnicalBackups(await diagnostics.ReadBackupsAsync(token),
             string.IsNullOrEmpty(job) ? null : await diagnostics.ReadBackupJobFailuresAsync(job, token),
@@ -136,8 +138,8 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
         try
         {
             if (await ReadRecoveryReviewAsync(database, token) is not { } review) return NotFound();
-            if (review.Selection is not null)
-                TempData["TechnicalError"] = "A recovery database is already staged or active. Restart the internal app, or remove the selection file, before staging another switch.";
+            if (review.Selection is not null || shopDatabase.InRecoveryMode)
+                TempData["TechnicalError"] = "A recovery database is already staged or active. Return to the shop database before switching to another copy.";
             else if (!review.SchemaMatches || !review.AdminMatches)
                 TempData["TechnicalError"] = "This copy is ineligible for switching. Use a copy with the current schema and your current System Admin sign-in.";
             else if (!DestructiveConfirmation.Matches(confirmation, review.Copy.Database))
@@ -147,9 +149,10 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
                 TempData["TechnicalError"] = "Another switch was staged a moment ago. Review it before continuing.";
             else
             {
-                logger.LogWarning("Switch to recovery database {Database} staged by account {AccountId}.",
-                    review.Copy.Database, accountId);
-                TempData["TechnicalSuccess"] = "Switch staged. Pause staff activity and restart the internal app to activate it.";
+                shopDatabase.UseRecovery(review.Copy.Database);
+                logger.LogWarning("Account {AccountId} switched the app to recovery database {Database}.",
+                    accountId, review.Copy.Database);
+                TempData["TechnicalSuccess"] = $"The app is now using {review.Copy.Database}. Staff may be asked to sign in again.";
             }
         }
         catch (Exception exception) when (exception is DatabaseRecoveryException or SqlException
@@ -160,6 +163,33 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
         return RedirectToAction(nameof(ReviewRecoveryCopy), new { database });
     }
 
+    [HttpPost("backups/recovery/leave")]
+    public IActionResult LeaveRecoveryMode(string? confirmation)
+    {
+        if (!TryGetAccountId(out var accountId)) return Forbid();
+        if (!shopDatabase.InRecoveryMode && RecoverySelection.Read(selection.Value) is null)
+            TempData["TechnicalError"] = "The app is already using the shop database.";
+        else if (!DestructiveConfirmation.Matches(confirmation, shopDatabase.ConfiguredDatabase))
+            TempData["TechnicalError"] = "Type the shop database name exactly to confirm.";
+        else
+        {
+            var leaving = shopDatabase.ActiveDatabase;
+            try
+            {
+                RecoverySelection.Clear(selection.Value);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return RecoveryReviewFailed(exception, leaving);
+            }
+            shopDatabase.UseConfigured();
+            logger.LogWarning("Account {AccountId} returned from recovery database {Database} to the shop database.",
+                accountId, leaving);
+            TempData["TechnicalSuccess"] = $"The app is using {shopDatabase.ConfiguredDatabase} again. Changes made in {leaving} stay only in that copy.";
+        }
+        return RedirectToAction(nameof(Backups));
+    }
+
     private bool TryGetAccountId(out Guid accountId) =>
     Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out accountId);
 
@@ -168,7 +198,8 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
         if (!TryGetAccountId(out var accountId)) return null;
         if (await recovery.ReviewCopyAsync(database, accountId, token) is not { } check) return null;
         return new TechnicalRecoveryReview(check.Copy, recovery.ActiveDatabase, check.SchemaMatches, check.AdminMatches,
-            check.Products, check.Sales, check.Appointments, RecoverySelection.Read(selection.Value)?.Database);
+            check.Products, check.Sales, check.Appointments, RecoverySelection.Read(selection.Value)?.Database,
+            shopDatabase.ConfiguredDatabase);
     }
 
     private IActionResult RecoveryReviewFailed(Exception exception, string database)
@@ -178,7 +209,7 @@ public sealed class TechnicalConsoleController(TechnicalDiagnostics diagnostics,
         {
             DatabaseRecoveryException => exception.Message,
             SqlException => "SQL Server could not read the recovery copy. Check that the database is online and that the site's SQL login can access it.",
-            _ => "The app could not write the recovery selection file. Check permissions on its App_Data folder."
+            _ => "The app could not update the recovery selection file. Check permissions on the folder that holds it."
         };
         return RedirectToAction(nameof(Backups));
     }

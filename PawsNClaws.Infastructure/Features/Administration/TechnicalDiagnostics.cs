@@ -10,7 +10,7 @@ public sealed record DatabaseBackup(DateTime FinishedAt, string Type, bool WithC
 public sealed record BackupHistory(bool Available, IReadOnlyList<DatabaseBackup> Items);
 public sealed record BackupJobHistory(bool Available, IReadOnlyList<DateTime> Failures);
 
-public sealed class TechnicalDiagnostics(LocalDbContext db)
+public sealed class TechnicalDiagnostics(LocalDbContext db, ShopDatabase? shop = null)
 {
     public Task<bool> CanConnectAsync(CancellationToken token) => db.Database.CanConnectAsync(token);
 
@@ -25,7 +25,7 @@ public sealed class TechnicalDiagnostics(LocalDbContext db)
             SELECT TOP (30) backup_finish_date, type,
                 ISNULL(has_backup_checksums, CONVERT(bit, 0)), ISNULL(is_copy_only, CONVERT(bit, 0))
             FROM msdb.dbo.backupset
-            WHERE database_name = DB_NAME()
+            WHERE database_name IN (DB_NAME(), @sourceDatabase)
               AND backup_finish_date IS NOT NULL AND ISNULL(is_damaged, 0) = 0
             ORDER BY backup_finish_date DESC, backup_set_id DESC
             """;
@@ -37,6 +37,10 @@ public sealed class TechnicalDiagnostics(LocalDbContext db)
             await using var command = connection.CreateCommand();
             command.CommandText = sql;
             command.CommandTimeout = 5;
+            var source = command.CreateParameter();
+            source.ParameterName = "@sourceDatabase";
+            source.Value = shop?.ConfiguredDatabase ?? "";
+            command.Parameters.Add(source);
             await using var reader = await command.ExecuteReaderAsync(token);
             var records = new List<DatabaseBackup>();
             while (await reader.ReadAsync(token))

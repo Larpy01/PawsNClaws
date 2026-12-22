@@ -4,6 +4,13 @@
     ViewData["PageDescription"] = "Review backups recorded by SQL Server for the local database.";
 }
 <partial name="_TechnicalFeedback" />
+@if (ViewData["RecoveryDatabase"] is string recoveryDatabase)
+{
+    <div class="alert alert-warning" role="status">
+        Recovery mode is active on <strong class="text-break">@recoveryDatabase</strong>. New work is saved in that copy, not in the shop database.
+        <a asp-action="ReviewRecoveryCopy" asp-route-database="@recoveryDatabase">Review it or return to the shop database</a>.
+    </div>
+}
 <div class="module-grid">
     <section class="module-panel" aria-labelledby="backup-create-title">
         <h2 id="backup-create-title">Create a backup</h2>

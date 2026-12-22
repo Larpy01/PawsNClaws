@@ -15,14 +15,14 @@ public sealed record RecoveryCopyCheck(RecoveryCopy Copy, bool SchemaMatches, bo
     long Products, long Sales, long Appointments);
 public sealed class DatabaseRecoveryException(string message) : Exception(message);
 
-public sealed class DatabaseRecovery(LocalDbContext db)
+public sealed class DatabaseRecovery(LocalDbContext db, ShopDatabase? shop = null)
 {
     private const string BackupName = "Paws N' Claws Maintenance full backup";
     private const string ManagedMedia = """
         FROM msdb.dbo.backupset AS b
         INNER JOIN msdb.dbo.backupmediaset AS m ON m.media_set_id = b.media_set_id
         INNER JOIN msdb.dbo.backupmediafamily AS f ON f.media_set_id = m.media_set_id
-        WHERE b.database_name = DB_NAME() AND b.name = @backupName AND b.type = 'D'
+        WHERE b.database_name IN (DB_NAME(), @sourceDatabase) AND b.name = @backupName AND b.type = 'D'
           AND b.is_copy_only = 1 AND b.has_backup_checksums = 1 AND b.is_damaged = 0
           AND b.backup_finish_date IS NOT NULL AND m.media_family_count = 1
           AND f.device_type = 2 AND f.mirror = 0
@@ -38,6 +38,7 @@ public sealed class DatabaseRecovery(LocalDbContext db)
                 "SELECT TOP (30) b.backup_set_uuid, b.backup_finish_date\n" + ManagedMedia +
                 "\nORDER BY b.backup_finish_date DESC, b.backup_set_id DESC", 5);
             Add(command, "@backupName", SqlDbType.NVarChar, BackupName);
+            Add(command, "@sourceDatabase", SqlDbType.NVarChar, shop?.ConfiguredDatabase ?? "");
             await using var reader = await command.ExecuteReaderAsync(token);
             var versions = new List<RecoveryVersion>();
             while (await reader.ReadAsync(token))
@@ -78,6 +79,7 @@ public sealed class DatabaseRecovery(LocalDbContext db)
             "SELECT f.physical_device_name, b.position\n" + ManagedMedia + "\nAND b.backup_set_uuid = @id", 5))
         {
             Add(find, "@backupName", SqlDbType.NVarChar, BackupName);
+            Add(find, "@sourceDatabase", SqlDbType.NVarChar, shop?.ConfiguredDatabase ?? "");
             Add(find, "@id", SqlDbType.UniqueIdentifier, backupId);
             await using var reader = await find.ExecuteReaderAsync(token);
             if (!await reader.ReadAsync(token))

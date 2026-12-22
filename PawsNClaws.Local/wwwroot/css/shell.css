@@ -345,6 +345,14 @@ details[open] > summary .shell-disclosure-mark::before { transform: translate(-5
     content: "● ";
 }
 
+.shell-sync-status[data-paused="true"] {
+    font-weight: 650;
+}
+
+.shell-sync-status[data-paused="true"]::before {
+    content: "❚❚ ";
+}
+
 .shell-rail-tooltip {
   position: fixed;
   z-index: 70;

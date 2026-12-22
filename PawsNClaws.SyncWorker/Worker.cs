@@ -3,11 +3,14 @@ using PawsNClaws.Domain.Entities;
 using PawsNClaws.Infastructure.Features.Customers;
 using PawsNClaws.Infastructure.Persistence.Cloud;
 using PawsNClaws.Infastructure.Persistence.Local;
+using PawsNClaws.Infastructure.Features.Administration;
 
 namespace PawsNClaws.SyncWorker;
 
-public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) : BackgroundService
+public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger,
+    RecoverySelectionPath? recoverySelection = null) : BackgroundService
 {
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
@@ -19,6 +22,12 @@ public sealed class Worker(IServiceScopeFactory scopes, ILogger<Worker> logger) 
 
     internal async Task SyncOnceAsync(CancellationToken token)
     {
+        if (recoverySelection is not null && RecoverySelection.Read(recoverySelection.Value) is { } staged)
+        {
+            logger.LogWarning("Website sync is paused: recovery database {Database} is staged or active.", staged.Database);
+            return;
+        }
+
         var succeeded = await RunCycleAsync("customer profiles", ReceiveCustomerProfilesAsync, token);
         succeeded &= await RunCycleAsync("booking inbox", ReceiveBookingsAsync, token);
         succeeded &= await RunCycleAsync("booking status", PublishBookingStatusAsync, token);

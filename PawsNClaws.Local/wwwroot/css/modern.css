@@ -137,3 +137,13 @@
 .status-info {
     --tone: var(--paws-info);
 }
+
+.recovery-banner {
+    margin-bottom: 1rem;
+    padding: .65rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--paws-warning) 40%, var(--paws-border));
+    border-inline-start: 4px solid var(--paws-warning);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--paws-warning) 12%, var(--paws-surface));
+    color: var(--paws-foreground);
+}

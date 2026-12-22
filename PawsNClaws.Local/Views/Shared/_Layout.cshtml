@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+@inject PawsNClaws.Infastructure.Features.Administration.ShopDatabase ShopDatabase
 @{
     var workspace = User.Identity?.IsAuthenticated == true && ViewData["HideHeader"] is not true;
     var signIn = ViewData["IsSignInPage"] is true;
@@ -46,6 +47,12 @@
              data-sidebar-expanded="@(WorkspaceAppearance.GetSidebarExpanded(Context).ToString().ToLowerInvariant())">
             <partial name="_WorkspaceSidebar" />
             <main id="main-content" class="workspace-content @moduleClass" tabindex="-1">
+                @if (ShopDatabase.InRecoveryMode)
+                {
+                    <div class="recovery-banner" role="status">
+                        <strong>Recovery mode.</strong> Work is being saved in a recovery copy of the database, not the shop database.
+                    </div>
+                }
                 @if (!string.IsNullOrWhiteSpace(pageHeading))
                 {
                     <header class="workspace-page-heading">

@@ -13,4 +13,4 @@ public sealed record TechnicalAudit(TechnicalAuditFilter Filter, EmployeeAuditLo
 public sealed record TechnicalAuditFilter(Guid? Account, string? Event, DateOnly? From, DateOnly? Through);
 
 public sealed record TechnicalRecoveryReview(RecoveryCopy Copy, string ActiveDatabase, bool SchemaMatches,
-    bool AdminMatches, long Products, long Sales, long Appointments, string? Selection);
+    bool AdminMatches, long Products, long Sales, long Appointments, string? Selection, string ShopDatabase);

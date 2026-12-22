@@ -37,6 +37,12 @@ public static partial class RecoverySelection
         }
     }
 
+    /// <summary>Removes the staged selection. Succeeds when there is none.</summary>
+    public static void Clear(string path)
+    {
+        if (File.Exists(path)) File.Delete(path);
+    }
+
     public static bool TryStage(string path, RecoverySelectionState state)
     {
         if (!IsRecoveryName(state.Database))

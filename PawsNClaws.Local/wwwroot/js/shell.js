@@ -32,19 +32,24 @@
     if (syncStatus) {
         async function refreshSyncStatus() {
             let online = false;
+            let paused = false;
             if (navigator.onLine) {
                 try {
                     const response = await fetch(syncStatus.dataset.syncStatusUrl, {
                         cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5000)
                     });
-                    online = response.ok && (await response.json()).online === true;
+                    const status = response.ok ? await response.json() : null;
+                    online = status?.online === true;
+                    paused = status?.paused === true;
                 } catch {
                     // The status is unavailable if the staff host cannot be reached.
                 }
             }
-            const label = online ? "Website sync online" : "Website sync offline";
+            const label = paused ? "Website sync paused (recovery mode)"
+                : online ? "Website sync online" : "Website sync offline";
             if (syncStatus.textContent !== label) syncStatus.textContent = label;
             syncStatus.dataset.online = String(online);
+            syncStatus.dataset.paused = String(paused);
         }
         void refreshSyncStatus();
         setInterval(refreshSyncStatus, 30000);

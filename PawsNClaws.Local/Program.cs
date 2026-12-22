@@ -74,12 +74,13 @@ if (!builder.Environment.IsDevelopment())
 var recoverySelectionPath = PawsNClaws.Infastructure.Features.Administration.RecoverySelection.ResolvePath(
     builder.Configuration["Recovery:SelectionPath"], builder.Environment.ContentRootPath);
 builder.Services.AddSingleton(new PawsNClaws.Infastructure.Features.Administration.RecoverySelectionPath(recoverySelectionPath));
-var localConnection = builder.Configuration.GetConnectionString("LocalConnection");
-// A switch staged in Backup & recovery points the app at that recovery copy on the next start.
-if (PawsNClaws.Infastructure.Features.Administration.RecoverySelection.Read(recoverySelectionPath) is { } recoverySelection)
-    localConnection = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(localConnection)
-    { InitialCatalog = recoverySelection.Database }.ConnectionString;
-builder.Services.AddDbContext<LocalDbContext>(options => options.UseSqlServer(localConnection));
+// One holder decides which database new requests use, so switching to a recovery copy and returning
+// to the shop database need no restart. A staged selection file is honoured at startup.
+builder.Services.AddSingleton(new PawsNClaws.Infastructure.Features.Administration.ShopDatabase(
+    builder.Configuration.GetConnectionString("LocalConnection"),
+    PawsNClaws.Infastructure.Features.Administration.RecoverySelection.Read(recoverySelectionPath)?.Database));
+builder.Services.AddDbContext<LocalDbContext>((services, options) => options.UseSqlServer(
+    services.GetRequiredService<PawsNClaws.Infastructure.Features.Administration.ShopDatabase>().ConnectionString));
 
 
 builder.Services.ConfigureApplicationCookie(options =>
